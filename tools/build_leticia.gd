@@ -33,6 +33,8 @@ func _initialize() -> void:
 	_define_zones()
 	_define_expressions(_data)
 	_define_reactions(_data)
+	_data.fist_point = _p(770, 345)
+	_define_items()
 	var errors := _data.validate()
 	var error := ResourceSaver.save(_data, OUTPUT) if errors.is_empty() else ERR_INVALID_DATA
 	print("leticia.tres: %s %s" % [error_string(error), errors])
@@ -133,7 +135,8 @@ func _define_layers() -> void:
 		_layer("eyelid" + s, "eyelid" + s, 18)
 		_layer("eyelid_closed" + s, "eye" + s, 18)
 	_layer("nose", "nose", 19)
-	for id: String in ["mouth", "mouth_smile", "mouth_smirk", "mouth_happy", "mouth_laugh", "mouth_shy", "mouth_annoyed", "mouth_sleepy"]:
+	for id: String in ["mouth", "mouth_smile", "mouth_smirk", "mouth_happy", "mouth_laugh", "mouth_shy", "mouth_annoyed", "mouth_sleepy",
+			"mouth_open", "mouth_chew", "mouth_chew_open", "mouth_kiss"]:
 		_layer(id, "mouth", 19).variant_group = "mouth"
 	_layer("hair_top", "head", 30, Vector2i(10, 6), [_radial("fringe", _p(565, 172), Vector2(75, 62) * SCALE)])
 	_layer("hair_panel", "head", 31, Vector2i(4, 10), [
@@ -171,6 +174,29 @@ func _gradient(bone: String, start: Vector2, end: Vector2) -> BoneBinding:
 	binding.start = start
 	binding.end = end
 	return binding
+
+
+func _define_items() -> void:
+	var catalog := ItemCatalog.new()
+	# nutrição e se é favorita
+	catalog.foods.assign([
+		_item("coffee", ItemData.Kind.DRINK, 5, true), _item("cheese_bread", ItemData.Kind.FOOD, 20, false),
+		_item("salad", ItemData.Kind.FOOD, 25, false), _item("pasta", ItemData.Kind.FOOD, 40, false),
+		_item("brigadeiro", ItemData.Kind.FOOD, 12, true), _item("water", ItemData.Kind.DRINK, 3, false)])
+	catalog.kiss = _item("lips", ItemData.Kind.KISS, 0, false)
+	catalog.pillow = _item("pillow", ItemData.Kind.PILLOW, 0, false)
+	if ResourceSaver.save(catalog, "res://data/items/catalog.tres") != OK:
+		_failed = true
+
+
+func _item(id: String, kind: ItemData.Kind, nutrition: int, favorite: bool) -> ItemData:
+	var item := ItemData.new()
+	item.id = id
+	item.kind = kind
+	item.texture = load("res://art/items/%s.png" % id)
+	item.nutrition = nutrition
+	item.favorite = favorite
+	return item
 
 
 func _define_zones() -> void:
@@ -213,6 +239,12 @@ func _define_expressions(data: CharacterData) -> void:
 	_expression(data, "teasing", "mouth_smirk", 0.58, 0, 0, 0.6, 0, 2.6)
 	_expression(data, "sleepy", "mouth_sleepy", 0.7, 0, 0, 0.1, 0, 2.6)
 	_expression(data, "cheerful", "mouth_smile", 0.42, 0, 0, 0.2, 0, 2)
+	# Usadas pelo código de alimentação e beijo.
+	_expression(data, "eager", "mouth_open", 0.3, 0, 0, 0.25, 0, 2)
+	_expression(data, "chewing", "mouth_chew", 0.5, 0, 0, 0.25, 0, 2)
+	_expression(data, "chewing_open", "mouth_chew_open", 0.5, 0, 0, 0.25, 0, 2)
+	_expression(data, "sipping", "mouth_chew_open", 0.72, 0, 0, 0.2, 0, 2)
+	_expression(data, "kissing", "mouth_kiss", 1.0, 0, 0, 1.0, 0, 1.8)
 	data.mood_expressions = {
 		MoodState.Mood.NEUTRAL: &"neutral", MoodState.Mood.HAPPY: &"cheerful",
 		MoodState.Mood.SLEEPY: &"sleepy", MoodState.Mood.ANNOYED: &"annoyed",
@@ -250,6 +282,30 @@ func _define_reactions(data: CharacterData) -> void:
 		_rule("happy", "HAND", 2, ["hand"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 		_rule("content", "SHOULDER", 2, ["shoulder"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 		_rule("happy", "FACE", 2, ["face"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+	])
+	data.reactions.event_rules.assign([
+		_rule("teasing", "DODGE", 3, ["dodge"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("laugh", "PILLOW", 3, ["pillow_hit"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("teasing", "COUNTER", 2, ["pillow_counter"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("cheerful", "FIST_READY", 2, ["fist_ready"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "FIST_BUMP", 2, ["fist_bump"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("cheerful", "FIST_MISSED", 1, ["fist_missed"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("shy", "KISS_OFFER", 2, ["kiss_offer_cheek"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("annoyed", "KISS_ANNOYED", 1, ["kiss_cheek"], [], [MoodState.Mood.ANNOYED], 0, 100, ReactionRule.MoodEffect.CALM),
+		_rule("annoyed", "KISS_ANNOYED", 1, ["kiss_forehead"], [], [MoodState.Mood.ANNOYED], 0, 100, ReactionRule.MoodEffect.CALM),
+		_rule("annoyed", "KISS_ANNOYED", 1, ["kiss_hand"], [], [MoodState.Mood.ANNOYED], 0, 100, ReactionRule.MoodEffect.CALM),
+		_rule("shy", "KISS_CHEEK_LOW", 2, ["kiss_cheek"], [], [], 0, 29, ReactionRule.MoodEffect.NONE),
+		_rule("content", "KISS_CHEEK", 2, ["kiss_cheek"], [], [], 30, 100, ReactionRule.MoodEffect.NONE),
+		_rule("content", "KISS_FOREHEAD", 2, ["kiss_forehead"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("shy", "KISS_HAND", 2, ["kiss_hand"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("kissing", "KISS_LIPS", 2, ["kiss_lips"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("laugh", "KISS_TICKLE", 1, ["kiss_tickle"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("content", "EAT_COFFEE", 2, ["eat_coffee"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "EAT_CHEESE_BREAD", 2, ["eat_cheese_bread"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("teasing", "EAT_SALAD", 2, ["eat_salad"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "EAT_PASTA", 2, ["eat_pasta"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("content", "EAT_BRIGADEIRO", 2, ["eat_brigadeiro"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("cheerful", "EAT_WATER", 2, ["eat_water"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 	])
 	data.reactions.refusal_rules.assign([
 		_rule("annoyed", "REFUSE_ANNOYED", 2, [], [], [MoodState.Mood.ANNOYED], 0, 100, ReactionRule.MoodEffect.NONE),

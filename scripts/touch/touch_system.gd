@@ -7,6 +7,8 @@ signal touch_started(zone: TouchZone, point: Vector2)
 signal touch_moved(zone: TouchZone, point: Vector2, motion: Vector2)
 signal touch_ended
 signal gesture_made(zone: TouchZone, gesture: GestureRecognizer.Gesture, point: Vector2)
+## Depois do último gesto do toque.
+signal gesture_finished
 signal intimate_touched(zone: TouchZone, point: Vector2)
 
 const ZONE_LAYER := 1 << 8
@@ -94,6 +96,21 @@ func cancel() -> void:
 	if _finger != -1:
 		_finger = -1
 		touch_ended.emit()
+		gesture_finished.emit()
+
+
+## Mesma recusa do toque direto, para itens soltos em zona íntima.
+func refuse(zone: TouchZone, point: Vector2) -> void:
+	intimate_touched.emit(zone, point)
+
+
+func swipe_direction() -> Vector2:
+	return _recognizer.swipe_direction
+
+
+## Converte um ponto da tela para o espaço da personagem.
+func to_character(screen_point: Vector2) -> Vector2:
+	return rig.global_transform.affine_inverse() * _to_canvas(screen_point)
 
 
 func _press(event: InputEventScreenTouch) -> void:
@@ -101,7 +118,7 @@ func _press(event: InputEventScreenTouch) -> void:
 	if _zone == null:
 		return
 	_finger = event.index
-	_point = _to_character(event.position)
+	_point = to_character(event.position)
 	if _zone.intimate:
 		_refuse()
 		return
@@ -111,16 +128,18 @@ func _press(event: InputEventScreenTouch) -> void:
 
 func _drag(event: InputEventScreenDrag) -> void:
 	var zone := zone_at(_to_canvas(event.position))
-	var point := _to_character(event.position)
+	var point := to_character(event.position)
 	var motion := point - _point
 	_point = point
 	if zone and zone.intimate:
 		_zone = zone
 		_refuse()
 		return
-	_zone = zone
+	# Ao sair do corpo, mantém a última zona, para o gesto ainda ter dono.
+	if zone:
+		_zone = zone
 	touch_moved.emit(zone, point, motion)
-	_recognizer.move(point, zone.id if zone else &"")
+	_recognizer.move(point, zone.id if zone else &"", _now())
 
 
 func _release() -> void:
@@ -128,6 +147,7 @@ func _release() -> void:
 	_recognizer.release(_now())
 	_zone = null
 	touch_ended.emit()
+	gesture_finished.emit()
 
 
 ## Encerra o toque: para continuar, é preciso levantar o dedo.
@@ -144,10 +164,6 @@ func _on_recognized(gesture: GestureRecognizer.Gesture) -> void:
 
 func _to_canvas(screen_point: Vector2) -> Vector2:
 	return rig.get_canvas_transform().affine_inverse() * screen_point
-
-
-func _to_character(screen_point: Vector2) -> Vector2:
-	return rig.global_transform.affine_inverse() * _to_canvas(screen_point)
 
 
 func _now() -> float:

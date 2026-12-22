@@ -8,6 +8,10 @@ const REACH_END := 0.22
 const SWEEP_END := 0.6
 ## Distância horizontal entre o dedo e a mão dela, no início e no fim do gesto.
 const SWEEP := Vector2(110, 290)
+const HOLD_SPEED := 9.0
+const RELEASE_TIME := 0.5
+## Recuo da mão depois do soquinho (px).
+const RECOIL := 60.0
 const LEAN_DEGREES := 1.8
 
 @export var rig: CharacterRig
@@ -18,6 +22,10 @@ var _time := -1.0
 var _side := 1.0
 var _lean := 1.0
 var _point := Vector2.ZERO
+var _holding := false
+var _releasing := false
+var _hold_weight := 0.0
+var _recoil := 0.0
 var _arm: Bone2D
 var _forearm: Bone2D
 var _hand := Vector2.ZERO
@@ -26,7 +34,12 @@ var _hand := Vector2.ZERO
 func _ready() -> void:
 	process_physics_priority = -3
 	reactions.hand_refused.connect(play)
-	rig.built.connect(func() -> void: _time = -1.0)
+	rig.built.connect(_on_built)
+
+
+func _on_built() -> void:
+	_arm = null
+	_finish()
 
 
 func play(point: Vector2) -> void:
@@ -45,6 +58,22 @@ func play(point: Vector2) -> void:
 	_time = 0.0
 
 
+## Ergue a mão até um ponto e espera release_hold().
+func hold(point: Vector2) -> void:
+	play(point)
+	if _time >= 0.0:
+		_holding = true
+
+
+func release_hold(bumped: bool) -> void:
+	if not _holding:
+		return
+	_holding = false
+	_releasing = true
+	_time = 0.0
+	_recoil = RECOIL if bumped else 0.0
+
+
 func is_playing() -> bool:
 	return _time >= 0.0
 
@@ -53,6 +82,9 @@ func _physics_process(delta: float) -> void:
 	if _time < 0.0:
 		return
 	_time += delta
+	if _holding or _releasing:
+		_update_hold(delta)
+		return
 	var progress := _time / DURATION
 	if progress >= 1.0:
 		_finish()
@@ -63,8 +95,23 @@ func _physics_process(delta: float) -> void:
 	idle.lean_degrees = _lean * LEAN_DEGREES * weight
 
 
+func _update_hold(delta: float) -> void:
+	if _holding:
+		_hold_weight = lerpf(_hold_weight, 1.0, 1.0 - exp(-HOLD_SPEED * delta))
+		_pose(_point, _hold_weight)
+		return
+	var progress := _time / RELEASE_TIME
+	if progress >= 1.0:
+		_finish()
+		return
+	_pose(_point + Vector2(_side, -0.3) * _recoil * sin(progress * PI), _hold_weight * (1.0 - smoothstep(0.3, 1.0, progress)))
+
+
 func _finish() -> void:
 	_time = -1.0
+	_holding = false
+	_releasing = false
+	_hold_weight = 0.0
 	idle.lean_degrees = 0.0
 	if _arm and is_instance_valid(_arm):
 		_arm.rotation = 0.0

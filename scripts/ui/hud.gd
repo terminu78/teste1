@@ -36,6 +36,7 @@ func _create_tuner() -> void:
 	button.visible = true
 	button.toggled.connect(func(on: bool) -> void:
 		tuner.visible = on
+		%Tray.visible = not on
 		stage.bottom_inset = tuner.get_combined_minimum_size().y if on else 0.0)
 
 

@@ -20,6 +20,7 @@ var test_sway := false:
 var lid_rest := 0.3
 var look_degrees := 0.0
 var lean_degrees := 0.0
+var bump_degrees := 0.0
 var wiggle := 0.0
 var _wiggle_phase := 0.0
 var _profile: IdleProfile
@@ -75,7 +76,7 @@ func _physics_process(delta: float) -> void:
 	var sway := sin(_sway_phase)
 	if _torso:
 		_torso.scale = Vector2(1.0 + breath * _profile.breath_scale * 0.6, 1.0 + breath * _profile.breath_scale)
-		_torso.rotation_degrees = sway * _profile.torso_sway_degrees + lean_degrees + sin(_wiggle_phase) * wiggle
+		_torso.rotation_degrees = sway * _profile.torso_sway_degrees + lean_degrees + bump_degrees + sin(_wiggle_phase) * wiggle
 	if _head:
 		_head.rotation_degrees = sin(_sway_phase + 0.8) * _profile.sway_degrees + look_degrees
 	if test_sway and _body:

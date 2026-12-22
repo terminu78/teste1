@@ -208,6 +208,15 @@ Layer().stroke(curve([(478, 286), (485, 282), (492, 287), (499, 282), (506, 286)
 Layer().stroke(curve([(470, 294), (482, 281), (497, 280), (510, 292)]), 4.2).save("mouth_annoyed")
 Layer().fill(ellipse(493, 287, 7, 6), (96, 28, 48)).stroke(ellipse(493, 287, 7, 6) + [(500, 287)], 3.4).save("mouth_sleepy")
 
+# Boca aberta para comer, mastigando e fazendo biquinho.
+wide = curve([(470, 286), (476, 274), (492, 270), (508, 274), (514, 286), (508, 302), (492, 308), (476, 302)], True)
+Layer().fill(wide, (96, 28, 48)).fill(curve([(478, 299), (492, 293), (506, 299), (492, 306)], True), (226, 110, 124)) \
+    .fill([(478, 275), (492, 272), (506, 275), (504, 280), (480, 280)], WHITE).stroke(wide + wide[:1], 3.6).save("mouth_open")
+Layer().stroke(curve([(476, 287), (484, 291), (492, 286), (500, 291), (508, 287)]), 4).save("mouth_chew")
+Layer().fill(ellipse(492, 287, 12, 7), (96, 28, 48)).stroke(ellipse(492, 287, 12, 7) + [(504, 287)], 3.6).save("mouth_chew_open")
+pucker = curve([(484, 280), (491, 283), (498, 280), (502, 287), (491, 296), (481, 287)], True)
+Layer().fill(pucker, (226, 92, 120)).stroke(pucker + pucker[:1], 3.2).stroke([(485, 288), (498, 288)], 2.4).save("mouth_kiss")
+
 # --- Tronco ------------------------------------------------------------------
 torso = Layer()
 torso.fill([(478, 300), (531, 300), (531, 350), (478, 350)], SKIN)

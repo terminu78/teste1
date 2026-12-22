@@ -78,3 +78,47 @@ MOOD_ANNOYED,Irritada,Annoyed
 HUD_AFFECTION,Afeto %d,Affection %d
 SPRING_CHAIN,Corrente,Chain
 SPRING_PENDANT,Pingente,Pendant
+LINE_DODGE_1,"Errou! Reflexo de gata.","Missed! Cat-like reflexes."
+LINE_DODGE_2,"Opa, passou longe!","Whoa, not even close!"
+LINE_DODGE_3,"Quer briga? Então pega o travesseiro.","Want a fight? Then grab the pillow."
+LINE_PILLOW_1,"Ei! Isso é guerra, sabia?","Hey! This means war, you know?"
+LINE_PILLOW_2,"Ha ha! Só isso que você tem?","Ha ha! Is that all you have got?"
+LINE_PILLOW_3,"Cuidado com o meu cabelo!","Watch the hair!"
+LINE_COUNTER_1,"Minha vez! Toma essa!","My turn! Take that!"
+LINE_COUNTER_2,"Travesseirada surpresa!","Surprise pillow attack!"
+LINE_FIST_READY_1,"Toca aqui!","Bring it in!"
+LINE_FIST_READY_2,"Soquinho? Capricha.","Fist bump? Make it good."
+LINE_FIST_BUMP_1,"Isso! Dupla imbatível.","Yes! Unbeatable duo."
+LINE_FIST_BUMP_2,"Boom! Ficou estiloso.","Boom! That was stylish."
+LINE_FIST_MISSED_1,"Tudo bem, meu braço cansou. Depois a gente tenta.","It is fine, my arm got tired. We will try later."
+LINE_KISS_CHEEK_LOW_1,"Oh... um beijinho? Que ousadia.","Oh... a little kiss? How bold."
+LINE_KISS_CHEEK_LOW_2,"Tá... esse eu deixo passar.","Okay... I will allow that one."
+LINE_KISS_CHEEK_1,"Hmm, pode repetir do outro lado.","Mmm, now do the other side."
+LINE_KISS_CHEEK_2,"Agora vou ficar com essa marca o dia todo.","Now I will wear this mark all day."
+LINE_KISS_FOREHEAD_1,"Beijo na testa? Assim você me desmonta.","A forehead kiss? You are melting me."
+LINE_KISS_FOREHEAD_2,"Me senti protegida agora.","I feel so safe right now."
+LINE_KISS_HAND_1,"Que gesto elegante. Continue.","Such elegance. Do go on."
+LINE_KISS_HAND_2,"Um clássico. Gostei.","A classic. I like it."
+LINE_KISS_LIPS_1,"... Meu coração gótico acabou de derreter.","... My gothic heart just melted."
+LINE_KISS_LIPS_2,"Psiu. Não conta para ninguém que eu sorri.","Shh. Do not tell anyone I smiled."
+LINE_KISS_OFFER_1,"Calma, coração. Na bochecha primeiro.","Easy, sweetheart. Cheek first."
+LINE_KISS_OFFER_2,"Hmm... ainda não. Mas a bochecha está livre.","Mmm... not yet. But my cheek is available."
+LINE_KISS_TICKLE_1,"Ha ha! Beijo aí faz cócegas!","Ha ha! Kisses there tickle!"
+LINE_KISS_ANNOYED_1,"Hunf. Beijo não resolve tudo... mas ajuda.","Hmph. A kiss does not fix everything... but it helps."
+LINE_EAT_COFFEE_1,"Preto como a minha alma. Perfeito.","Black as my soul. Perfect."
+LINE_EAT_COFFEE_2,"Agora sim o dia começou.","Now the day has begun."
+LINE_EAT_CHEESE_BREAD_1,"Quentinho! Me dá mais um?","So warm! One more, please?"
+LINE_EAT_CHEESE_BREAD_2,"Pão de queijo é amor em forma de bolinha.","Cheese bread is love in ball form."
+LINE_EAT_SALAD_1,"Verde demais para o meu estilo... mas está bom.","Too green for my style... but tasty."
+LINE_EAT_SALAD_2,"Olha eu sendo saudável.","Look at me being healthy."
+LINE_EAT_PASTA_1,"Hmm! Você que cozinhou?","Mmm! Did you cook this?"
+LINE_EAT_PASTA_2,"Macarrão a dois é quase um encontro.","Pasta for two is almost a date."
+LINE_EAT_BRIGADEIRO_1,"Brigadeiro! Meu ponto fraco.","Brigadeiro! My weakness."
+LINE_EAT_BRIGADEIRO_2,"Tá tentando me conquistar? Está funcionando.","Trying to win me over? It is working."
+LINE_EAT_WATER_1,"Ah, refrescante!","Ah, refreshing!"
+LINE_EAT_WATER_2,"Hidratada e perigosa.","Hydrated and dangerous."
+TRAY_FOOD,Comida,Food
+TRAY_KISS,Beijo,Kiss
+TRAY_PILLOW,Travesseiro,Pillow
+TRAY_FIST,Soquinho,Fist bump
+TRAY_BACK,Voltar,Back

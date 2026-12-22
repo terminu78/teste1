@@ -51,7 +51,7 @@ func _bind() -> void:
 
 
 func _on_started(zone: TouchZone, point: Vector2) -> void:
-	_aim(point)
+	aim(point)
 	if zone.press_bone.is_empty():
 		return
 	_pressed = springs.find(zone.press_bone)
@@ -63,7 +63,7 @@ func _on_started(zone: TouchZone, point: Vector2) -> void:
 
 
 func _on_moved(zone: TouchZone, point: Vector2, motion: Vector2) -> void:
-	_aim(point)
+	aim(point)
 	if _pressed:
 		_pressed.target = _press_offset(point)
 	elif zone:
@@ -79,7 +79,11 @@ func _on_ended() -> void:
 		_pressed = null
 
 
-func _aim(point: Vector2) -> void:
+func release() -> void:
+	_on_ended()
+
+
+func aim(point: Vector2) -> void:
 	_touching = true
 	_target = ((point - _center) / REACH).limit_length(1.0)
 

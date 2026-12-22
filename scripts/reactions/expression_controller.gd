@@ -12,6 +12,7 @@ const BROW_RIGHT := &"brow_r"
 @export var reactions: ReactionSystem
 
 var current: ExpressionData
+var _held := false
 var _by_id: Dictionary[StringName, ExpressionData] = {}
 var _brow_left: Bone2D
 var _brow_right: Bone2D
@@ -40,18 +41,34 @@ func _bind() -> void:
 	_brow_right = rig.get_bone(BROW_RIGHT)
 	_blush = rig.get_mesh(&"cheeks")
 	_left = 0.0
+	_held = false
 	_apply(_resting())
 
 
 func show_expression(id: StringName) -> void:
 	var expression: ExpressionData = _by_id.get(id)
-	if expression:
+	if expression and not _held:
 		_left = expression.duration
 		_apply(expression)
 
 
+## Mantém uma expressão até release(), por exemplo enquanto come.
+func hold(id: StringName) -> void:
+	var expression: ExpressionData = _by_id.get(id)
+	if expression and (not _held or current != expression):
+		_held = true
+		_left = 0.0
+		_apply(expression)
+
+
+func release() -> void:
+	if _held:
+		_held = false
+		_apply(_resting())
+
+
 func _on_mood_changed() -> void:
-	if _left <= 0.0:
+	if _left <= 0.0 and not _held:
 		_apply(_resting())
 
 

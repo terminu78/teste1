@@ -16,6 +16,8 @@ const MAX_VERTICES := 1500
 ## Expressão de repouso de cada humor.
 @export var mood_expressions: Dictionary[MoodState.Mood, StringName] = {}
 @export var reactions: ReactionSet
+## Onde ela segura a mão para o soquinho.
+@export var fist_point := Vector2.ZERO
 
 
 func vertex_count() -> int:
@@ -97,6 +99,6 @@ func _validate_reactions(bone_ids: Dictionary, errors: PackedStringArray) -> voi
 	for id: StringName in mood_expressions.values():
 		if not expression_ids.has(id):
 			errors.append("Humor usa expressão inexistente: %s" % id)
-	for rule: ReactionRule in reactions.touch_rules + reactions.refusal_rules:
+	for rule: ReactionRule in reactions.touch_rules + reactions.refusal_rules + reactions.event_rules:
 		if rule == null or not expression_ids.has(rule.expression):
 			errors.append("Reação usa expressão inexistente.")

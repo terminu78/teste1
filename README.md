@@ -29,6 +29,8 @@ Para rever a tela de idade, apague `settings.cfg` (Projeto > Abrir pasta de dado
 | `scripts/character` | Montagem, molas, animação e ajustes salvos |
 | `scripts/touch` | Zonas de toque e reconhecimento de gestos |
 | `scripts/reactions` | Humor, reações, expressões, olhar e gesto da mão |
+| `scripts/interactions` | Comida, beijo, travesseiro, soquinho e efeitos |
+| `data/items` | Catálogo de itens arrastáveis |
 | `scripts/ui` | Tela de idade, HUD, tela de ajuste e enquadramento |
 | `art_source` | Desenho original |
 | `tools` | Recorte da arte e montagem da personagem |
@@ -60,3 +62,14 @@ Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
 - `reactions`: regras em ordem; vale a primeira que combinar zona, gesto, humor e afeto.
 - `expressions`: boca (camada do grupo `mouth`), pálpebras, rubor e, se a arte tiver, sobrancelhas.
 - Os botões de humor e afeto na tela só existem em compilações de teste, até as etapas 4 e 5.
+
+## Interações
+- **Comida:** arraste até a boca, que abre conforme o alimento se aproxima.
+- **Beijo:** arraste até bochecha, testa ou mão; na boca, só com afeto a partir de 50.
+- **Travesseiro:** passe rápido sobre ela ou arremesse; no terceiro acerto, ela revida.
+- **Soquinho:** toque no botão e depois na mão erguida.
+- **Tapa:** ela sempre desvia. Nenhuma interação a machuca.
+
+As falas ficam em `reactions.event_rules`, com o nome do evento em `zones`
+(por exemplo, `eat_coffee`). Os desenhos vêm de `tools/make_items.py`.
+Novas comidas entram em `data/items/catalog.tres`, sem mudar código.

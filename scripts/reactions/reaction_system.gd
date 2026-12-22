@@ -4,6 +4,7 @@ extends Node
 
 signal expression_requested(id: StringName)
 signal line_requested(key: StringName)
+signal dodged(direction: Vector2)
 signal hand_refused(point: Vector2)
 
 ## Evita trocar de fala a cada pedaço de carinho.
@@ -14,6 +15,8 @@ const REFUSAL_COOLDOWN := 0.9
 @export var touch: TouchSystem
 @export var mood: MoodState
 
+## Zona cujos gestos são ignorados por enquanto.
+var muted_zone: StringName
 var _line_wait := 0.0
 var _refusal_wait := 0.0
 var _last_line: StringName
@@ -36,7 +39,22 @@ func find_rule(zone: StringName, gesture: GestureRecognizer.Gesture) -> Reaction
 	return null
 
 
+## Reage a um evento que não é toque, como um beijo ou uma comida.
+func trigger(event: StringName) -> bool:
+	for rule in rig.data.reactions.event_rules:
+		if rule.zones.has(event) and rule.matches_state(mood.current(), mood.affection):
+			_play(rule, true)
+			return true
+	return false
+
+
 func _on_gesture(zone: TouchZone, gesture: GestureRecognizer.Gesture, _point: Vector2) -> void:
+	if zone.id == muted_zone:
+		return
+	if gesture == GestureRecognizer.Gesture.SWIPE:
+		dodged.emit(touch.swipe_direction())
+		trigger(&"dodge")
+		return
 	var rule := find_rule(zone.id, gesture)
 	if rule:
 		_play(rule, gesture != GestureRecognizer.Gesture.STROKE)

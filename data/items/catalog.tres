@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="ItemCatalog" format=3]
+
+[ext_resource type="Script" path="res://scripts/interactions/item_data.gd" id="1_n01iu"]
+[ext_resource type="Texture2D" path="res://art/items/coffee.png" id="2_crbdb"]
+[ext_resource type="Texture2D" path="res://art/items/cheese_bread.png" id="3_odksi"]
+[ext_resource type="Texture2D" path="res://art/items/salad.png" id="4_x15er"]
+[ext_resource type="Texture2D" path="res://art/items/pasta.png" id="5_ydbij"]
+[ext_resource type="Texture2D" path="res://art/items/brigadeiro.png" id="6_g124b"]
+[ext_resource type="Texture2D" path="res://art/items/water.png" id="7_k858r"]
+[ext_resource type="Texture2D" path="res://art/items/lips.png" id="8_s0cru"]
+[ext_resource type="Texture2D" path="res://art/items/pillow.png" id="9_3hsj6"]
+[ext_resource type="Script" path="res://scripts/interactions/item_catalog.gd" id="10_q3oin"]
+
+[sub_resource type="Resource" id="Resource_enmd0"]
+script = ExtResource("1_n01iu")
+id = &"coffee"
+kind = 1
+texture = ExtResource("2_crbdb")
+nutrition = 5
+favorite = true
+
+[sub_resource type="Resource" id="Resource_ud1ck"]
+script = ExtResource("1_n01iu")
+id = &"cheese_bread"
+texture = ExtResource("3_odksi")
+nutrition = 20
+
+[sub_resource type="Resource" id="Resource_du3vj"]
+script = ExtResource("1_n01iu")
+id = &"salad"
+texture = ExtResource("4_x15er")
+nutrition = 25
+
+[sub_resource type="Resource" id="Resource_s1jf3"]
+script = ExtResource("1_n01iu")
+id = &"pasta"
+texture = ExtResource("5_ydbij")
+nutrition = 40
+
+[sub_resource type="Resource" id="Resource_xscti"]
+script = ExtResource("1_n01iu")
+id = &"brigadeiro"
+texture = ExtResource("6_g124b")
+nutrition = 12
+favorite = true
+
+[sub_resource type="Resource" id="Resource_wml6m"]
+script = ExtResource("1_n01iu")
+id = &"water"
+kind = 1
+texture = ExtResource("7_k858r")
+nutrition = 3
+
+[sub_resource type="Resource" id="Resource_2bhyd"]
+script = ExtResource("1_n01iu")
+id = &"lips"
+kind = 2
+texture = ExtResource("8_s0cru")
+
+[sub_resource type="Resource" id="Resource_u2arw"]
+script = ExtResource("1_n01iu")
+id = &"pillow"
+kind = 3
+texture = ExtResource("9_3hsj6")
+
+[resource]
+script = ExtResource("10_q3oin")
+foods = Array[ExtResource("1_n01iu")]([SubResource("Resource_enmd0"), SubResource("Resource_ud1ck"), SubResource("Resource_du3vj"), SubResource("Resource_s1jf3"), SubResource("Resource_xscti"), SubResource("Resource_wml6m")])
+kiss = SubResource("Resource_2bhyd")
+pillow = SubResource("Resource_u2arw")

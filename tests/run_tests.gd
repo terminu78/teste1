@@ -95,6 +95,7 @@ func _test_character() -> void:
 	_test_springs(rig, idle, system)
 	_test_tuning(rig)
 	await _test_touch(main, rig, system)
+	await _test_items(main, rig)
 	_test_rebuild(rig, system)
 	main.queue_free()
 	await process_frame
@@ -249,9 +250,15 @@ func _test_touch(main: Node, rig: CharacterRig, system: SpringSystem) -> void:
 	recognizer.press(Vector2.ZERO, &"a", 10.0); recognizer.tick(10.6); recognizer.tick(10.9); recognizer.release(11.0)
 	recognizer.press(Vector2.ZERO, &"a", 20.0)
 	for i in 21:
-		recognizer.move(Vector2(i * 10, 0), &"a")
+		recognizer.move(Vector2(i * 10, 0), &"a", 20.0 + i * 0.05)
 	recognizer.release(21.0)
 	_check(got == [G.TAP, G.LONG_PRESS, G.STROKE], "toque, longo e carinho")
+	got.clear()
+	recognizer.press(Vector2.ZERO, &"a", 25.0)
+	for i in 4:
+		recognizer.move(Vector2(i * -80, 0), &"a", 25.0 + i * 0.03)
+	recognizer.release(25.12)
+	_check(got == [G.SWIPE] and recognizer.swipe_direction.x < 0.0, "passada rápida")
 	got.clear()
 	for i in 4:
 		recognizer.press(Vector2.ZERO, &"a", 30.0 + i * 0.3); recognizer.release(30.1 + i * 0.3)
@@ -282,7 +289,7 @@ func _test_touch(main: Node, rig: CharacterRig, system: SpringSystem) -> void:
 
 	# Falas: todas existem nas duas línguas.
 	var missing := false
-	for rule: ReactionRule in rig.data.reactions.touch_rules + rig.data.reactions.refusal_rules:
+	for rule: ReactionRule in rig.data.reactions.touch_rules + rig.data.reactions.refusal_rules + rig.data.reactions.event_rules:
 		for key in rule.lines:
 			for locale: String in ["pt_BR", "en"]:
 				missing = missing or TranslationServer.get_translation_object(locale).get_message(key) == &""
@@ -348,6 +355,7 @@ func _test_touch(main: Node, rig: CharacterRig, system: SpringSystem) -> void:
 		_send_touch(to_screen * _art(530, 250), true); _send_touch(to_screen * _art(530, 250), false)
 	_check(mood.current() == MoodState.Mood.ANNOYED, "insistir irrita")
 	_send_touch(to_screen * _art(420, 75), true)
+	touch._recognizer._start_time -= 1.0
 	for i in 24:
 		_send_drag(to_screen * _art(420 + i * 9, 75))
 	_send_touch(to_screen * _art(627, 75), false)
@@ -366,6 +374,144 @@ func _test_touch(main: Node, rig: CharacterRig, system: SpringSystem) -> void:
 	_send_touch(center, true); _send_touch(center, false)
 	_check(seen.is_empty(), "toque em botão não chega à personagem")
 	rig.position = home
+
+
+func _test_items(main: Node, rig: CharacterRig) -> void:
+	const STEP := 1.0 / 60.0
+	var tray: ItemTray = main.get_node("Interface/HUD/Tray")
+	var drag: ItemDrag = main.get_node("Interface/ItemDrag")
+	var feed: FeedController = rig.get_node("FeedController")
+	var expressions: ExpressionController = rig.get_node("ExpressionController")
+	var mood: MoodState = rig.get_node("MoodState")
+	var reactions: ReactionSystem = rig.get_node("ReactionSystem")
+	var pillow: PillowController = rig.get_node("PillowController")
+	var fist: FistBump = rig.get_node("FistBump")
+	var arm: ArmGesture = rig.get_node("ArmGesture")
+	var kiss: KissController = rig.get_node("KissController")
+	for node: Node in [feed, expressions, pillow, fist, arm]:
+		node.set_physics_process(false)
+	mood.calm_down()
+	tray.show_foods(true)
+	await process_frame
+	var screen := rig.get_global_transform_with_canvas()
+	var eaten: Array[StringName] = []
+	feed.eaten.connect(func(item: ItemData) -> void: eaten.append(item.id))
+	_check(tray.catalog.foods.size() == 6, "seis comidas")
+	for food in tray.catalog.foods:
+		_check(reactions.rig.data.reactions.event_rules.any(func(r: ReactionRule) -> bool: return r.zones.has(food.eat_event())), "reação para %s" % food.id)
+		var slot := _slot_center(tray, food)
+		_check(tray.item_at(slot) == food, "bandeja: %s" % food.id)
+		_send_touch(slot, true)
+		_send_drag(screen * (feed.mouth_point() + Vector2(500, 300)) - ItemDrag.LIFT)
+		for i in 20:
+			feed._physics_process(STEP)
+		_check(feed.openness < 0.1, "boca fechada com comida longe")
+		_send_drag(screen * (feed.mouth_point() + Vector2(100, 20)) - ItemDrag.LIFT)
+		for i in 20:
+			feed._physics_process(STEP)
+		_check(feed.openness > 0.9 and expressions.current.id == &"eager" and rig.get_mesh(&"mouth_open").visible, "abre a boca")
+		_send_touch(screen * (feed.mouth_point() + Vector2(100, 20)) - ItemDrag.LIFT, false)
+		_check(feed.state == FeedController.State.BITE and not drag.sprite.visible, "soltar perto alimenta")
+		for i in 150:
+			feed._physics_process(STEP)
+		_check(eaten.back() == food.id and feed.state == FeedController.State.IDLE, "termina de comer")
+		_check(is_equal_approx(rig.get_bone(&"mouth").scale.y, 1.0), "boca volta ao normal")
+	# Soltar longe não alimenta; cancelar no meio também não trava.
+	var slot := _slot_center(tray, tray.catalog.foods[1])
+	_send_touch(slot, true)
+	_send_drag(screen * _art(800, 1000))
+	_send_touch(screen * _art(800, 1000), false)
+	_check(eaten.size() == 6 and feed.state == FeedController.State.IDLE, "longe da boca não come")
+	_send_touch(slot, true)
+	_send_drag(screen * (feed.mouth_point() + Vector2(100, 20)) - ItemDrag.LIFT)
+	drag.cancel()
+	_check(feed.state == FeedController.State.IDLE and drag.item == null, "cancelar limpa o estado")
+	tray.show_foods(false)
+	await process_frame
+
+	# Beijos.
+	var places: Array[StringName] = []
+	kiss.kissed.connect(func(place: StringName) -> void: places.append(place))
+	var seen: Array[StringName] = []
+	reactions.expression_requested.connect(func(id: StringName) -> void: seen.append(id))
+	mood.affection = 20.0
+	var lips: Vector2 = feed.mouth_point()
+	for target: Vector2 in [_art(600, 290), _art(500, 170), _art(648, 670), lips]:
+		await _drag_item(tray, tray.catalog.kiss, screen * target)
+	_check(places == [&"cheek", &"forehead", &"hand"], "beijos por lugar; na boca só com afeto")
+	mood.affection = 60.0
+	await _drag_item(tray, tray.catalog.kiss, screen * lips)
+	_check(places.back() == &"lips" and seen.back() == &"kissing", "selinho com afeto")
+	reactions._refusal_wait = 0.0
+	places.clear()
+	await _drag_item(tray, tray.catalog.kiss, screen * _art(600, 470))
+	_check(places.is_empty() and seen.back() == &"teasing" and arm.is_playing(), "beijo em zona íntima é recusado")
+	arm._finish()
+
+	# Travesseiro: três acertos e ela revida.
+	var bust := rig.get_node("SpringSystem").find(&"bust_r") as SpringBone
+	bust.reset()
+	var countered: Array[bool] = []
+	pillow.countered.connect(func() -> void: countered.append(true))
+	drag.started.emit(tray.catalog.pillow)
+	for i in 3:
+		pillow._wait = 0.0
+		drag.moved.emit(tray.catalog.pillow, _art(540, 250), Vector2(1500, 0))
+	_check(pillow.is_countering() and bust.velocity == Vector2.ZERO, "revida e não aciona o corpo")
+	for i in 90:
+		pillow._physics_process(STEP)
+	_check(countered.size() == 1 and not pillow.sprite.visible, "contra-ataque termina")
+	arm._finish()
+	pillow._wait = 0.0
+	drag.moved.emit(tray.catalog.pillow, _art(540, 250), Vector2(50, 0))
+	_check(pillow.hits == 0, "movimento lento não é golpe")
+
+	# Soquinho.
+	fist.ask()
+	for i in 60:
+		arm._physics_process(STEP)
+	await physics_frame
+	await physics_frame
+	var hand := rig.to_local(rig.get_bone(&"forearm_r").to_global(rig.get_tip(&"forearm_r")))
+	_check(hand.distance_to(rig.data.fist_point) < 40.0, "ergue a mão até o ponto")
+	var bumps: Array[bool] = []
+	fist.bumped.connect(func() -> void: bumps.append(true))
+	seen.clear()
+	_send_touch(screen * hand, true)
+	_send_touch(screen * hand, false)
+	_check(bumps.size() == 1 and seen == [&"happy"] and reactions.muted_zone.is_empty(), "soquinho conta uma vez")
+	for i in 60:
+		arm._physics_process(STEP)
+	_check(not arm.is_playing(), "braço desce depois do soquinho")
+	fist.ask()
+	for i in 360:
+		fist._physics_process(STEP)
+		arm._physics_process(STEP)
+	_check(not fist.is_waiting() and not arm.is_playing(), "soquinho expira sozinho")
+
+	# Tapa: ela desvia.
+	seen.clear()
+	_send_touch(screen * _art(470, 250), true)
+	for i in 5:
+		_send_drag(screen * _art(470 + i * 32, 250))
+	_send_touch(screen * _art(598, 250), false)
+	_check(seen == [&"teasing"], "desvia do tapa")
+	mood.calm_down()
+	expressions.release()
+
+
+func _slot_center(tray: ItemTray, item: ItemData) -> Vector2:
+	for slot: Button in tray._slots:
+		if tray._slots[slot] == item:
+			return slot.get_global_rect().get_center()
+	return Vector2.ZERO
+
+
+func _drag_item(tray: ItemTray, item: ItemData, target: Vector2) -> void:
+	_send_touch(_slot_center(tray, item), true)
+	_send_drag(target - ItemDrag.LIFT)
+	_send_touch(target - ItemDrag.LIFT, false)
+	await process_frame
 
 
 func _test_tuning(rig: CharacterRig) -> void:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/stage_layout.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/character/character_rig.gd" id="2"]
@@ -13,6 +13,15 @@
 [ext_resource type="Script" path="res://scripts/reactions/look_controller.gd" id="11"]
 [ext_resource type="Script" path="res://scripts/reactions/arm_gesture.gd" id="12"]
 [ext_resource type="Script" path="res://scripts/ui/speech_box.gd" id="13"]
+[ext_resource type="Script" path="res://scripts/interactions/body_reaction.gd" id="20"]
+[ext_resource type="Script" path="res://scripts/interactions/feed_controller.gd" id="21"]
+[ext_resource type="Script" path="res://scripts/interactions/kiss_controller.gd" id="22"]
+[ext_resource type="Script" path="res://scripts/interactions/pillow_controller.gd" id="23"]
+[ext_resource type="Script" path="res://scripts/interactions/fist_bump.gd" id="24"]
+[ext_resource type="Script" path="res://scripts/interactions/effects.gd" id="25"]
+[ext_resource type="Script" path="res://scripts/interactions/item_drag.gd" id="26"]
+[ext_resource type="Script" path="res://scripts/ui/item_tray.gd" id="27"]
+[ext_resource type="Resource" path="res://data/items/catalog.tres" id="30"]
 
 [sub_resource type="StyleBoxFlat" id="speech"]
 content_margin_left = 40.0
@@ -111,6 +120,63 @@ rig = NodePath("..")
 idle = NodePath("../IdleAnimator")
 reactions = NodePath("../ReactionSystem")
 
+[node name="Effects" type="Node2D" parent="Stage/Character"]
+script = ExtResource("25")
+
+[node name="FoodSprite" type="Sprite2D" parent="Stage/Character"]
+visible = false
+z_index = 40
+
+[node name="PillowSprite" type="Sprite2D" parent="Stage/Character"]
+visible = false
+z_index = 50
+
+[node name="BodyReaction" type="Node" parent="Stage/Character" node_paths=PackedStringArray("idle", "springs", "reactions")]
+script = ExtResource("20")
+idle = NodePath("../IdleAnimator")
+springs = NodePath("../SpringSystem")
+reactions = NodePath("../ReactionSystem")
+
+[node name="FeedController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "drag", "expressions", "look", "reactions", "springs", "effects", "sprite")]
+script = ExtResource("21")
+rig = NodePath("..")
+drag = NodePath("../../../Interface/ItemDrag")
+expressions = NodePath("../ExpressionController")
+look = NodePath("../LookController")
+reactions = NodePath("../ReactionSystem")
+springs = NodePath("../SpringSystem")
+effects = NodePath("../Effects")
+sprite = NodePath("../FoodSprite")
+
+[node name="KissController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "drag", "touch", "mood", "reactions", "effects")]
+script = ExtResource("22")
+rig = NodePath("..")
+drag = NodePath("../../../Interface/ItemDrag")
+touch = NodePath("../TouchSystem")
+mood = NodePath("../MoodState")
+reactions = NodePath("../ReactionSystem")
+effects = NodePath("../Effects")
+
+[node name="PillowController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("drag", "body", "stage", "sprite", "rig", "touch", "arm", "reactions", "effects")]
+script = ExtResource("23")
+drag = NodePath("../../../Interface/ItemDrag")
+body = NodePath("../BodyReaction")
+stage = NodePath("../..")
+sprite = NodePath("../PillowSprite")
+rig = NodePath("..")
+touch = NodePath("../TouchSystem")
+arm = NodePath("../ArmGesture")
+reactions = NodePath("../ReactionSystem")
+effects = NodePath("../Effects")
+
+[node name="FistBump" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "touch", "arm", "reactions", "effects")]
+script = ExtResource("24")
+rig = NodePath("..")
+touch = NodePath("../TouchSystem")
+arm = NodePath("../ArmGesture")
+reactions = NodePath("../ReactionSystem")
+effects = NodePath("../Effects")
+
 [node name="Interface" type="CanvasLayer" parent="."]
 
 [node name="HUD" type="Control" parent="Interface" node_paths=PackedStringArray("rig", "springs", "idle", "mood", "stage")]
@@ -202,9 +268,9 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 60.0
-offset_top = -190.0
+offset_top = -350.0
 offset_right = -60.0
-offset_bottom = -50.0
+offset_bottom = -210.0
 grow_vertical = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("speech")
@@ -217,3 +283,28 @@ theme_override_font_sizes/font_size = 42
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
+
+[node name="Tray" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("fist")]
+script = ExtResource("27")
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -190.0
+offset_right = -24.0
+offset_bottom = -30.0
+grow_vertical = 0
+catalog = ExtResource("30")
+fist = NodePath("../../../Stage/Character/FistBump")
+
+[node name="DragSprite" type="Sprite2D" parent="Interface"]
+visible = false
+
+[node name="ItemDrag" type="Node" parent="Interface" node_paths=PackedStringArray("tray", "touch", "sprite")]
+script = ExtResource("26")
+tray = NodePath("../HUD/Tray")
+touch = NodePath("../../Stage/Character/TouchSystem")
+sprite = NodePath("../DragSprite")
