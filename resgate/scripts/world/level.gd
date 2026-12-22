@@ -6,10 +6,15 @@ signal boss_started(boss: Boss)
 signal boss_defeated
 signal reached_boyfriend
 signal checkpoint_lit
+signal fell_asleep ## dormiu na cama
+signal dream_won
+signal life_found
 
 const T := 64
 const VIEW := Vector2(1280, 720)
 const TILES := preload("res://art/blocos.png")
+const DREAM_TILES := preload("res://art/blocos_sonho.png")
+const DREAM_AIR := 0.55 ## gravidade no sonho
 const CHUNK := 16
 const LINTEL := 20.0 ## viga do teto dos túneis: sobram 108 px de vão
 
@@ -24,6 +29,9 @@ var height := 0
 var checkpoints: Array[Vector2] = []
 var boss: Boss
 var boyfriend: AnimatedSprite2D
+var dream := false ## mundo dos sonhos; definir antes de build()
+var beds: Array[Node2D] = []
+var sheep_count := 0
 var camera := Camera2D.new()
 
 var _rows: PackedStringArray = []
@@ -36,6 +44,9 @@ var _gate_x := 0.0
 var _shake := 0.0
 var _fight := false
 var _met := false
+var _balloons: Array[Sprite2D] = []
+var _prize: Sprite2D
+var _bed_tips: Array[Label] = []
 var _fade: ColorRect
 var _stopping := false
 var _view := VIEW
@@ -94,6 +105,16 @@ func build(text: String) -> void:
 				"A": _hint(11, foot)
 				"M": _hint(12, foot)
 				"V": _hint(13, foot)
+				"Z": _bed(foot)
+				"+": _balloon(foot)
+				"a": _enemy(Alarm.new(), foot)
+				"o": _place(Sheep.new(), foot)
+				"h": _dream_heart(foot)
+				"w": _hint(14, foot)
+				"n": _hint(15, foot)
+				"~":
+					if cell(x - 1, y) != "~":
+						_place(CloudStep.new(), Vector2((x + 1) * T, y * T))
 				"b": _enemy(Cat.new(), foot)
 				"k": spawn("caixote", foot - Vector2(0, 36), Vector2.ZERO)
 				"O": _place(WreckingBall.new(), foot)
@@ -141,7 +162,7 @@ func is_inside(x: int, y: int) -> bool:
 
 func kitten_near(p: Vector2) -> Kitten:
 	for k in kittens:
-		if k.near(p) and (not k.used or player.hp >= Player.MAX_HP):
+		if k.near(p) and (not k.used or player.hp >= player.max_hp()):
 			return k
 	return null
 
@@ -221,6 +242,24 @@ func count_props(kind: String) -> int:
 	return n
 
 
+func floating_text(text: String, at: Vector2) -> void:
+	var t := Hint.tip(0.0)
+	t.text = text
+	t.position = at - Vector2(150, 0)
+	add_child(t)
+	var tw := t.create_tween()
+	tw.tween_property(t, "position:y", at.y - 60.0, 0.9)
+	tw.parallel().tween_property(t, "modulate:a", 0.0, 0.4).set_delay(0.5)
+	tw.tween_callback(t.queue_free)
+
+
+func bed_near(p: Vector2) -> Node2D:
+	for b in beds:
+		if absf(p.x - b.position.x) < 100.0 and absf(p.y - b.position.y) < 40.0:
+			return b
+	return null
+
+
 func shake(power: float) -> void:
 	_shake = maxf(_shake, power)
 
@@ -251,6 +290,8 @@ func blink() -> void:
 
 ## Em telas altas, sobe o chão para não ficar atrás dos dedos.
 func _fit_view() -> void:
+	if not is_inside_tree(): # fase guardada enquanto ela sonha
+		return
 	_view = get_viewport_rect().size
 	camera.limit_bottom = int(bottom + maxf(0.0, _view.y - VIEW.y) * 0.55)
 
@@ -275,7 +316,7 @@ func _camera_goal() -> Vector2:
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
-	if not player.dead and not player.locked:
+	if not player.dead and not player.locked and not dream:
 		Game.time += delta
 	var goal := _camera_goal()
 	camera.position.x = lerpf(camera.position.x, goal.x, 1.0 - exp(-5.0 * delta))
@@ -287,7 +328,7 @@ func _physics_process(delta: float) -> void:
 		if i > Game.checkpoint and absf(p.x - checkpoints[i].x) < 50 and absf(p.y - checkpoints[i].y) < 80:
 			Game.checkpoint = i
 			Game.save()
-			player.hp = Player.MAX_HP
+			player.hp = player.max_hp()
 			player.changed.emit()
 			_lamps[i].texture = Sprites.item("poste_on")
 			Sfx.play("lamp")
@@ -297,6 +338,23 @@ func _physics_process(delta: float) -> void:
 			c.visible = false
 			player.give_coffee(Player.CUP)
 			Sfx.play("heal")
+	for i in _balloons.size():
+		if _balloons[i].visible and player.center().distance_to(_balloons[i].global_position) < 70.0 and not player.dead:
+			_balloons[i].visible = false
+			Game.balloons |= 1 << i
+			Game.lives = mini(Game.lives + 1, Game.MAX_LIVES)
+			Game.save()
+			effect("poof", _balloons[i].global_position)
+			Sfx.play("win", 1.5)
+			player.changed.emit()
+			life_found.emit()
+	for i in beds.size():
+		_bed_tips[i].visible = not player.sleeping and bed_near(p) == beds[i]
+		_bed_tips[i].text = "DORMIR: " + ("botão SONO" if Game.touch else "F")
+	if _prize != null and _prize.visible and player.center().distance_to(_prize.global_position) < 74.0:
+		_prize.visible = false
+		effect("poof", _prize.global_position)
+		dream_won.emit()
 	if boss != null and not _fight and boss.alive and _gate_x > 0.0 and p.x > _gate_x + 90:
 		_start_fight()
 	if boyfriend != null and not _met and boss != null and not boss.alive and p.x > boyfriend.position.x - 110:
@@ -481,6 +539,46 @@ func _kitten(at: Vector2) -> void:
 	kittens.append(k)
 
 
+## Vida extra. Balão já pego nesta fuga não volta.
+func _balloon(at: Vector2) -> void:
+	var b := Sprite2D.new()
+	b.texture = Sprites.item("balao")
+	b.scale = Vector2(0.55, 0.55)
+	b.z_index = 4
+	b.visible = Game.balloons >> _balloons.size() & 1 == 0
+	_place(b, at - Vector2(0, 32))
+	_balloons.append(b)
+	var tw := b.create_tween().set_loops()
+	tw.tween_property(b, "offset:y", -18.0, 1.1).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(b, "offset:y", 8.0, 1.1).set_trans(Tween.TRANS_SINE)
+
+
+func _bed(at: Vector2) -> void:
+	var b := Sprite2D.new()
+	b.texture = Sprites.item("cama")
+	b.scale = Vector2(0.5, 0.5)
+	b.centered = false
+	b.offset = Vector2(-184, -154)
+	b.z_index = 2
+	_place(b, at)
+	beds.append(b)
+	var t := Hint.tip(-200.0)
+	t.position += at
+	add_child(t)
+	_bed_tips.append(t)
+
+
+func _dream_heart(at: Vector2) -> void:
+	_prize = Sprite2D.new()
+	_prize.texture = Sprites.item("premio")
+	_prize.scale = Vector2(0.6, 0.6)
+	_prize.z_index = 4
+	_place(_prize, at - Vector2(0, 80))
+	var tw := _prize.create_tween().set_loops()
+	tw.tween_property(_prize, "scale", Vector2(0.68, 0.68), 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_prize, "scale", Vector2(0.6, 0.6), 0.5).set_trans(Tween.TRANS_SINE)
+
+
 func _checkpoint(at: Vector2) -> void:
 	var s := Sprite2D.new()
 	s.texture = Sprites.item("poste_off")
@@ -508,6 +606,8 @@ func _boyfriend(at: Vector2) -> void:
 	boyfriend.position = at
 	boyfriend.flip_h = true
 	add_child(boyfriend)
+	if dream:
+		boyfriend.play("livre")
 
 
 func _hint(id: int, at: Vector2) -> void:

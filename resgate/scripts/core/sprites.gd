@@ -22,6 +22,7 @@ static func frames(set_name: String) -> SpriteFrames:
 		for i in int(d.n):
 			var at := AtlasTexture.new()
 			at.atlas = sheet
+			at.filter_clip = true # o quadro vizinho não vaza na borda
 			at.region = Rect2(i % int(d.cols) * d.cw, i / int(d.cols) * d.ch, d.cw, d.ch)
 			if d.has("ox"): # folha compactada: devolve o quadro ao tamanho original
 				at.margin = Rect2(d.ox, d.oy, d.fw - d.cw, d.fh - d.ch)

@@ -48,6 +48,9 @@ const gato = ({ y = 0, sq = 1, arm = 0, ball = null, tail = 0, mouth = 0, lean =
     feliz: { ...await R.sheet('gatinho/feliz', [0, 1, 2, 3].map(i => G.sentado({ olhos: 'feliz', cauda: [0, 8, 0, -6][i], y: [0, 7, 9, 3][i], sq: [.95, 1.03, 1.03, 1][i] })), 130, 130, { rimColor: '#c9fff6' }), fps: 8, loop: true },
   };
   await R.sheet('itens/amor', [G.coracao(24, 24, 1.1)], 48, 48, { rimColor: 'none' });
+  // vida extra: balão com o rosto dela
+  const rosto = fs.readFileSync(path.join(R.ART, 'corpo/cabeca.png')).toString('base64');
+  await R.sheet('itens/balao', [`<path d="M70 134Q58 152 72 166Q84 178 72 190" fill="none" ${L(5)}/><path d="M60 136L70 122L80 136Z" fill="#d92a72" ${L(5)}/><path d="M70 8C108 8 130 34 130 66C130 100 98 124 70 126C42 124 10 100 10 66C10 34 32 8 70 8Z" fill="#ff5d8f" ${L(7)}/><path d="M28 50Q34 28 54 22" fill="none" stroke="#ffc2d8" stroke-width="8" stroke-linecap="round"/><image href="data:image/png;base64,${rosto}" x="24" y="28" width="92" height="78"/>`], 140, 196, { rimColor: '#ffd9f2' });
   const one = (n, s, w, h, c = '#ffc4d6') => R.sheet('itens/' + n, [s], w, h, { rimColor: c });
   await one('bola', g(42, 42, 0, bola()), 84, 84); await one('pedra', pedra, 140, 140); await one('lasca', lasca, 44, 44, 'none');
   await one('caixote', caixote, 144, 144, 'none'); await one('globo', globo, 110, 110); await one('demolicao', demolicao, 128, 128);

@@ -6,16 +6,18 @@ signal touch_changed
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
+const LIVES := 3
+const MAX_LIVES := 9
 const MAX_BYTES := 4096
 const KEYS := {
 	"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN],
 	"jump": [KEY_SPACE, KEY_Z], "attack": [KEY_J, KEY_X], "dash": [KEY_K, KEY_C, KEY_SHIFT],
 	"walk": [KEY_Q],
-	"heal": [KEY_L, KEY_E], "look": [KEY_V], "ragdoll": [KEY_R], "pause": [KEY_ESCAPE, KEY_P],
+	"heal": [KEY_L, KEY_E], "look": [KEY_V], "ragdoll": [KEY_R], "sleep": [KEY_F], "pause": [KEY_ESCAPE, KEY_P],
 }
 const PAD := {
 	"left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "up": JOY_BUTTON_DPAD_UP, "down": JOY_BUTTON_DPAD_DOWN,
-	"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_RIGHT_SHOULDER, "heal": JOY_BUTTON_B, "ragdoll": JOY_BUTTON_Y, "pause": JOY_BUTTON_START,
+	"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_RIGHT_SHOULDER, "heal": JOY_BUTTON_B, "ragdoll": JOY_BUTTON_Y, "sleep": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START,
 }
 const AXES := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0]}
 
@@ -27,6 +29,9 @@ var checkpoint := -1 ## -1: começo da fase
 var deaths := 0
 var time := 0.0
 var best_time := 0.0
+var dreams := 0 ## sonhos vencidos, um bit cada; vale para sempre, até em fuga nova
+var lives := LIVES ## acabou, é fim de jogo
+var balloons := 0 ## balões de vida já pegos nesta fuga, um bit cada
 var touch := false
 
 
@@ -68,10 +73,20 @@ func _input(event: InputEvent) -> void:
 		touch_changed.emit()
 
 
+## Corações dourados permanentes: um por sonho vencido.
+func gold() -> int:
+	var n := 0
+	for i in 5:
+		n += (dreams >> i) & 1
+	return n
+
+
 func new_run() -> void:
 	checkpoint = -1
 	deaths = 0
 	time = 0.0
+	lives = LIVES
+	balloons = 0
 	save()
 
 
@@ -79,6 +94,8 @@ func finish_run() -> void:
 	if best_time <= 0.0 or time < best_time:
 		best_time = time
 	checkpoint = -1
+	lives = LIVES
+	balloons = 0
 	save()
 
 
@@ -107,11 +124,14 @@ func load_save() -> void:
 	deaths = data.deaths
 	time = data.time
 	best_time = data.best
+	dreams = data.dreams
+	lives = data.lives
+	balloons = data.balloons
 
 
 func encode() -> String:
 	var body := JSON.stringify({"music": music_on, "sfx": sfx_on, "checkpoint": checkpoint,
-		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01)})
+		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01), "dreams": dreams, "lives": lives, "balloons": balloons})
 	return JSON.stringify({"version": SAVE_VERSION, "body": body, "sha256": body.sha256_text()})
 
 
@@ -133,7 +153,14 @@ func decode(text: String) -> Dictionary:
 	for key: String in ["checkpoint", "deaths", "time", "best"]:
 		if not d.get(key) is float or not is_finite(d[key]):
 			return {}
-	return {"music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
+	# campos novos: um save antigo não os tem
+	var extra := {"dreams": 0.0, "lives": float(LIVES), "balloons": 0.0}
+	for key: String in extra:
+		var v: Variant = d.get(key, extra[key])
+		if not v is float or not is_finite(v):
+			return {}
+		extra[key] = v
+	return {"dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 255), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
 		"deaths": clampi(int(d.deaths), 0, 99999), "time": clampf(d.time, 0.0, 359999.0), "best": clampf(d.best, 0.0, 359999.0)}
 
 

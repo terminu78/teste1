@@ -19,6 +19,7 @@ func setup(level: Level, x0: int, x1: int) -> void:
 
 func _draw() -> void:
 	const T := Level.T
+	var tiles := Level.DREAM_TILES if _level.dream else Level.TILES
 	for y in _level.height:
 		for x in range(_x0, _x1):
 			var r := Rect2(x * T, y * T, T, T)
@@ -43,15 +44,15 @@ func _draw() -> void:
 					if _level.is_solid(Vector2((x + 0.5) * T, y * T - 2)): # bloco ou ladeira em cima
 						var h := (x * 73 + y * 151) % 11
 						id = 4 if y >= _level.height - 1 else (2 if h == 0 else (3 if h == 5 else 1))
-					draw_texture_rect_region(Level.TILES, r, Rect2(id * 128, 0, 128, 128))
+					draw_texture_rect_region(tiles, r, Rect2(id * 128, 0, 128, 128))
 				"-":
-					draw_texture_rect_region(Level.TILES, r, Rect2(5 * 128, 0, 128, 128))
+					draw_texture_rect_region(tiles, r, Rect2(5 * 128, 0, 128, 128))
 				"^":
 					draw_texture_rect(SPIKE, r, false)
 	# prolonga os prédios para telas altas (celular em pé)
 	for x in range(_x0, _x1):
 		if _level.cell(x, _level.height - 1) == "#":
-			draw_rect(Rect2(x * T, _level.height * T, T, 900), Color("392d66"))
+			draw_rect(Rect2(x * T, _level.height * T, T, 900), Color("5a4a9c") if _level.dream else Color("392d66"))
 	# contorno das paredes expostas
 	for y in _level.height:
 		for x in range(_x0, _x1):

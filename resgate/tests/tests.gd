@@ -22,8 +22,12 @@ func _ready() -> void:
 	add_child(_main)
 	if part in ["", "combate"]:
 		await _combat_tests()
+	if part in ["", "vidas"]:
+		await _lives()
 	if part in ["", "maos"]:
 		await _hands()
+	if part in ["", "sonho"]:
+		await _dream()
 	if part in ["", "fisica"]:
 		await _physics()
 	if part in ["", "robo"]:
@@ -174,15 +178,176 @@ func _combat_tests() -> void:
 	p._inv = 0.0
 	p.hp = 1
 	p.hurt(p.global_position, "rato")
-	await frames(100)
-	check(p.dead and Game.deaths == 1 and _main.hud._menu.get_child_count() > 0, "derrota abre o menu")
-	_main._on_choice("retry")
-	await frames(5)
+	await frames(30)
+	check(p.dead and p.rag.active and not p._sprite.visible, "ao morrer vira boneca de pano")
+	check(Game.deaths == 1 and Game.lives == 2, "derrota tira uma vida")
+	await frames(120)
+	check(_main.level.player != p and not _main.level.player.dead, "volta sozinha ao poste")
 	check(_main.level.player.hp == 5, "recomeça com vida cheia")
 	_main._on_choice("pause")
 	check(get_tree().paused, "pausa")
 	_main._on_choice("resume")
 	check(not get_tree().paused, "retoma")
+
+
+## Dormir, cama, mundo dos sonhos e corações dourados.
+func _dream() -> void:
+	Game.dreams = 0
+	Game.new_run()
+	_main.start_level()
+	var p: Player = _main.level.player
+	await frames(20)
+	await tap("sleep")
+	await frames(130)
+	check(p.sleeping and p._sprite.animation == &"sleep" and not _main.level.dream, "dorme no chão sem sair do lugar")
+	await tap("right")
+	await frames(3)
+	check(not p.sleeping and p._sprite.animation != &"sleep", "andar acorda")
+	await tap("sleep")
+	p.hurt(p.global_position + Vector2(50, 0), "rato")
+	check(not p.sleeping and p.hp == 4, "golpe acorda")
+	await frames(40)
+	p.global_position = Vector2(163 * 64, 14 * 64)
+	p.velocity = Vector2.ZERO
+	await frames(4)
+	await tap("sleep")
+	await frames(10)
+	check(p.sleeping, "dorme até no túnel")
+	p.wake()
+	var awake: Level = _main.level
+	await _go_to_bed(p)
+	check(_main.level.dream and not awake.is_inside_tree(), "a cama leva ao sonho")
+	var lv: Level = _main.level
+	# perder no sonho só acorda
+	var deaths := Game.deaths
+	await _skip_talk()
+	lv.player.hp = 1
+	lv.player._inv = 0.0
+	lv.player.hurt(Vector2.ZERO, "despertador")
+	await frames(110)
+	check(_main.level == awake and p.is_inside_tree() and not p.sleeping and not p.locked, "perder no sonho acorda na cama")
+	check(Game.deaths == deaths and p.hp == 5, "sem contar derrota, e descansada")
+	Input.action_press("right")
+	await frames(20)
+	Input.action_release("right")
+	check(p.velocity.x > 100.0, "volta a andar depois do sonho")
+	await _go_to_bed(p)
+	lv = _main.level
+	await _skip_talk()
+	# robô atravessa o sonho
+	p = lv.player
+	p.god = true
+	var hits := [0]
+	p.changed.connect(func() -> void: hits[0] += 1)
+	var n := 0
+	var back := false # parede alta: volta até a ovelha
+	while _main.level == lv and n < 60 * 70 and not _main.hud.talking:
+		n += 1
+		await frames(1)
+		var f := p.global_position
+		_axis(1)
+		var sheep := lv.get_children().filter(func(c: Node) -> bool: return c is Sheep and (c as Sheep).position.x > f.x - 160.0 and (c as Sheep).position.x < f.x + 420.0)
+		if p.is_on_floor() and lv.is_solid(f + Vector2(50, -20)) and lv.is_solid(f + Vector2(50, -380)):
+			back = true
+		if back:
+			_axis(-1)
+			for c in lv.get_children():
+				if c is Sheep and p.is_on_floor() and absf((c as Sheep).position.x - f.x - 120.0) < 8.0:
+					back = false
+					Input.action_press("jump")
+			continue
+		if p.is_on_floor():
+			var gap := not lv.is_solid(f + Vector2(44, 6)) and not lv.is_solid(f + Vector2(44, 70))
+			if gap or lv.is_solid(f + Vector2(50, -20)) or (n % 50 == 0 and lv.on_platform(f)) or (sheep.size() > 0 and absf((sheep[0] as Sheep).position.x - f.x - 110.0) < 14.0):
+				Input.action_press("jump")
+		elif p.velocity.y > 0.0:
+			Input.action_release("jump")
+			if sheep.size() > 0: # mira a ovelha
+				_axis(clampf(((sheep[0] as Sheep).position.x - f.x) / 30.0, -1.0, 1.0))
+		if n % 30 == 0:
+			Input.action_press("attack")
+		elif n % 30 == 3:
+			Input.action_release("attack")
+		if OS.has_environment("SO_LOG") and n % 60 == 0:
+			prints(n / 60, f / 64, p.is_on_floor(), lv.sheep_count)
+	_axis(0)
+	Input.action_release("jump")
+	Input.action_release("attack")
+	print("      sonho: %d s, x=%d, carneirinhos=%d, avisos de vida=%d" % [n / 60, p.global_position.x / 64, lv.sheep_count, hits[0]])
+	check(Game.dreams == 1 and Game.gold() == 1, "fim do sonho dá um coração dourado")
+	await _skip_talk()
+	await frames(60)
+	await _skip_talk()
+	p = awake.player
+	check(_main.level == awake and p.hp == 6 and p.max_hp() == 6, "acorda com 6 de vida")
+	check(_main.hud._gold[0].visible and not _main.hud._gold[1].visible, "dourado aparece na barra")
+	p._inv = 0.0
+	p.hurt(p.global_position + Vector2(50, 0), "rato")
+	check(p.hp == 5 and _main.hud._hearts[4].texture == _main.hud._tex["coracao"] and _main.hud._gold[0].texture == _main.hud._tex["coracao_ouro_vazio"], "o dourado gasta primeiro")
+	Game.dreams = 0
+	Game.load_save()
+	check(Game.dreams == 1, "coração dourado fica no save")
+	Game.new_run()
+	check(Game.gold() == 1, "e continua em uma fuga nova")
+	var old := "{\"music\":true,\"sfx\":true,\"checkpoint\":1,\"deaths\":2,\"time\":3,\"best\":4}"
+	check(Game.decode(JSON.stringify({"version": 1, "body": old, "sha256": old.sha256_text()})).get("dreams") == 0, "save antigo continua valendo")
+	Game.dreams = 0
+	Game.save()
+
+
+## Balão, game over e volta ao começo.
+func _lives() -> void:
+	Game.new_run()
+	Game.dreams = 1
+	_main.start_level()
+	var lv: Level = _main.level
+	lv.player.global_position = lv._balloons[0].global_position + Vector2(0, 40)
+	await frames(4)
+	check(Game.lives == 4 and not lv._balloons[0].visible, "balão dá uma vida")
+	Game.checkpoint = 0
+	_main.start_level()
+	await frames(4)
+	check(not _main.level._balloons[0].visible and _main.level._balloons[1].visible, "balão pego não volta na mesma fuga")
+	Game.lives = 1
+	var p: Player = _main.level.player
+	p.hp = 1
+	p._inv = 0.0
+	p.hurt(p.global_position + Vector2(40, 0), "rato")
+	await frames(2)
+	check(Game.decode(Game._read(Game.SAVE_PATH)).get("lives") == 3, "save nunca fica sem vidas")
+	await frames(140)
+	check(_main._mode == "over" and _main._scene != null and _main.level == null, "sem vidas, toca a cena de game over")
+	check(_main.hud._menu.get_child_count() == 0, "menu só depois da cena")
+	await frames(160)
+	check(_main.hud._menu.get_child_count() > 0, "menu do game over aparece")
+	_main._on_choice("start")
+	await frames(5)
+	check(_main._scene == null and Game.lives == 3 and Game.checkpoint == -1 and Game.gold() == 1, "recomeça do início com 3 vidas e o coração dourado")
+	await _skip_talk()
+	# morrer na queda
+	p = _main.level.player
+	p.hp = 1
+	p.global_position = Vector2(68.5 * 64, 14 * 64)
+	await frames(260)
+	check(Game.lives == 2 and _main.level.player != p, "queda com 1 de vida também volta ao poste")
+	Game.dreams = 0
+	Game.new_run()
+
+
+func _go_to_bed(p: Player) -> void:
+	p.global_position = p.level.beds[0].global_position + Vector2(-40, 0)
+	p.velocity = Vector2.ZERO
+	await frames(10)
+	await tap("sleep")
+	await frames(160)
+
+
+func _skip_talk() -> void:
+	for i in 200:
+		if not _main.hud.talking:
+			return
+		_main.hud.advanced.emit()
+		await frames(2)
 
 
 ## Mãos pelo mouse, boneca de pano e olhar ao redor.

@@ -23,8 +23,22 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Olhar ao redor | segurar V e mover o mouse | analógico direito | |
 | Mãos: clique dá tapa, segurar agarra, soltar arremessa | mouse: esquerdo = mão esquerda, direito = direita | | |
 | Boneca de pano (liga e desliga). Rolando rápido, atropela | R | Y | MOLE |
+| Dormir em qualquer chão. Na cama, vai ao mundo dos sonhos | F | Back | SONO |
 | Descer de toldo | baixo + pular | igual | igual |
 | Pausa | Esc, P | Start | II |
+
+## Vidas
+São 3 por fuga (máximo 9). Ao morrer ela vira boneca de pano e volta ao último poste com uma vida a menos.
+Balões com o rosto dela (`+` no mapa) dão vida extra, uma vez por fuga. Sem vidas, toca a cena de
+game over (`art/cenas/game_over.jpg`, em `scripts/ui/cutscene.gd`) e a fuga recomeça do início; os corações
+dourados ficam. Um final novo é só outra imagem em `art/cenas` passada a `Cutscene.setup()`.
+
+## Mundo dos sonhos
+Dormir numa cama (`Z` no mapa) abre `data/sonho_01.txt`: gravidade leve, ovelhas-trampolim (`o`), nuvens
+que somem (`~`), despertadores (`a`), placas `w` e `n`, e o coração dourado (`h`). Vencer dá um coração
+permanente, guardado no save (`dreams`, um bit por sonho) e mantido em fugas novas. Ele aparece em cima do
+coração vermelho e é o primeiro a gastar. Perder no sonho só acorda, sem contar derrota, e o tempo não corre.
+A arte vem de `tools/build_sonho.cjs`; `sleep` usa o desenho enviado `dormir.png`.
 
 ## Trocar a arte
 Cada animação é uma folha em `art/<personagem>/<animação>.png`, em grade, lida da esquerda
@@ -36,7 +50,7 @@ cortada para economizar memória. As versões `_dor` aparecem com 2 corações o
 `oy`, `fw` e `fh`. Heroína: quadros de 420x414,
 até 6 por linha, virada para a direita, sola do pé em (210, 384), fundo transparente.
 Quadros: `idle` 8, `look_up` 6, `walk` 11, `run` 10, `jump` 3, `fall` 2, `land` 3, `dash` 2, `attack` 5, `attack_up` 5,
-`attack_down` 4, `dash_attack` 5, `crouch` 4, `crawl` 8, `hug` 8, `hurt` 1, `heal` 6, `dead` 4. Se mudar a quantidade, ajuste `n` no JSON.
+`attack_down` 4, `dash_attack` 5, `crouch` 4, `crawl` 8, `hug` 8, `sleep` 12, `hurt` 1, `heal` 6, `dead` 4. Se mudar a quantidade, ajuste `n` no JSON.
 
 As folhas atuais são geradas (Node com Playwright, Python com numpy, ffmpeg):
 

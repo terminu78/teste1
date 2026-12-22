@@ -6,6 +6,14 @@ func _ready() -> void:
 	add_child(m)
 	Game.checkpoint = -1
 	await _snap("menu", 20)
+	if OS.has_environment("SO_SONHO"):
+		await _sonho(m)
+		get_tree().quit()
+		return
+	if OS.has_environment("SO_FIM"):
+		await _fim(m)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_MAOS"):
 		await _maos(m)
 		get_tree().quit()
@@ -97,6 +105,66 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await _snap("fim", 20)
 	get_tree().quit()
+
+
+func _sonho(m: Node) -> void:
+	Game.dreams = 0
+	m.start_level()
+	var p: Player = m.level.player
+	await frames(20)
+	Input.action_press("sleep")
+	await _snap("d_chao", 40)
+	Input.action_release("sleep")
+	p.wake()
+	p.global_position = m.level.beds[0].global_position + Vector2(-60, 0)
+	m.level.snap_camera()
+	await _snap("d_dica", 10)
+	Input.action_press("sleep")
+	await _snap("d_cama", 60)
+	Input.action_release("sleep")
+	await _snap("d_entrou", 160)
+	for i in 6:
+		m.hud.advanced.emit()
+		await frames(3)
+	var lv: Level = m.level
+	p = lv.player
+	p.god = true
+	for c: Array in [["d_ovelha", 26.4, 8.0, 34], ["d_nuvens", 40.0, 7.0, 20], ["d_relogio", 56.0, 14.0, 70], ["d_void", 71.5, 9.0, 40]]:
+		p.global_position = Vector2(c[1], c[2]) * 64.0
+		p.velocity = Vector2.ZERO
+		lv.snap_camera()
+		await _snap(c[0], c[3])
+	p.global_position = Vector2(131, 14) * 64.0
+	lv.snap_camera()
+	await _snap("d_fim", 20)
+	p.global_position.x += 170
+	await _snap("d_ouro", 90)
+	for i in 6:
+		m.hud.advanced.emit()
+		await frames(3)
+	await _snap("d_acordou", 90)
+	Game.dreams = 0
+	Game.save()
+
+
+func _fim(m: Node) -> void:
+	Game.new_run()
+	Game.lives = 1
+	m.start_level()
+	var p: Player = m.level.player
+	await _snap("g_balao", 10)
+	p.global_position = m.level._balloons[0].global_position + Vector2(-90, 200)
+	m.level.snap_camera()
+	await _snap("g_balao", 10)
+	p.hp = 1
+	p.hurt(p.global_position + Vector2(40, 0), "rato")
+	for i in 4:
+		await _snap("g_m%d" % i, 18)
+	await frames(48)
+	for i in 5:
+		await _snap("g_%d" % i, [20, 50, 40, 30, 60][i])
+	get_window().size = Vector2i(540, 960)
+	await _snap("g_pe", 30)
 
 
 func _maos(m: Node) -> void:

@@ -6,20 +6,31 @@ const W := 1600.0
 
 var level: Level
 var drift := 0.0
+var dream := false
+var _sky := TextureRect.new()
 var _far: TextureRect
 var _near: TextureRect
 
 
 func _ready() -> void:
 	layer = -10
-	var sky := TextureRect.new()
-	sky.texture = load("res://art/fundo/ceu.png")
-	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	add_child(sky)
-	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sky.texture = load("res://art/fundo/ceu.png")
+	_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	add_child(_sky)
+	_sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_far = _strip("longe")
 	_near = _strip("perto")
+
+
+func set_dream(on: bool) -> void:
+	if on == dream:
+		return
+	dream = on
+	var pre := "res://art/fundo/" + ("sonho_" if on else "")
+	_sky.texture = load(pre + "ceu.png")
+	_far.texture = load(pre + "longe.png")
+	_near.texture = load(pre + "perto.png")
 
 
 func _strip(file: String) -> TextureRect:

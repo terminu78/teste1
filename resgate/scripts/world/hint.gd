@@ -15,6 +15,8 @@ const TEXTS := {
 	11: ["GATINHO: L ou E para abraçar\nCura 2 corações. Ele merece", "GATINHO: botão amarelo abraça\nCura 2 corações. Ele merece"],
 	12: ["MOUSE: cada botão move uma mão\nClique: tapa. Segure: agarra e joga", "BONECA DE PANO: botão roxo\nAperte de novo para levantar"],
 	13: ["R: boneca de pano. R levanta\nSegure V: olhar com o mouse", "Rolando ladeira abaixo,\na boneca de pano atropela"],
+	14: ["SONHO: aqui você flutua\nOVELHA: caia em cima e quique", "SONHO: aqui você flutua\nOVELHA: caia em cima e quique"],
+	15: ["Nuvem não gosta de peso\nSaia antes que ela suma", "Nuvem não gosta de peso\nSaia antes que ela suma"],
 	6: ["CAFÉ: L ou E recupera vida\nBater enche o copo", "CAFÉ: botão amarelo cura\nBater enche o copo"],
 }
 
@@ -43,6 +45,20 @@ func _ready() -> void:
 		panel.position = Vector2(-panel.get_combined_minimum_size().x / 2.0, -270)
 	refresh.call()
 	Game.touch_changed.connect(refresh)
+
+
+## Aviso solto que aparece sobre algo com que ela pode interagir.
+static func tip(y: float) -> Label:
+	var t := Label.new()
+	t.add_theme_font_override("font", load("res://fonts/LilitaOne.ttf"))
+	t.add_theme_font_size_override("font_size", 20)
+	t.add_theme_color_override("font_outline_color", Color("08070a"))
+	t.add_theme_constant_override("outline_size", 8)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.size = Vector2(300, 30)
+	t.position = Vector2(-150, y)
+	t.z_index = 9
+	return t
 
 
 func _draw() -> void:

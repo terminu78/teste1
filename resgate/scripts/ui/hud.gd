@@ -11,6 +11,8 @@ var fade := ColorRect.new()
 var touch := TouchControls.new()
 var talking := false
 var _hearts: Array[TextureRect] = []
+var _gold: Array[TextureRect] = [] ## por cima dos vermelhos
+var _lives := Label.new()
 var _cups: Array[TextureRect] = []
 var _status := Control.new()
 var _bar := ProgressBar.new()
@@ -23,6 +25,7 @@ var _menu := Control.new()
 var _pause := Button.new()
 var _theme := Theme.new()
 var _typing: Tween
+var _toasting: Tween
 var _tex := {}
 
 
@@ -30,13 +33,21 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
 	_make_theme()
-	for n in ["coracao", "coracao_vazio", "cafe", "cafe_vazio"]:
+	for n in ["coracao", "coracao_vazio", "cafe", "cafe_vazio", "coracao_ouro", "coracao_ouro_vazio"]:
 		_tex[n] = Sprites.item(n)
 	_full(_status)
 	for i in Player.MAX_HP:
 		_hearts.append(_icon(Vector2(24 + i * 44, 20), 46))
+	for i in Player.MAX_HP:
+		_gold.append(_icon(Vector2(31 + i * 44, 17), 32))
 	for i in CUPS:
 		_cups.append(_icon(Vector2(26 + i * 40, 70), 38))
+	var face := _icon(Vector2(22, 114), 42)
+	face.texture = load("res://art/corpo/cabeca.png")
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_lives = _label("", 26)
+	_lives.position = Vector2(70, 119)
+	_status.add_child(_lives)
 	_bar_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_bar_box.offset_left = -250
 	_bar_box.offset_right = 250
@@ -168,8 +179,12 @@ func show_status(on: bool) -> void:
 
 
 func refresh(p: Player) -> void:
+	_lives.text = "x %d" % Game.lives
 	for i in _hearts.size():
 		_hearts[i].texture = _tex["coracao" if i < p.hp else "coracao_vazio"]
+	for i in _gold.size():
+		_gold[i].visible = i < Game.gold()
+		_gold[i].texture = _tex["coracao_ouro" if Player.MAX_HP + i < p.hp else "coracao_ouro_vazio"]
 	for i in _cups.size():
 		var full := p.coffee >= (i + 1) * Player.CUP
 		_cups[i].texture = _tex["cafe" if full else "cafe_vazio"]
@@ -183,12 +198,28 @@ func boss_bar(ratio: float) -> void:
 	_bar.value = ratio
 
 
+## O coração dourado novo cresce e assenta sobre o vermelho.
+func pop_gold() -> void:
+	var g := _gold[maxi(0, Game.gold() - 1)]
+	g.pivot_offset = g.size / 2.0
+	create_tween().tween_property(g, "scale", Vector2.ONE, 1.1).from(Vector2(4, 4)).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
 func toast(text: String, time := 1.8) -> void:
 	_toast.text = text
+	if _toasting != null:
+		_toasting.kill()
 	var tw := create_tween()
+	_toasting = tw
 	tw.tween_property(_toast, "modulate:a", 1.0, 0.15)
 	tw.tween_interval(time)
 	tw.tween_property(_toast, "modulate:a", 0.0, 0.4)
+
+
+func clear_toast() -> void:
+	if _toasting != null:
+		_toasting.kill()
+	_toast.modulate.a = 0.0
 
 
 ## lines: [[quem, fala, cor], ...]
@@ -242,6 +273,7 @@ func open_menu(title: String, note: String, options: Array, area := Rect2(0, 0, 
 	var holder := CenterContainer.new()
 	_menu.add_child(holder)
 	holder.anchor_left = area.position.x
+	holder.anchor_top = area.position.y
 	holder.anchor_right = area.end.x
 	holder.anchor_bottom = area.end.y
 	for edge: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:

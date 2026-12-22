@@ -9,8 +9,8 @@ for name, d in data['heroina'].items():
     f = ART / 'heroina' / f'{name}.png'; im = Image.open(f).convert('RGBA'); cw, ch, cols, n = d['cw'], d['ch'], d['cols'], d['n']
     cells = [im.crop((i % cols * cw, i // cols * ch, (i % cols + 1) * cw, (i // cols + 1) * ch)) for i in range(n)]
     b = [c.getchannel('A').getbbox() for c in cells]
-    x0, y0 = max(0, min(v[0] for v in b) - 2), max(0, min(v[1] for v in b) - 2)
-    x1, y1 = min(cw, max(v[2] for v in b) + 2), min(ch, max(v[3] for v in b) + 2)
+    x0, y0 = max(0, min(v[0] for v in b) - 8), max(0, min(v[1] for v in b) - 8)
+    x1, y1 = min(cw, max(v[2] for v in b) + 8), min(ch, max(v[3] for v in b) + 8)
     w, h = x1 - x0, y1 - y0; out = Image.new('RGBA', (w * cols, h * -(-n // cols)))
     for i, c in enumerate(cells): out.paste(c.crop((x0, y0, x1, y1)), (i % cols * w, i // cols * h))
     before += im.width * im.height * 4; after += out.width * out.height * 4

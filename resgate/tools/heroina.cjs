@@ -116,6 +116,8 @@ const rasteja = (w, lift, dor) => {
 };
 anims.crawl = { fps: 11, loop: true, f: seq(8, (i, n) => ({ rast: [S(i, n), Math.cos(i / n * Math.PI * 2)] })) };
 anims.hug = { fps: 9, loop: false, f: [[14, 50, 6, 0], [22, 66, 10, 14], [26, 78, 14, 26], [28, 82, 16, 32], [26, 78, 13, 26], [28, 82, 16, 32], [26, 78, 14, 26], [18, 62, 7, 10]].map(([u, f, h, petY]) => ({ t: -h * .25, h, aN: [u, f], aF: [u + 4, f + 4], lN: [-1, 0, 1], lF: [3, 1, -2], pet: 1, petY })) };
+// dorme com o desenho enviado: o corpo respira e os Z sobem
+anims.sleep = { fps: 6, loop: true, f: seq(12, (i, n) => D('dormir', { sy: 1 + .022 * S(i, n), z: i / n })) };
 for (const p of [...anims.hurt.f, ...anims.dead.f]) p.pain = true;
 anims.dead.f.splice(2, 2, D('joelhos', { sy: .97 }), D('joelhos'));
 // versões com pouca vida; o motor escolhe pelo sufixo _dor

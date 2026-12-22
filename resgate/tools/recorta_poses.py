@@ -100,6 +100,16 @@ pose('golpe_dash', load('golpe_dash'), (0, 0, 1536, 1024), .232, (640, 958), who
 pose('espacate', load('espacate'), (0, 0, 1536, 1024), .225, (800, 905))
 pose('rastejar', load_dark('rastejar'), (0, 0, 1223, 1312), .197, (610, 1222))
 
+pose('dormir', load_dark('dormir'), (0, 0, 1235, 1299), .197, (610, 1040))
+# as três letras Z ficam soltas, para flutuarem na animação
+z = np.array(Image.open(SRC / 'enviadas' / 'dormir.png').convert('L')).astype(float)
+for i, (x0, y0, x1, y1) in enumerate([(1053, 459, 1132, 536), (1094, 542, 1153, 595), (1151, 596, 1199, 647)], 1):
+    g = np.pad(z[y0:y1, x0:x1], 8); white = np.where(g > 40, g, 0) / 255
+    ink = nd.gaussian_filter(nd.binary_dilation(white > .5, iterations=6).astype(float), .8)
+    rgb = np.repeat((white * 247 + 8)[..., None], 3, 2)
+    Image.fromarray(np.dstack([rgb, ink * 255]).clip(0, 255).astype('uint8')).save(OUT / f'z{i}.png', optimize=True)
+    meta[f'z{i}'] = dict(w=g.shape[1], h=g.shape[0])
+
 w = load('andar')
 # ordem do ciclo na folha enviada (1 a 12); a 10 repete a 4
 for i, k in enumerate([4, 7, 1, 8, 5, 9, 12, 6, 2, 3, 11], 1):

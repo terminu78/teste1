@@ -10,7 +10,7 @@ var level: Level
 var used := false
 var _sprite: AnimatedSprite2D
 var _pet_t := 0.0
-var _tip := Label.new()
+var _tip := Hint.tip(-190.0)
 
 
 func _ready() -> void:
@@ -18,14 +18,6 @@ func _ready() -> void:
 	_sprite = Sprites.make("gatinho", "idle", Vector2(62, 124), 0.55)
 	_sprite.modulate = Color(COATS[int(position.x / Level.T) % COATS.size()])
 	add_child(_sprite)
-	_tip.add_theme_font_override("font", load("res://fonts/LilitaOne.ttf"))
-	_tip.add_theme_font_size_override("font_size", 20)
-	_tip.add_theme_color_override("font_outline_color", Color("08070a"))
-	_tip.add_theme_constant_override("outline_size", 8)
-	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tip.size = Vector2(240, 30)
-	_tip.position = Vector2(-120, -190)
-	_tip.z_index = 9
 	add_child(_tip)
 
 

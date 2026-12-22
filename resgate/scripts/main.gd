@@ -22,9 +22,12 @@ const DEATHS := {
 }
 
 var level: Level
+var _awake: Level ## fase guardada, fora da árvore, enquanto ela sonha
 var hud := Hud.new()
 var _backdrop := Backdrop.new()
 var _portrait: AnimatedSprite2D
+var _scene: Cutscene
+var _stats := ""
 var _mode := "title"
 
 
@@ -47,6 +50,8 @@ func _fit() -> void:
 		w.content_scale_size = base
 		if _mode == "title" and _portrait != null:
 			title.call_deferred()
+		elif _mode == "over" and hud._menu.get_child_count() > 0:
+			_over_menu.call_deferred()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -63,6 +68,7 @@ func _notification(what: int) -> void:
 
 func title() -> void:
 	_clear_level()
+	_backdrop.set_dream(false)
 	_mode = "title"
 	Sfx.music("fase")
 	hud.show_status(false)
@@ -88,8 +94,13 @@ func _sound_options() -> Array:
 	return [["music", "Música: " + ("ligada" if Game.music_on else "desligada")], ["sfx", "Efeitos: " + ("ligados" if Game.sfx_on else "desligados")]]
 
 
+func _exit_tree() -> void:
+	if _awake != null:
+		_awake.free()
+
+
 func _pause_menu() -> void:
-	var options := [["resume", "Continuar"], ["retry", "Voltar ao último poste"]]
+	var options := [["resume", "Continuar"], ["wake", "Acordar"] if level.dream else ["retry", "Voltar ao último poste"]]
 	options.append_array(_sound_options())
 	options.append(["title", "Desistir dele"])
 	hud.open_menu("PAUSA", "%s   |   %d derrotas" % [Game.clock(Game.time), Game.deaths], options)
@@ -113,6 +124,12 @@ func _on_choice(id: String) -> void:
 				get_tree().paused = false
 				hud.close_menu()
 				hud.touch.visible = Game.touch and not hud.talking
+		"wake":
+			if _mode == "pause":
+				_mode = "play"
+				get_tree().paused = false
+				hud.close_menu()
+				_wake(false)
 		"title":
 			title()
 		"music", "sfx":
@@ -137,6 +154,12 @@ func _clear_level() -> void:
 		_backdrop.level = null
 		level.queue_free()
 		level = null
+	if _awake != null:
+		_awake.free()
+		_awake = null
+	if _scene != null:
+		_scene.queue_free()
+		_scene = null
 	hud.close_menu()
 
 
@@ -148,25 +171,99 @@ func start_level(intro := false) -> void:
 		hud.choice.connect(_on_choice)
 	_clear_level()
 	_mode = "play"
-	level = Level.new()
-	level.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(level)
-	level.build(FileAccess.get_file_as_string("res://data/fase_01.txt"))
-	level.set_fade(hud.fade)
-	_backdrop.level = level
-	hud.fade.color.a = 0.0
-	hud.show_status(true)
-	hud.refresh(level.player)
-	level.player.changed.connect(func() -> void: hud.refresh(level.player))
-	level.player.died.connect(_on_died)
+	_open("res://data/fase_01.txt", false)
 	level.boss_started.connect(_on_boss)
 	level.boss_defeated.connect(_on_boss_down)
 	level.reached_boyfriend.connect(_on_rescue)
 	level.checkpoint_lit.connect(func() -> void: hud.toast("Banco com luz. Descanso merecido.", 1.4))
-	Sfx.music("fase")
+	level.fell_asleep.connect(_on_dream)
+	level.life_found.connect(func() -> void: hud.toast("Vida extra! Ela vai precisar.", 1.6))
 	if intro:
 		_say([["TELEFONE", "Amor? Um guaxinim DJ me sequestrou. Tô num telhado, do outro lado da cidade.", TEAL],
 			["ELA", "De novo?", PINK], ["TELEFONE", "Traz um casaquinho? Tá ventando.", TEAL], ["ELA", "...", PINK]])
+
+
+func _open(path: String, dream: bool) -> void:
+	level = Level.new()
+	level.dream = dream
+	level.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(level)
+	level.build(FileAccess.get_file_as_string(path))
+	level.player.changed.connect(func() -> void: hud.refresh(level.player))
+	level.player.died.connect(_on_died)
+	_show_level()
+
+
+func _show_level() -> void:
+	level.set_fade(hud.fade)
+	_backdrop.level = level
+	_backdrop.set_dream(level.dream)
+	hud.fade.color.a = 0.0
+	hud.show_status(true)
+	hud.refresh(level.player)
+	Sfx.music("sonho" if level.dream else "fase")
+
+
+func _dim(time: float) -> void:
+	var tw := create_tween()
+	tw.tween_property(hud.fade, "color:a", 1.0, time)
+	await tw.finished
+
+
+## A cama leva ao mundo dos sonhos. A fase sai da árvore e espera do jeito que estava.
+func _on_dream() -> void:
+	var current := level
+	Sfx.music("")
+	await _dim(0.7)
+	if _gone(current):
+		return
+	_awake = level
+	remove_child(level)
+	_open("res://data/sonho_01.txt", true)
+	level.dream_won.connect(_on_dream_won)
+	_say([["ELA", "Enfim, silêncio.", PINK], ["ELA", "...Aquela ovelha está me julgando?", PINK]])
+
+
+func _on_dream_won() -> void:
+	var current := level
+	var first := Game.dreams & 1 == 0
+	Game.dreams |= 1
+	Game.save()
+	Sfx.play("win")
+	current.player.hp = current.player.max_hp()
+	hud.refresh(current.player)
+	hud.pop_gold()
+	hud.toast("Coração dourado! É seu para sempre." if first else "Esse coração dourado já é seu.", 2.4)
+	await _say([["NAMORADO DO SONHO", "Amor, você trouxe o casaco?", TEAL], ["ELA", "Nem dormindo.", PINK]])
+	if not _gone(current):
+		_wake(true)
+
+
+## Volta para a cama, descansada. Perder no sonho só acorda, sem contar derrota.
+func _wake(won: bool) -> void:
+	var dream := level
+	if _awake == null or not dream.dream:
+		return
+	dream.player.locked = true
+	await _dim(0.4)
+	if _gone(dream) or _awake == null:
+		return
+	dream.queue_free()
+	level = _awake
+	_awake = null
+	_mode = "play"
+	add_child(level)
+	level.camera.make_current()
+	level.snap_camera()
+	var p := level.player
+	p.wake()
+	p.locked = false
+	p.hp = p.max_hp()
+	_show_level()
+	if won:
+		_say([["ELA", "Sonhei que ele pedia casaco. Que imaginação a minha.", PINK]])
+	else:
+		hud.toast("Sempre acordo na melhor parte.", 2.0)
 
 
 func _say(lines: Array) -> void:
@@ -178,16 +275,62 @@ func _say(lines: Array) -> void:
 
 
 func _on_died(cause: String) -> void:
+	if level.dream:
+		var dream := level
+		Sfx.play("lamp", 2.0)
+		await get_tree().create_timer(0.9, false).timeout
+		if not _gone(dream):
+			_wake(false)
+		return
 	Game.deaths += 1
-	Game.save()
+	Game.lives -= 1
+	hud.refresh(level.player)
 	_mode = "dead"
 	Sfx.music("")
+	var out := Game.lives <= 0
+	var stats := "Tempo: %s   |   Derrotas: %d" % [Game.clock(Game.time), Game.deaths]
+	if out: # guardado já como fuga nova: fechar o jogo agora não deixa save sem vidas
+		Game.new_run()
+	else:
+		Game.save()
 	var current := level
-	await get_tree().create_timer(1.1).timeout
-	if _mode != "dead" or level != current:
+	await get_tree().create_timer(1.7, false).timeout # tempo do tombo
+	if _mode != "dead" or _gone(current):
 		return
-	hud.open_menu((DEATHS.get(cause, DEATHS["chefe"]) as Array).pick_random(), "", [["retry", "Levantar"], ["title", "Desistir dele"]])
-	(hud._menu.find_children("*", "Label", true, false)[0] as Label).add_theme_font_size_override("font_size", 40)
+	await _dim(0.35)
+	if _mode != "dead" or _gone(current):
+		return
+	if out:
+		_game_over(stats)
+		return
+	start_level()
+	hud.toast("%s\n%s" % [(DEATHS.get(cause, DEATHS["chefe"]) as Array).pick_random(), "Última vida!" if Game.lives == 1 else "Restam %d vidas" % Game.lives], 2.2)
+
+
+## Sem vidas: cena com o desenho dela e volta ao começo da fase.
+func _game_over(stats: String) -> void:
+	_clear_level()
+	_mode = "over"
+	hud.show_status(false)
+	hud.fade.color.a = 0.0
+	hud.clear_toast()
+	_stats = stats
+	Sfx.music("fim")
+	_scene = Cutscene.new()
+	_scene.setup("game_over.jpg", Vector2(480, 200), Rect2(235, 18, 380, 70))
+	hud.add_child(_scene)
+	hud.move_child(_scene, 0)
+	var scene := _scene
+	await scene.finished
+	if _mode != "over" or _scene != scene:
+		return
+	_over_menu()
+
+
+func _over_menu() -> void:
+	var view := get_viewport().get_visible_rect().size
+	hud.open_menu("GAME OVER", "Vou só descansar os olhos. No asfalto.\n\n" + _stats, [["start", "Levantar"], ["title", "Desistir dele"]],
+		Rect2(0.55, 0, 0.43, 1) if view.x > view.y else Rect2(0, 0.55, 1, 0.43), 0.0)
 
 
 func _on_boss(boss: Boss) -> void:

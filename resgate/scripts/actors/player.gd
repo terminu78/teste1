@@ -36,6 +36,7 @@ const MAX_SLIDE := 640.0
 const CRAWL := 125.0 ## rastejando
 const STAND := Vector2(38, 112)
 const LOW := Vector2(38, 84) ## agachada: cabe nos túneis
+const NOD := 1.6 ## da cama ao sonho
 const LIMP := Vector2(38, 40) ## boneca de pano
 const RAG_MAX := 760.0
 const HUG_TIME := 0.95
@@ -44,11 +45,11 @@ const WEAK_HP := 2 ## daqui para baixo, expressão de dor
 const POGO := 820.0
 const HEAL_TIME := 0.55
 const INVULNERABLE := 1.2
-const MAX_HP := 5
+const MAX_HP := 5 ## vermelhos; os dourados somam por cima
 const MAX_COFFEE := 9 ## 3 acertos enchem um copo; 1 copo recupera 1 coração
 const CUP := 3
 
-var hp := MAX_HP
+var hp := max_hp()
 var coffee := 0
 var facing := 1.0
 var locked := false ## diálogo ou cena
@@ -56,6 +57,7 @@ var dead := false
 var level: Level
 var crouching := false
 var crawling := false
+var sleeping := false
 var looking := 0.0 ## tempo olhando para cima
 var look := Vector2.ZERO ## olhando ao redor: -1 a 1 em cada eixo
 var rag: Ragdoll
@@ -86,6 +88,9 @@ var _hug := 0.0
 var _kitten: Kitten
 var _rag_t := 0.0 ## tombo automático: tempo até levantar
 var _rag_auto := false
+var _bed: Node2D
+var _sleep_t := 0.0
+var _sprung := false ## quique da ovelha: soltar o pulo não o encurta
 var _land := 0.0
 var _fall_speed := 0.0
 var _safe := Vector2.ZERO
@@ -133,6 +138,10 @@ func _ready() -> void:
 	_safe = global_position
 
 
+static func max_hp() -> int:
+	return MAX_HP + Game.gold()
+
+
 func _fit(size: Vector2) -> void:
 	if _box.size != size:
 		_box.size = size
@@ -145,6 +154,8 @@ func _ceiling() -> bool:
 
 
 func hurtbox() -> Rect2:
+	if sleeping:
+		return Rect2(global_position + Vector2(-46, -46), Vector2(92, 42))
 	if rag.active:
 		return Rect2(global_position + Vector2(-30, -46), Vector2(60, 44))
 	if crawling or (_low and not crouching):
@@ -166,9 +177,17 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		look = Vector2.ZERO
 		hands.stop()
-		velocity.x = move_toward(velocity.x, 0, FRICTION * delta)
-		velocity.y = minf(velocity.y + GRAVITY_DOWN * delta, MAX_FALL)
+		# boneca de pano: rola, quica e para
+		velocity.x = move_toward(velocity.x, 0, (520.0 if is_on_floor() else 60.0) * delta)
+		velocity.y = minf(velocity.y + GRAVITY_UP * 0.8 * (Level.DREAM_AIR if level.dream else 1.0) * delta, MAX_FALL)
+		var was := velocity
 		move_and_slide()
+		if is_on_wall() and absf(was.x) > 120.0:
+			velocity.x = was.x * -0.5
+		if is_on_floor() and was.y > 260.0:
+			velocity.y = was.y * -0.45
+			rag.kick(Vector2(was.x, velocity.y))
+			Sfx.play("land", 0.9)
 		return
 	_tick(delta)
 	_look_around()
@@ -179,6 +198,12 @@ func _physics_process(delta: float) -> void:
 			go_limp()
 	if rag.active:
 		_rag_move(delta)
+		return
+	if sleeping:
+		_doze(delta)
+		return
+	if not locked and _hurt <= 0.0 and _hug <= 0.0 and _dash <= 0.0 and is_on_floor() and Input.is_action_just_pressed("sleep"):
+		_lie_down()
 		return
 	_low = _ceiling()
 	var free := not locked and _hurt <= 0.0 and _hug <= 0.0
@@ -209,6 +234,70 @@ func _physics_process(delta: float) -> void:
 	if hands.active and absf(axis.x) <= 0.25 and absf(hands.aim().x - global_position.x) > 12.0 and _attack <= 0.0 and _dash <= 0.0:
 		facing = signf(hands.aim().x - global_position.x)
 	_animate(axis.x)
+
+
+## Dorme em qualquer chão. Na cama, depois de um instante, começa o sonho.
+func _lie_down() -> void:
+	sleeping = true
+	_sleep_t = 0.0
+	_heal = 0.0
+	_attack = 0.0
+	_buffer = 0.0
+	_attack_buffer = 0.0
+	_slash.visible = false
+	crouching = false
+	crawling = false
+	velocity = Vector2.ZERO
+	hands.stop()
+	_fit(LOW)
+	_bed = level.bed_near(global_position)
+	if _bed != null:
+		global_position.x = _bed.global_position.x
+		facing = -1.0 # cabeça no travesseiro
+		reset_physics_interpolation()
+	_sprite.speed_scale = 1.0
+	_sprite.flip_h = facing < 0
+	_sprite.play("sleep")
+	Sfx.play("land", 0.7)
+
+
+func wake() -> void:
+	if not sleeping:
+		return
+	sleeping = false
+	_bed = null
+	_sprite.position = Vector2.ZERO
+
+
+func _doze(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+	velocity.y = minf(velocity.y + GRAVITY_DOWN * delta, MAX_FALL)
+	move_and_slide()
+	_after_move(delta)
+	_sprite.position = Vector2(4, -31) if _bed != null else Vector2(0, _sprite.position.y)
+	var before := _sleep_t
+	_sleep_t += delta
+	if _bed != null and before < NOD and _sleep_t >= NOD:
+		locked = true
+		level.fell_asleep.emit()
+	if locked:
+		if _bed == null:
+			wake()
+		return
+	for a: String in ["left", "right", "up", "jump", "attack", "dash", "heal", "sleep", "ragdoll", "hand_l", "hand_r"]:
+		if _sleep_t > 0.25 and Input.is_action_just_pressed(a):
+			wake()
+			return
+
+
+## Impulso da ovelha.
+func spring(speed: float) -> void:
+	velocity.y = -speed
+	_sprung = true
+	_can_dash = true
+	_coyote = 0.0
+	if rag.active:
+		rag.kick(velocity)
 
 
 func _hands_shown() -> bool:
@@ -380,14 +469,14 @@ func _read_actions(axis: Vector2) -> void:
 			_coyote = 0.0
 			_heal = 0.0
 			Sfx.play("jump")
-	if Input.is_action_just_released("jump") and velocity.y < -JUMP * 0.4 and _coyote <= 0.0:
+	if Input.is_action_just_released("jump") and not _sprung and velocity.y < -JUMP * 0.4 and _coyote <= 0.0:
 		velocity.y *= 0.45 # soltar cedo dá um pulo baixo
 	if Input.is_action_just_pressed("heal") and is_on_floor() and _attack <= 0.0 and _dash <= 0.0:
 		var k := level.kitten_near(global_position)
 		if k != null:
 			_start_hug(k)
 			return
-	if Input.is_action_just_pressed("heal") and _heal <= 0.0 and is_on_floor() and coffee >= CUP and hp < MAX_HP and _attack <= 0.0:
+	if Input.is_action_just_pressed("heal") and _heal <= 0.0 and is_on_floor() and coffee >= CUP and hp < max_hp() and _attack <= 0.0:
 		_heal = HEAL_TIME
 
 
@@ -397,7 +486,7 @@ func _move(x: float, delta: float) -> void:
 		_heal -= delta
 		if _heal <= 0.0:
 			coffee -= CUP
-			hp = mini(hp + 1, MAX_HP)
+			hp = mini(hp + 1, max_hp())
 			Sfx.play("heal")
 			changed.emit()
 	if absf(x) > 0.25:
@@ -417,7 +506,9 @@ func _move(x: float, delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, ((SLIDE if crouching else FRICTION) if is_on_floor() else AIR_ACCEL) * delta)
 	if crouching and not crawling and absf(get_floor_normal().x) > 0.1:
 		velocity.x = clampf(velocity.x + get_floor_normal().x * (SLOPE_SLIDE + SLIDE / absf(get_floor_normal().x)) * delta, -MAX_SLIDE, MAX_SLIDE)
-	velocity.y = minf(velocity.y + (GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN) * delta, MAX_FALL)
+	if velocity.y >= 0.0:
+		_sprung = false
+	velocity.y = minf(velocity.y + (GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN) * (Level.DREAM_AIR if level.dream else 1.0) * delta, MAX_FALL)
 
 
 func _start_hug(k: Kitten) -> void:
@@ -439,8 +530,8 @@ func _end_hug(done: bool) -> void:
 	if not is_instance_valid(k):
 		return
 	k.held(false)
-	if done and hp < MAX_HP:
-		hp = mini(hp + HUG_HEAL, MAX_HP)
+	if done and hp < max_hp():
+		hp = mini(hp + HUG_HEAL, max_hp())
 		k.used = true
 		changed.emit()
 	if done:
@@ -574,8 +665,8 @@ func _after_move(delta: float) -> void:
 func _fall_back(cause: String) -> void:
 	if not _damage(cause, true):
 		return
-	velocity = Vector2.ZERO
 	if not dead:
+		velocity = Vector2.ZERO
 		_dash = 0.0
 		locked = true
 		await level.blink()
@@ -610,6 +701,7 @@ func _damage(cause: String, force: bool) -> bool:
 		return false
 	_inv = INVULNERABLE
 	_heal = 0.0
+	wake()
 	if _hug > 0.0:
 		_end_hug(false)
 	_attack = 0.0
@@ -621,9 +713,11 @@ func _damage(cause: String, force: bool) -> bool:
 	level.shake(9.0)
 	changed.emit()
 	if hp <= 0:
+		velocity = Vector2(-facing * 260.0, -640.0)
+		go_limp(9.0)
 		dead = true
-		_sprite.play("dead")
 		_sprite.modulate.a = 1.0
+		rag.modulate.a = 1.0
 		died.emit(cause)
 	return true
 
