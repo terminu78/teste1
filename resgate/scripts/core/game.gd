@@ -53,6 +53,7 @@ var squash := 0.5 ## barras dos minigames: amassado e balanço, 0 a 1
 var sway := 0.5
 var _save_soon := false
 var touch := false
+var finger := Vector2.ZERO ## dedo que guia a mão, em pixels da tela
 
 
 func _ready() -> void:

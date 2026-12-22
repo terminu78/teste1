@@ -79,7 +79,12 @@ func _draw() -> void:
 			x += 64.0
 		draw_rect(Rect2(r.position.x, r.end.y - 22, r.size.x, 22), Color("fff0f6"))
 		draw_rect(Rect2(r.position.x, r.end.y - 24, r.size.x, 4), Color("08070a"))
-	for c: Vector2 in [Vector2(13, 3), Vector2(11.4, 9.7), Vector2(17.6, 9.7)]:
+	for col in level.width: # vão da escada: a parede continua, mais escura
+		if level.cell(col, 8) == "-":
+			var gap := Rect2(col * Level.T, 8 * Level.T, Level.T, Level.T)
+			draw_rect(gap, base.darkened(0.22))
+			draw_rect(Rect2(gap.position, Vector2(32, Level.T)), base.darkened(0.17))
+	for c: Vector2 in [Vector2(13, 3), Vector2(10.3, 9.7), Vector2(17.6, 9.7)]:
 		var w := Rect2(c * Level.T, Vector2(150, 130))
 		draw_rect(w.grow(10), Color("08070a"))
 		draw_rect(w.grow(6), Color("fff0f6"))

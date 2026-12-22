@@ -9,7 +9,7 @@ const box = (x, y, w, h, c, r = 6, o = L()) => `<rect x="${x}" y="${y}" width="$
 const heart = (x, y, s, c, o = '') => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 9C-16 -2 -10 -14 0 -6C10 -14 16 -2 0 9Z" fill="${c}" ${o}/>`;
 // --- blocos: piso de madeira, tijolo, degrau
 const brick = (d = '') => `<rect width="128" height="128" fill="#6a3b52"/>${seq(4, k => seq(3, i => `<rect x="${i * 64 - (k % 2 ? 32 : 0) + 3}" y="${k * 32 + 3}" width="58" height="26" rx="3" fill="${(i + k) % 2 ? '#7d4760' : '#75415a'}"/>`))}${d}`;
-const tiles = [brick(`<rect width="128" height="34" fill="#b97a4a"/><path d="M0 8H128" stroke="#e0a56c" stroke-width="7"/><path d="M34 4V32M98 4V32M0 20H34M98 24H128" stroke="#8a5733" stroke-width="4"/><path d="M0 2H128M0 35H128" ${L(5)}/>`),
+const tiles = [brick(`<rect width="128" height="34" fill="#b97a4a"/><path d="M0 8H128" stroke="#e0a56c" stroke-width="7"/><path d="M34 4V21M98 21V34M0 21H128" stroke="#8a5733" stroke-width="4"/><path d="M0 2H128M0 35H128" ${L(5)}/>`),
   brick(), brick(), brick(), brick(), `<rect y="3" width="128" height="26" fill="#d08f59"/><rect y="3" width="128" height="8" fill="#f2bd88"/><path d="M0 3H128M0 30H128" ${L(6)}/><path d="M20 30V46H108V30" fill="#8a5733" ${L(5)}/>`];
 const I = {}; // nome: [largura, altura, desenho]
 I.sofa = [300, 160, `${box(20, 30, 260, 90, '#d8506a', 26)}${box(8, 62, 50, 74, '#b93a58', 18)}${box(242, 62, 50, 74, '#b93a58', 18)}${box(56, 84, 94, 44, '#ee7189', 12)}${box(150, 84, 94, 44, '#ee7189', 12)}<path d="M40 136V152M260 136V152" ${L(12)}/>${heart(150, 62, 1.4, '#ffd35c', L(3))}`];

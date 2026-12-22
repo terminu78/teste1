@@ -4,8 +4,14 @@ const K = '#08070a', L = (w = 5) => `stroke="${K}" stroke-width="${w}" stroke-li
 const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i, n)); let sd = 23; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
 const font = `<style>@font-face{font-family:L;src:url(data:font/ttf;base64,${fs.readFileSync(path.join(R.ROOT, 'fonts/LilitaOne.ttf')).toString('base64')})}</style>`;
 const star = (x, y, r, c, o = '') => `<path transform="translate(${x} ${y}) scale(${r})" d="M0-1L.27-.33L1-.27L.45.2L.62.9L0 .52L-.62.9L-.45.2L-1-.27L-.27-.33Z" fill="${c}" ${o}/>`;
-// --- blocos de sucata prensada
-const scrap = (d = '') => `<rect width="128" height="128" fill="#3b3350"/><path d="M0 34L58 28L64 0H0ZM128 40L70 34L74 0H128Z" fill="#463c60"/><path d="M0 40L60 34L66 92L0 96Z" fill="#40405f"/><path d="M72 40L128 46V100L70 94Z" fill="#4a3a56"/><path d="M0 102L62 98L58 128H0ZM68 100L128 106V128H64Z" fill="#434a5e"/><path d="M0 37L60 31L66 0M66 31L128 43M63 34L69 95M0 99L69 95L128 103M66 97L61 128" fill="none" stroke="#241e36" stroke-width="5"/>${d}`;
+// --- blocos de sucata prensada: pedras tortas que emendam nos quatro lados (período de 128 px)
+const J0 = [[0, 38], [40, 33], [84, 42], [128, 38]], J1 = [[0, 98], [50, 104], [96, 96], [128, 98]]; // juntas deitadas
+const yAt = (J, x) => { const n = Math.floor(x / 128), u = x - n * 128, k = J.findIndex((p, i) => i && u <= p[0]), [a, b] = [J[k - 1], J[k]]; return a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]); };
+const linha = (J, a, b, dy) => [[a, yAt(J, a) + dy], ...[-128, 0, 128].flatMap(d => J.slice(0, 3).map(p => [p[0] + d, p[1] + dy])).filter(p => p[0] > a && p[0] < b), [b, yAt(J, b) + dy]];
+const pedra = (T, B, dy, [lt, lb, rt, rb], c) => { const p = [...linha(T, lt, rt, 0), ...linha(B, lb, rb, dy).reverse()].map(q => q.map(v => +v.toFixed(1)).join(' ')).join('L');
+  return [-128, 0, 128].flatMap(x => [-128, 0, 128].map(y => `<path transform="translate(${x} ${y})" d="M${p}Z" fill="${c}" stroke="#241e36" stroke-width="5" stroke-linejoin="round"/>`)).join(''); };
+const pedras = pedra(J0, J1, 0, [30, 24, 94, 100], '#40405f') + pedra(J0, J1, 0, [94, 100, 158, 152], '#4a3a56') + pedra(J1, J0, 128, [62, 56, 122, 128], '#434a5e') + pedra(J1, J0, 128, [122, 128, 190, 184], '#463c60');
+const scrap = (d = '') => `<rect width="128" height="128" fill="#241e36"/>${pedras}${d}`;
 const tiles = [
   scrap(`<rect width="128" height="30" fill="#b5673a"/><path d="M0 9H128" stroke="#e39a5c" stroke-width="8"/><path d="M40 4V30M96 4V30" stroke="#7c4024" stroke-width="4"/>${[16, 64, 112].map(x => `<circle cx="${x}" cy="20" r="4" fill="#5e2f1b"/>`).join('')}<path d="M0 2H128M0 31H128" ${L(5)}/>`),
   scrap(), scrap(`<g transform="translate(60 66) rotate(18)"><path d="M-22-34H22V34H-22Z" fill="#8ea0ad" ${L(5)}/><path d="M-22-10H22V14H-22Z" fill="#d8506a"/><path d="M-22-22H22M-22 24H22" ${L(3)}/><circle cy="2" r="7" fill="#fff"/></g>`),

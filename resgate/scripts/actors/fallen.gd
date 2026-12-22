@@ -87,6 +87,20 @@ func take_hit(from: Vector2, power := 1) -> void:
 	level.floating_text(["Ai.", "Eu já perdi!", "Meu chapéu...", "Miau..."].pick_random(), middle() - Vector2(0, 130))
 
 
+## A mão dela puxa a bruxa caída pela parte mais perto: cabeça, braço ou perna.
+func pull(at: Vector2) -> void:
+	doll.grab = doll.nearest(_art(at), Smash.SPOTS, INF)
+	drag(at)
+
+
+func drag(at: Vector2) -> void:
+	doll.grab_to = _art(at)
+
+
+func _art(at: Vector2) -> Vector2:
+	return (at - global_position - doll.position) / SIZE
+
+
 func leave() -> void:
 	level.targets.erase(self)
 	level.effect("poof", middle())

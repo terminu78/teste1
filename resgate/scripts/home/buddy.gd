@@ -29,6 +29,7 @@ var _jig: Jiggle
 var _step := 0.0
 var _hold: Array[float] = [-1.0, -1.0]
 var _slap: Array[float] = [0.0, 0.0]
+var _front: Array[bool] = [false, false] ## golpe pelo botão da bolsa: vai para a frente
 var _held: Array = [null, null] ## visita agarrada
 var _pet := 0.0
 var _drop := 0.0
@@ -61,7 +62,7 @@ func center() -> Vector2:
 
 
 func aim() -> Vector2:
-	return aim_override if aim_override != Vector2.INF else get_global_mouse_position()
+	return aim_override if aim_override != Vector2.INF else (level.finger_at() if Game.touch else get_global_mouse_position())
 
 
 ## Mão em coordenadas do mundo.
@@ -152,12 +153,12 @@ func _hands(delta: float, free: bool) -> void:
 	for i in 2:
 		var pressed := false
 		if free:
-			if Game.touch or Input.is_action_pressed("attack") or Input.is_action_just_released("attack"):
-				pressed = i == 1 and Input.is_action_pressed("attack")
-				if i == 1 and Input.is_action_just_released("attack"):
-					pressed = false
-			else:
-				pressed = Input.is_action_pressed(ACTIONS[i])
+			var bag := i == 1 and Input.is_action_pressed("attack")
+			# no toque só a mão direita, que segue o dedo (o dedo também simula o botão esquerdo do mouse)
+			var point := Input.is_action_pressed(ACTIONS[i]) and (i == 1 or not Game.touch)
+			pressed = bag or point
+			if pressed and _hold[i] < 0.0:
+				_front[i] = bag
 		if pressed and _hold[i] < 0.0:
 			_hold[i] = 0.0
 		elif pressed:
@@ -187,9 +188,7 @@ func _hands(delta: float, free: bool) -> void:
 
 ## Alvo da mão em pixels do desenho dele (o mouse, ou à frente no toque e no controle).
 func _target(i: int) -> Vector2:
-	var world := aim()
-	if Game.touch or Input.is_action_pressed("attack") or aim_override == Vector2.INF and not Input.is_action_pressed(ACTIONS[i]) and _slap[i] > 0.0 and Input.get_connected_joypads().size() > 0:
-		world = center() + Vector2(facing * 140.0, -10.0)
+	var world := center() + Vector2(facing * 140.0, -10.0) if _front[i] else aim()
 	return doll.get_global_transform().affine_inverse() * world
 
 
@@ -223,10 +222,10 @@ func _grab(i: int) -> void:
 		return
 	for g in home.guests:
 		if g.hit_rect().grow(6).has_point(at) and not _held.has(g):
+			if g.pet(at):
+				return
 			_held[i] = g
-			g.lifted = true
-			Sfx.play("land", 1.8)
-			g.say(["Me põe no chão!", "Uau, que vista.", "Isso não estava no convite."].pick_random())
+			g.lift()
 			return
 
 

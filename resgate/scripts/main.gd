@@ -279,6 +279,7 @@ func _show_level() -> void:
 	_backdrop.level = level
 	_backdrop.set_theme(level.theme)
 	hud.fade.color.a = 0.0
+	hud.touch.arms = level.near_hands
 	hud.show_status(true, level.home != null)
 	hud.refresh(level.player)
 	if level.home != null:

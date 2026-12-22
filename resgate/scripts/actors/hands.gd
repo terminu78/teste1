@@ -1,6 +1,7 @@
 class_name Hands
 extends Node2D
 ## Mãos guiadas pelo mouse: botão esquerdo move a esquerda, direito move a direita.
+## No toque, a mão direita segue o dedo encostado perto dela.
 ## Clique rápido dá um tapa; segurar agarra e soltar arremessa. Os braços esticam.
 
 const REACH := 125.0
@@ -41,7 +42,7 @@ func _ready() -> void:
 
 
 func aim() -> Vector2:
-	return aim_override if aim_override != Vector2.INF else get_global_mouse_position()
+	return aim_override if aim_override != Vector2.INF else (level.finger_at() if Game.touch else get_global_mouse_position())
 
 
 func hand(i: int) -> Vector2:
@@ -55,13 +56,13 @@ func shoulder() -> Vector2:
 ## Chamado pela heroína a cada passo. usable: ela está livre para usar as mãos.
 func tick(delta: float, usable: bool, shown: bool) -> void:
 	_free_loose()
-	if not usable or Game.touch:
+	if not usable:
 		if active:
 			stop()
 		return
 	var busy := false
 	for i in 2:
-		if Input.is_action_just_pressed(ACTIONS[i]):
+		if Input.is_action_just_pressed(ACTIONS[i]) and (i == 1 or not Game.touch): # o dedo simula o botão esquerdo
 			if not active:
 				_start()
 			_hold[i] = 0.0
@@ -199,6 +200,12 @@ func _grab(i: int) -> void:
 			if p.kind == "piano":
 				continue
 			p.grab(true)
+		elif t is Guest:
+			if (t as Guest).pet(hand(i)):
+				return
+			(t as Guest).lift()
+		elif t is Fallen:
+			(t as Fallen).pull(hand(i))
 		elif t is Boss or t == level.boyfriend:
 			pass # grande demais: só estica
 		elif t is Enemy:
@@ -228,6 +235,11 @@ func _carry(i: int, delta: float) -> void:
 			_release(i)
 			return
 		p.linear_velocity = ((at - p.global_position) * 16.0).limit_length(520.0 if p.kind == "pedra" else 1100.0)
+	elif t is Guest:
+		t.position.x = clampf(at.x, 1.6 * Level.T, (level.width - 1.6) * Level.T)
+		(t as Guest).hang(at.y + (t as Guest).tall() * 0.6)
+	elif t is Fallen:
+		(t as Fallen).drag(at)
 	elif t is Boss or t == level.boyfriend:
 		_stretch(t, at)
 		if t is Boss and not (t as Boss).alive:
@@ -254,6 +266,11 @@ func _release(i: int) -> void:
 	if t is Prop:
 		(t as Prop).linear_velocity = v
 		_loose.append(t)
+	elif t is Guest:
+		(t as Guest).lifted = false
+		(t as Guest).toss(clampf(v.x, -500.0, 500.0))
+	elif t is Fallen:
+		(t as Fallen).doll.grab = -1
 	elif t is Boss or t == level.boyfriend:
 		_wobble(t, signf(t.global_position.x - player.global_position.x))
 	elif (t as Enemy).alive:

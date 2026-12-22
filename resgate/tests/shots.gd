@@ -226,6 +226,25 @@ func _casa(m: Node) -> void:
 	await _snap("k_j", 120)
 	lv.player.global_position = Vector2(21, 8) * 64
 	await _snap("k_j2", 120)
+	lv.player.global_position = Vector2(15, 12) * 64
+	await _snap("c_vao", 90)
+	lv.player.global_position = Vector2(14, 14) * 64
+	var wit: Guest
+	for g in h.guests:
+		if g.who == Pantry.WITCH:
+			wit = g
+	wit.position.x = 15 * 64
+	wit._goal = wit.position.x
+	wit._wait = 99.0
+	await frames(30)
+	lv.player.hands.aim_override = wit.global_position - Vector2(0, 70)
+	Input.action_press("hand_r")
+	await frames(25)
+	lv.player.hands.aim_override = lv.player.global_position + Vector2(60, -190)
+	await _snap("c_bruxa", 25)
+	Input.action_release("hand_r")
+	lv.player.hands.aim_override = Vector2.INF
+	await frames(60)
 	lv.player.global_position = Vector2(12, 14) * 64
 	await frames(30)
 	h.swap()

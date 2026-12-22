@@ -14,6 +14,7 @@ var _wait := 1.0
 var _ask := 0.0
 var _vy := 0.0
 var _vx := 0.0
+var _purr := 0.0
 var _hop := 0.0
 var _bubble := Sprite2D.new()
 var _food := Sprite2D.new()
@@ -44,6 +45,7 @@ func tall() -> float:
 
 func _physics_process(delta: float) -> void:
 	_wait -= delta
+	_purr -= delta
 	if wants < 0:
 		_ask -= delta
 		if _ask <= 0.0:
@@ -115,6 +117,28 @@ func feed(food: int) -> int:
 	return (Pantry.FOODS[food][2] as int) + (3 if loved else 2)
 
 
+## Mão parada na cabeça: a bruxa e os gatinhos ronronam. Falso se não é cabeça de gato.
+func pet(at: Vector2) -> bool:
+	if who < Pantry.WITCH or lifted or at.y > global_position.y + _hop - tall() * 0.7:
+		return false
+	_goal = position.x
+	_wait = 1.2
+	if _purr <= 0.0:
+		_purr = 0.7
+		Home.heart(level, global_position + Vector2(randf_range(-24, 24), -tall()))
+		Sfx.play("heal", 1.6)
+		if randf() < 0.5:
+			say((["Prrr... digo, tira a mão.", "Mais pra esquerda.", "Isso não muda nada. Continua."] if who == Pantry.WITCH else ["Prrr.", "Miau!"]).pick_random())
+	return true
+
+
+## Agarrada pela mão dela ou dele.
+func lift() -> void:
+	lifted = true
+	Sfx.play("land", 1.8)
+	say((["Me solta! Eu sou MÁ!", "Bruxa voa de vassoura, não de braço!", "Cuidado com o vestido!"] if who == Pantry.WITCH else ["Me põe no chão!", "Uau, que vista.", "Isso não estava no convite."]).pick_random())
+
+
 ## Pendurado na mão: a altura do corpo segue a mão, o chão continua o mesmo.
 func hang(y: float) -> void:
 	_hop = minf(0.0, y - global_position.y)
@@ -139,7 +163,7 @@ func hit_rect() -> Rect2:
 
 func take_hit(_from: Vector2, _power := 1) -> void:
 	jump(420.0)
-	say(["Ei! Sou visita!", "É assim que recebe?", "Ui."].pick_random())
+	say((["Miau?! Eu já pedi desculpa!", "Eu arranho, hein.", "Vai ter glitter no seu café."] if who == Pantry.WITCH else ["Ei! Sou visita!", "É assim que recebe?", "Ui."]).pick_random())
 
 
 func leave() -> void:

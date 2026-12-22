@@ -97,11 +97,11 @@ const portao = `<rect x="10" y="4" width="44" height="248" fill="#40365f" ${L(7)
 
 // --- Blocos 128px (atlas 8x1) ---
 const base = '#4a3c7d', bdark = '#392d66';
-const brick = (o = 0) => `<rect width="128" height="128" fill="${base}"/>` + seq(4, (r) => seq(3, (c) => { const x = c * 64 - (r % 2 ? 32 : 0); return `<rect x="${x + 3}" y="${r * 32 + 3}" width="58" height="26" rx="3" fill="${(c * 7 + r * 5 + o) % 4 ? '#54458c' : '#5f4f9c'}"/>`; }).join('')).join('');
+const brick = (o = 0) => `<rect width="128" height="128" fill="${base}"/>` + seq(4, (r) => seq(3, (c) => { const x = c * 64 - (r % 2 ? 32 : 0); return `<rect x="${x + 3}" y="${r * 32 + 3}" width="58" height="26" rx="3" fill="${(c % 2 * 7 + r * 5 + o) % 4 ? '#54458c' : '#5f4f9c'}"/>`; }).join('')).join('');
 const tiles = [
-  brick() + `<rect width="128" height="30" fill="#8f7fd6"/><rect width="128" height="9" fill="#d5caff"/><rect y="28" width="128" height="7" fill="${K}"/><path d="M0 1H128" ${L(5)}/>`,
-  brick(1), brick(3) + `<rect x="30" y="22" width="68" height="84" fill="#171130" ${L(6)}/><rect x="37" y="29" width="54" height="70" fill="#ffce6b"/><path d="M64 29V99M37 62H91" ${L(5)}/><rect x="22" y="104" width="84" height="12" fill="#8f7fd6" ${L(5)}/>`,
-  brick(2) + `<rect x="30" y="22" width="68" height="84" fill="#171130" ${L(6)}/><rect x="37" y="29" width="54" height="70" fill="#2b2352"/><path d="M64 29V99M37 62H91" ${L(5)}/><rect x="22" y="104" width="84" height="12" fill="#8f7fd6" ${L(5)}/>`,
+  brick(1) + `<rect width="128" height="30" fill="#8f7fd6"/><rect width="128" height="9" fill="#d5caff"/><rect y="28" width="128" height="7" fill="${K}"/><path d="M0 1H128" ${L(5)}/>`,
+  brick(1), brick(1) + `<rect x="30" y="22" width="68" height="84" fill="#171130" ${L(6)}/><rect x="37" y="29" width="54" height="70" fill="#ffce6b"/><path d="M64 29V99M37 62H91" ${L(5)}/><rect x="22" y="104" width="84" height="12" fill="#8f7fd6" ${L(5)}/>`,
+  brick(1) + `<rect x="30" y="22" width="68" height="84" fill="#171130" ${L(6)}/><rect x="37" y="29" width="54" height="70" fill="#2b2352"/><path d="M64 29V99M37 62H91" ${L(5)}/><rect x="22" y="104" width="84" height="12" fill="#8f7fd6" ${L(5)}/>`,
   `<rect width="128" height="128" fill="${bdark}"/><path d="M0 40H128M0 90H128" stroke="#33285c" stroke-width="5"/>`,
   `<rect x="0" y="3" width="128" height="26" fill="#3fc7c1"/><rect x="0" y="3" width="128" height="8" fill="#c2fff6"/><path d="M0 3H128M0 30H128" ${L(6)}/><path d="M16 30L32 52L48 30M80 30L96 52L112 30" fill="none" ${L(5)}/>`,
 ];

@@ -21,7 +21,7 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Abraçar gatinho: cura 2 corações | botão do café perto dele | igual | botão amarelo |
 | Café: 3 acertos enchem um copo, 1 copo cura 1 coração | L, E | B | CAFÉ |
 | Olhar ao redor | segurar V e mover o mouse | analógico direito | |
-| Mãos: clique dá tapa, segurar agarra, soltar arremessa | mouse: esquerdo = mão esquerda, direito = direita | | |
+| Mãos: clique dá tapa, segurar agarra, soltar arremessa | mouse: esquerdo = mão esquerda, direito = direita | | encostar o dedo perto dela (ou dele) |
 | Boneca de pano (liga e desliga). Rolando rápido, atropela | R | Y | MOLE |
 | Dormir em qualquer chão. Na cama, vai ao mundo dos sonhos | F | Back | SONO |
 | Descer de toldo | baixo + pular | igual | igual |
@@ -82,6 +82,8 @@ Fase `data/casa.txt`, tema `casa`, lógica em `scripts/home/`. Tabelas de comida
 a cozinha serve o que elas pedem em troca de gorjeta, e a porta volta a qualquer fase. As moedas que sobram da fase 3 vão para casa.
 
 Em casa dá para jogar com o namorado (Tab ou "Jogar com ele" na pausa): `Buddy` (`scripts/home/buddy.gd`) é o boneco com ossos dele, que anda, pula, fica mole (R) e usa as mãos como ela: botão esquerdo e direito do mouse (no toque e no controle, o botão da bolsa). Clique rápido é tapa; segurar agarra uma visita e soltar arremessa; segurar nela é cafuné.
+As mãos dela também pegam as visitas. Segurar na cabeça da bruxa ou dos gatinhos (`Guest.pet`) faz ronronar; no corpo, levanta.
+A bruxa caída da fase 3 também pode ser puxada pela cabeça, pelos braços e pelas pernas (`Fallen.pull`).
 
 No quarto, `Cuddle` (`scripts/ui/cuddle.gd`) é o minigame de dengo. `ACTS` lista as brincadeiras; `can` diz qual refri abre cada uma.
 Carinho e tapa valem na cabeça, nas mãos, nas canelas (tapinha na perna) e nos pés; em outro lugar ela desvia, de frente ou de costas.

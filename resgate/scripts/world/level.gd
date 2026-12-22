@@ -332,6 +332,19 @@ func _fit_view() -> void:
 	camera.limit_bottom = int(bottom + maxf(0.0, _view.y - VIEW.y) * 0.55)
 
 
+## O dedo que guia a mão, em coordenadas da fase.
+func finger_at() -> Vector2:
+	return get_canvas_transform().affine_inverse() * Game.finger
+
+
+## Dedo encostado perto de quem se joga move a mão, em vez da alavanca.
+func near_hands(at: Vector2) -> bool:
+	if not is_inside_tree() or player.locked or player.dead or player.sleeping or player.rag.active:
+		return false
+	var who: Node2D = focus if focus != null else player
+	return (get_canvas_transform().affine_inverse() * at).distance_to(who.global_position - Vector2(0, 80)) < 170.0
+
+
 func snap_camera() -> void:
 	camera.position = _camera_goal()
 	camera.reset_physics_interpolation()

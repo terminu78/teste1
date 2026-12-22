@@ -14,6 +14,8 @@ const BUTTONS := {
 }
 
 var off := {"trocar": true} ## botões que não valem agora
+var arms := Callable() ## diz se o dedo está perto o bastante para mover a mão
+var _arm := -1
 var _stick := -1
 var _origin := Vector2.ZERO
 var _tip := Vector2.ZERO
@@ -35,6 +37,8 @@ func _input(event: InputEvent) -> void:
 			_press(event.index, event.position)
 		else:
 			_release(event.index)
+	elif event is InputEventScreenDrag and event.index == _arm:
+		Game.finger = event.position
 	elif event is InputEventScreenDrag and event.index == _stick:
 		_steer(event.position)
 
@@ -55,6 +59,11 @@ func _press(finger: int, at: Vector2) -> void:
 			Input.action_press(action)
 			queue_redraw()
 			return
+	if _arm < 0 and at.distance_to(Vector2(150, size.y - 140)) > RADIUS * 1.6 and arms.is_valid() and arms.call(at):
+		_arm = finger
+		Game.finger = at
+		Input.action_press("hand_r")
+		return
 	if at.x < size.x * 0.5 and at.y > size.y * 0.25 and _stick < 0:
 		_stick = finger
 		_origin = at
@@ -78,7 +87,10 @@ func _axis(neg: String, pos: String, v: float) -> void:
 
 
 func _release(finger: int) -> void:
-	if finger == _stick:
+	if finger == _arm:
+		_arm = -1
+		Input.action_release("hand_r")
+	elif finger == _stick:
 		_stick = -1
 		_tip = Vector2.ZERO
 		for a in ["left", "right", "up", "down"]:
@@ -94,6 +106,8 @@ func release_all() -> void:
 		_release(f)
 	if _stick >= 0:
 		_release(_stick)
+	if _arm >= 0:
+		_release(_arm)
 
 
 func _draw() -> void:

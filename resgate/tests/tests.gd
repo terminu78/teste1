@@ -1292,6 +1292,22 @@ func _house() -> void:
 	check(bend < 0.15, "ossos da bruxa não esticam (%.3f)" % bend)
 	down.take_hit(Vector2.RIGHT)
 	check(not down.doll.asleep, "bolsada mexe o corpo")
+	await frames(200)
+	var paw2 := down._joint(Puppet.HAND_L)
+	p.global_position = Vector2(paw2.x - 50.0, 14 * 64)
+	await frames(5)
+	p.hands.aim_override = down._joint(Puppet.HAND_L)
+	Input.action_press("hand_r")
+	await frames(20)
+	var pulled := down.doll.grab
+	p.hands.aim_override = p.global_position + Vector2(40, -160)
+	await frames(25)
+	check(pulled >= 0 and down._joint(pulled).y < 14 * 64 - 70.0, "a mão puxa a bruxa caída (parte %d)" % pulled)
+	Input.action_release("hand_r")
+	await frames(3)
+	check(down.doll.grab == -1, "e solta")
+	p.hands.aim_override = Vector2.INF
+	await frames(60)
 	p.global_position = Vector2(down.middle().x - 60.0, 14 * 64)
 	await frames(5)
 	await _press("heal")
@@ -1366,6 +1382,60 @@ func _house() -> void:
 	check(h.decorate(1, 1) and Game.purse == 12, "de novo é de graça")
 	check(not h.decorate(5, 2) and not h.decorate(0, Pantry.COAT), "planta não vai na parede, casaco só com dengo")
 	check(h.decorate(5, Pantry.HAT), "chapéu da bruxa vira troféu")
+	# mãos dela na bruxa: tapa, cafuné, levantar; no mouse e no dedo
+	var w := h.guests[0]
+	for o in h.guests:
+		o._wait = 99.0
+		o._goal = 24.0 * 64 if o != w else 15.0 * 64
+		o.position.x = o._goal
+	p.global_position = Vector2(14, 14) * 64
+	await frames(20)
+	check(w.who == Pantry.WITCH, "a bruxa está em casa")
+	p.hands.aim_override = w.global_position - Vector2(0, 70)
+	Input.action_press("hand_r")
+	await frames(3)
+	Input.action_release("hand_r")
+	var hopped := false
+	for i in 14:
+		await frames(1)
+		hopped = hopped or w._hop < 0.0
+	check(hopped, "tapa dela faz a bruxa pular")
+	await frames(60)
+	for by_finger: bool in [false, true]:
+		w.position.x = 15.0 * 64
+		w._goal = w.position.x
+		w._wait = 99.0
+		var hold := func(at: Vector2) -> void:
+			if by_finger:
+				Game.finger = lv.get_canvas_transform() * at
+			else:
+				p.hands.aim_override = at
+		p.hands.aim_override = Vector2.INF
+		Game.touch = by_finger
+		var spot := w.global_position - Vector2(0, 70)
+		await frames(40)
+		if by_finger:
+			_main.hud.touch.visible = true
+			_main.hud.touch._press(3, lv.get_canvas_transform() * spot)
+			check(_main.hud.touch._arm == 3, "dedo perto dela vira mão, não alavanca")
+		else:
+			hold.call(spot)
+			Input.action_press("hand_r")
+		await frames(25)
+		check(w.lifted, "segurar agarra a bruxa (%s)" % ("dedo" if by_finger else "mouse"))
+		hold.call(p.global_position + Vector2(50, -180))
+		await frames(25)
+		check(w._hop < -8.0, "a bruxa sai do chão (%d)" % w._hop)
+		if by_finger:
+			_main.hud.touch._release(3)
+		else:
+			Input.action_release("hand_r")
+		await frames(90)
+		check(not w.lifted and w._hop == 0.0, "solta, cai em pé")
+	Game.touch = false
+	w.position.x = 15.0 * 64
+	w._wait = 99.0
+	check(w.pet(w.global_position - Vector2(0, w.tall() * 0.9)) and not w.pet(w.global_position - Vector2(0, 60)), "cafuné só na cabeça")
 	# jogar com ele
 	p.global_position = Vector2(12, 14) * 64
 	await frames(20)
