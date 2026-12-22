@@ -9,11 +9,12 @@ signal checkpoint_lit
 signal fell_asleep ## dormiu na cama
 signal dream_won
 signal life_found
+signal soda_found(index: int)
 
 const T := 64
 const VIEW := Vector2(1280, 720)
-const TILES := preload("res://art/blocos.png")
-const DREAM_TILES := preload("res://art/blocos_sonho.png")
+const TILES := {"": preload("res://art/blocos.png"), "sonho": preload("res://art/blocos_sonho.png"), "parque": preload("res://art/blocos_parque.png")}
+const SODA := "dmqu?" ## caracteres dos refrigerantes, na ordem de Game.SODAS
 const DREAM_AIR := 0.55 ## gravidade no sonho
 const CHUNK := 16
 const LINTEL := 20.0 ## viga do teto dos túneis: sobram 108 px de vão
@@ -29,7 +30,9 @@ var height := 0
 var checkpoints: Array[Vector2] = []
 var boss: Boss
 var boyfriend: AnimatedSprite2D
-var dream := false ## mundo dos sonhos; definir antes de build()
+var theme := "" ## definir antes de build(): "", sonho ou parque
+var dream: bool:
+	get: return theme == "sonho"
 var beds: Array[Node2D] = []
 var sheep_count := 0
 var camera := Camera2D.new()
@@ -45,6 +48,7 @@ var _shake := 0.0
 var _fight := false
 var _met := false
 var _balloons: Array[Sprite2D] = []
+var _sodas := {} ## índice do sabor: desenho
 var _prize: Sprite2D
 var _bed_tips: Array[Label] = []
 var _fade: ColorRect
@@ -98,7 +102,10 @@ func build(text: String) -> void:
 				"G": _mover(foot, Vector2(T * 7, 0))
 				"E": _mover(foot, Vector2(0, -T * 6))
 				"D": _gate_x = foot.x
-				"B": boss = _enemy(Boss.new(), foot) as Boss
+				"B":
+					boss = Boss.new()
+					boss.encore = theme == "parque"
+					_enemy(boss, foot)
 				"N": _boyfriend(foot)
 				"g": _kitten(foot)
 				"T": _hint(10, foot)
@@ -110,6 +117,18 @@ func build(text: String) -> void:
 				"a": _enemy(Alarm.new(), foot)
 				"o": _place(Sheep.new(), foot)
 				"h": _dream_heart(foot)
+				"Q": _place(Cannon.new(), foot)
+				"t": _place(Trampoline.new(), foot)
+				"j": _enemy(JackBox.new(), foot)
+				"W": _place(FerrisWheel.new(), foot)
+				"(": add_child(Coaster.at(foot))
+				"d", "m", "q", "u", "?": _soda(SODA.find(cell(x, y)), foot)
+				"y": _hint(16, foot)
+				"z": _hint(17, foot)
+				"Y": _hint(18, foot)
+				"x": _hint(19, foot)
+				"v": _hint(20, foot)
+				"s": _hint(21, foot)
 				"w": _hint(14, foot)
 				"n": _hint(15, foot)
 				"~":
@@ -325,7 +344,7 @@ func _physics_process(delta: float) -> void:
 	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake if _shake > 0.0 else Vector2.ZERO
 	var p := player.global_position
 	for i in checkpoints.size():
-		if i > Game.checkpoint and absf(p.x - checkpoints[i].x) < 50 and absf(p.y - checkpoints[i].y) < 80:
+		if i > Game.checkpoint and not player.dead and absf(p.x - checkpoints[i].x) < 50 and absf(p.y - checkpoints[i].y) < 80:
 			Game.checkpoint = i
 			Game.save()
 			player.hp = player.max_hp()
@@ -341,13 +360,23 @@ func _physics_process(delta: float) -> void:
 	for i in _balloons.size():
 		if _balloons[i].visible and player.center().distance_to(_balloons[i].global_position) < 70.0 and not player.dead:
 			_balloons[i].visible = false
-			Game.balloons |= 1 << i
+			Game.balloons |= 1 << i + Game.phase * 4
 			Game.lives = mini(Game.lives + 1, Game.MAX_LIVES)
 			Game.save()
 			effect("poof", _balloons[i].global_position)
 			Sfx.play("win", 1.5)
 			player.changed.emit()
 			life_found.emit()
+	for i: int in _sodas:
+		var can: Sprite2D = _sodas[i]
+		if can.visible and player.center().distance_to(can.global_position) < 66.0 and not player.dead:
+			can.visible = false
+			Game.sodas |= 1 << i
+			Game.save()
+			effect("poof", can.global_position)
+			Sfx.play("heal", 1.4)
+			player.changed.emit()
+			soda_found.emit(i)
 	for i in beds.size():
 		_bed_tips[i].visible = not player.sleeping and bed_near(p) == beds[i]
 		_bed_tips[i].text = "DORMIR: " + ("botão SONO" if Game.touch else "F")
@@ -545,12 +574,25 @@ func _balloon(at: Vector2) -> void:
 	b.texture = Sprites.item("balao")
 	b.scale = Vector2(0.55, 0.55)
 	b.z_index = 4
-	b.visible = Game.balloons >> _balloons.size() & 1 == 0
+	b.visible = Game.balloons >> (_balloons.size() + Game.phase * 4) & 1 == 0
 	_place(b, at - Vector2(0, 32))
 	_balloons.append(b)
 	var tw := b.create_tween().set_loops()
 	tw.tween_property(b, "offset:y", -18.0, 1.1).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(b, "offset:y", 8.0, 1.1).set_trans(Tween.TRANS_SINE)
+
+
+func _soda(i: int, at: Vector2) -> void:
+	var s := Sprite2D.new()
+	s.texture = Sprites.item("refri_%d" % i)
+	s.scale = Vector2(0.55, 0.55)
+	s.z_index = 4
+	s.visible = Game.sodas >> i & 1 == 0
+	_place(s, at - Vector2(0, 38))
+	_sodas[i] = s
+	var tw := s.create_tween().set_loops()
+	tw.tween_property(s, "rotation", 0.16, 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(s, "rotation", -0.16, 0.5).set_trans(Tween.TRANS_SINE)
 
 
 func _bed(at: Vector2) -> void:

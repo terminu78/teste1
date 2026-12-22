@@ -6,6 +6,7 @@ signal touch_changed
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
+const SODAS := ["D", "M", "N", "B", "?"] ## os 5 refrigerantes do final bom
 const LIVES := 3
 const MAX_LIVES := 9
 const MAX_BYTES := 4096
@@ -32,6 +33,8 @@ var best_time := 0.0
 var dreams := 0 ## sonhos vencidos, um bit cada; vale para sempre, até em fuga nova
 var lives := LIVES ## acabou, é fim de jogo
 var balloons := 0 ## balões de vida já pegos nesta fuga, um bit cada
+var phase := 0 ## fase atual, a partir de 0
+var sodas := 0 ## refrigerantes achados, um bit cada; só o game over ou o final bom esvaziam
 var touch := false
 
 
@@ -81,7 +84,34 @@ func gold() -> int:
 	return n
 
 
+func soda_count() -> int:
+	var n := 0
+	for i in SODAS.size():
+		n += (sodas >> i) & 1
+	return n
+
+
+func next_phase() -> void:
+	phase += 1
+	checkpoint = -1
+	save()
+
+
+## O que a segunda chance devolve se ela acordar.
+func snapshot() -> Dictionary:
+	return {"phase": phase, "checkpoint": checkpoint, "deaths": deaths, "time": time, "balloons": balloons, "sodas": sodas}
+
+
+func restore(kept: Dictionary) -> void:
+	for key: String in kept:
+		set(key, kept[key])
+	lives = 1
+	save()
+
+
+## Fuga nova. Os refrigerantes já achados continuam.
 func new_run() -> void:
+	phase = 0
 	checkpoint = -1
 	deaths = 0
 	time = 0.0
@@ -93,6 +123,7 @@ func new_run() -> void:
 func finish_run() -> void:
 	if best_time <= 0.0 or time < best_time:
 		best_time = time
+	phase = 0
 	checkpoint = -1
 	lives = LIVES
 	balloons = 0
@@ -127,11 +158,13 @@ func load_save() -> void:
 	dreams = data.dreams
 	lives = data.lives
 	balloons = data.balloons
+	phase = data.phase
+	sodas = data.sodas
 
 
 func encode() -> String:
 	var body := JSON.stringify({"music": music_on, "sfx": sfx_on, "checkpoint": checkpoint,
-		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01), "dreams": dreams, "lives": lives, "balloons": balloons})
+		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01), "dreams": dreams, "lives": lives, "balloons": balloons, "phase": phase, "sodas": sodas})
 	return JSON.stringify({"version": SAVE_VERSION, "body": body, "sha256": body.sha256_text()})
 
 
@@ -154,13 +187,15 @@ func decode(text: String) -> Dictionary:
 		if not d.get(key) is float or not is_finite(d[key]):
 			return {}
 	# campos novos: um save antigo não os tem
-	var extra := {"dreams": 0.0, "lives": float(LIVES), "balloons": 0.0}
+	var extra := {"dreams": 0.0, "lives": float(LIVES), "balloons": 0.0, "phase": 0.0, "sodas": 0.0}
+	if not d.has("phase"): # recorde de quando o jogo só tinha uma fase
+		d.best = 0.0
 	for key: String in extra:
 		var v: Variant = d.get(key, extra[key])
 		if not v is float or not is_finite(v):
 			return {}
 		extra[key] = v
-	return {"dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 255), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
+	return {"phase": clampi(int(extra.phase), 0, 1), "sodas": clampi(int(extra.sodas), 0, 31), "dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 255), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
 		"deaths": clampi(int(d.deaths), 0, 99999), "time": clampf(d.time, 0.0, 359999.0), "best": clampf(d.best, 0.0, 359999.0)}
 
 

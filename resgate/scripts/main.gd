@@ -18,16 +18,26 @@ const DEATHS := {
 	"globo": ["Os anos 70 me atingiram.", "Pior balada da minha vida."],
 	"demolicao": ["Demolida. Literalmente.", "Eu vi que ela ia voltar. Eu vi."],
 	"piano": ["Um piano. Sério?", "Dó. Ré. Mi. Ai."],
+	"surpresa": ["Levei um soco de uma caixa.", "Surpresa. Que delícia."],
 	"onda": ["Esse grave estava alto demais.", "Pior balada da minha vida."],
 }
+
+const PHASES := [
+	{"file": "res://data/fase_01.txt", "theme": "", "music": "fase"},
+	{"file": "res://data/fase_02.txt", "theme": "parque", "music": "parque"},
+]
+## Refrigerantes do final bom, na ordem de Game.SODAS.
+const SODAS := ["Refri D, de Dengo", "Refri M, de Manha", "Refri N, de Namoro", "Refri B, de Beijo", "Refri ?. O rótulo só diz \"confia\""]
 
 var level: Level
 var _awake: Level ## fase guardada, fora da árvore, enquanto ela sonha
 var hud := Hud.new()
 var _backdrop := Backdrop.new()
 var _portrait: AnimatedSprite2D
-var _scene: Cutscene
+var _scene: Control
 var _stats := ""
+var _kept := {} ## progresso que a segunda chance devolve
+var _reopen := Callable() ## remonta o menu da cena quando a tela gira
 var _mode := "title"
 
 
@@ -50,8 +60,8 @@ func _fit() -> void:
 		w.content_scale_size = base
 		if _mode == "title" and _portrait != null:
 			title.call_deferred()
-		elif _mode == "over" and hud._menu.get_child_count() > 0:
-			_over_menu.call_deferred()
+		elif _scene != null and hud._menu.get_child_count() > 0:
+			_reopen.call_deferred()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -68,7 +78,7 @@ func _notification(what: int) -> void:
 
 func title() -> void:
 	_clear_level()
-	_backdrop.set_dream(false)
+	_backdrop.set_theme("")
 	_mode = "title"
 	Sfx.music("fase")
 	hud.show_status(false)
@@ -81,10 +91,12 @@ func title() -> void:
 
 func _title_menu() -> void:
 	var options := [["start", "Jogar"]]
-	if Game.checkpoint >= 0:
+	if Game.checkpoint >= 0 or Game.phase > 0:
 		options = [["continue", "Continuar"], ["start", "Nova fuga"]]
 	options.append_array(_sound_options())
 	var note := "O namorado foi sequestrado. Outra vez."
+	if Game.sodas > 0:
+		note += "\nRefrigerantes: %d de %d" % [Game.soda_count(), Game.SODAS.size()]
 	if Game.best_time > 0.0:
 		note += "\nMelhor tempo: " + Game.clock(Game.best_time)
 	hud.open_menu("DE NOVO, AMOR?", note, options, Rect2(0.36, 0, 0.62, 1) if get_window().size.x > get_window().size.y else Rect2(0, 0, 1, 0.66), 0.25)
@@ -132,6 +144,18 @@ func _on_choice(id: String) -> void:
 				_wake(false)
 		"title":
 			title()
+		"give_up":
+			if _mode == "over" and _scene is Faint: # confirma: quem morreu apertando Espaço não perde tudo sem querer
+				_scene_menu("DESISTIR?", "Ela fica no asfalto\ne os refris vão embora.", [["insist", "Não, vou insistir"], ["leave", "Deixar ela dormir"]])
+		"insist":
+			if _mode == "over" and _scene is Faint:
+				_faint_menu()
+		"leave":
+			if _mode == "over":
+				_ending(false)
+		"poke":
+			if _scene is Faint:
+				(_scene as Faint).poke()
 		"music", "sfx":
 			if id == "music":
 				Game.music_on = not Game.music_on
@@ -171,21 +195,27 @@ func start_level(intro := false) -> void:
 		hud.choice.connect(_on_choice)
 	_clear_level()
 	_mode = "play"
-	_open("res://data/fase_01.txt", false)
+	_open(PHASES[Game.phase].file, PHASES[Game.phase].theme)
 	level.boss_started.connect(_on_boss)
 	level.boss_defeated.connect(_on_boss_down)
 	level.reached_boyfriend.connect(_on_rescue)
 	level.checkpoint_lit.connect(func() -> void: hud.toast("Banco com luz. Descanso merecido.", 1.4))
 	level.fell_asleep.connect(_on_dream)
 	level.life_found.connect(func() -> void: hud.toast("Vida extra! Ela vai precisar.", 1.6))
-	if intro:
+	level.soda_found.connect(func(i: int) -> void:
+		var left := Game.SODAS.size() - Game.soda_count()
+		hud.toast("%s!\n%s" % [SODAS[i], "Os cinco! Ele vai chorar." if left == 0 else "Falta%s %d." % ["" if left == 1 else "m", left]], 2.4))
+	if intro and Game.phase == 1:
+		_say([["ELA", "Um parque de diversões. À noite. Claro.", PINK], ["NAMORADO (AO LONGE)", "AMOOOR! Tem montanha-russa! E eu tô com sede!", TEAL],
+			["ELA", "Sequestrado e exigente.", PINK]])
+	elif intro:
 		_say([["TELEFONE", "Amor? Um guaxinim DJ me sequestrou. Tô num telhado, do outro lado da cidade.", TEAL],
-			["ELA", "De novo?", PINK], ["TELEFONE", "Traz um casaquinho? Tá ventando.", TEAL], ["ELA", "...", PINK]])
+			["ELA", "De novo?", PINK], ["TELEFONE", "Traz um casaquinho? E meus cinco refris. Só bebo aqueles.", TEAL], ["ELA", "...", PINK]])
 
 
-func _open(path: String, dream: bool) -> void:
+func _open(path: String, theme: String) -> void:
 	level = Level.new()
-	level.dream = dream
+	level.theme = theme
 	level.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(level)
 	level.build(FileAccess.get_file_as_string(path))
@@ -197,11 +227,11 @@ func _open(path: String, dream: bool) -> void:
 func _show_level() -> void:
 	level.set_fade(hud.fade)
 	_backdrop.level = level
-	_backdrop.set_dream(level.dream)
+	_backdrop.set_theme(level.theme)
 	hud.fade.color.a = 0.0
 	hud.show_status(true)
 	hud.refresh(level.player)
-	Sfx.music("sonho" if level.dream else "fase")
+	Sfx.music("sonho" if level.dream else PHASES[Game.phase].music)
 
 
 func _dim(time: float) -> void:
@@ -219,7 +249,7 @@ func _on_dream() -> void:
 		return
 	_awake = level
 	remove_child(level)
-	_open("res://data/sonho_01.txt", true)
+	_open("res://data/sonho_01.txt", "sonho")
 	level.dream_won.connect(_on_dream_won)
 	_say([["ELA", "Enfim, silêncio.", PINK], ["ELA", "...Aquela ovelha está me julgando?", PINK]])
 
@@ -290,6 +320,8 @@ func _on_died(cause: String) -> void:
 	var out := Game.lives <= 0
 	var stats := "Tempo: %s   |   Derrotas: %d" % [Game.clock(Game.time), Game.deaths]
 	if out: # guardado já como fuga nova: fechar o jogo agora não deixa save sem vidas
+		_kept = Game.snapshot()
+		Game.sodas = 0
 		Game.new_run()
 	else:
 		Game.save()
@@ -307,37 +339,84 @@ func _on_died(cause: String) -> void:
 	hud.toast("%s\n%s" % [(DEATHS.get(cause, DEATHS["chefe"]) as Array).pick_random(), "Última vida!" if Game.lives == 1 else "Restam %d vidas" % Game.lives], 2.2)
 
 
-## Sem vidas: cena com o desenho dela e volta ao começo da fase.
+## Sem vidas: ela desmaia. Dá para arrastar e cutucar; se acordar, volta ao último poste.
 func _game_over(stats: String) -> void:
 	_clear_level()
 	_mode = "over"
 	hud.show_status(false)
 	hud.fade.color.a = 0.0
 	hud.clear_toast()
-	_stats = stats
 	Sfx.music("fim")
-	_scene = Cutscene.new()
-	_scene.setup("game_over.jpg", Vector2(480, 200), Rect2(235, 18, 380, 70))
-	hud.add_child(_scene)
-	hud.move_child(_scene, 0)
-	var scene := _scene
-	await scene.finished
-	if _mode != "over" or _scene != scene:
+	var faint := Faint.new()
+	_show_scene(faint)
+	faint.woke.connect(_second_chance)
+	faint.gave_up.connect(func() -> void: _on_choice("leave"))
+	await faint.finished
+	if _scene != faint:
 		return
-	_over_menu()
+	_stats = stats
+	_faint_menu()
+	faint.waking.connect(hud.close_menu)
 
 
-func _over_menu() -> void:
-	var view := get_viewport().get_visible_rect().size
-	hud.open_menu("GAME OVER", "Vou só descansar os olhos. No asfalto.\n\n" + _stats, [["start", "Levantar"], ["title", "Desistir dele"]],
-		Rect2(0.55, 0, 0.43, 1) if view.x > view.y else Rect2(0, 0.55, 1, 0.43), 0.0)
+func _faint_menu() -> void:
+	var options := [["give_up", "Deixar ela dormir"]]
+	if not Input.get_connected_joypads().is_empty(): # sem mouse nem toque
+		options.push_front(["poke", "Cutucar"])
+	_scene_menu("GAME OVER", "CLIQUE nela para tentar acordar.\nCada clique gasta uma estrela.\nArrastar não acorda, mas é divertido.\n\n" + _stats, options)
+
+
+func _show_scene(scene: Control) -> void:
+	_scene = scene
+	hud.add_child(scene)
+	hud.move_child(scene, 0)
+
+
+func _scene_menu(head: String, note: String, options: Array) -> void:
+	_reopen = func() -> void:
+		var view := get_viewport().get_visible_rect().size
+		hud.open_menu(head, note, options, Rect2(0.57, 0, 0.42, 1) if view.x > view.y else Rect2(0, 0.57, 1, 0.42), 0.0)
+	_reopen.call()
+
+
+func _second_chance() -> void:
+	if _mode != "over":
+		return
+	Game.restore(_kept)
+	start_level()
+	Sfx.play("roar", 1.4)
+	hud.toast("SEGUNDA CHANCE!\nÚltima vida. Agora é pessoal.", 2.6)
+
+
+## Finais: imagem em art/cenas/final_bom.jpg ou final_ruim.jpg.
+func _ending(good: bool) -> void:
+	_clear_level()
+	_mode = "end"
+	hud.show_status(false)
+	hud.fade.color.a = 0.0
+	hud.clear_toast()
+	Sfx.music("sonho" if good else "fim")
+	var cut := Cutscene.new()
+	cut.setup("final_bom.jpg" if good else "final_ruim.jpg", Vector2(640, 420) if good else Vector2(380, 780))
+	_show_scene(cut)
+	await cut.finished
+	if _scene != cut:
+		return
+	if good:
+		_scene_menu("FINAL BOM", "Cinco refris, um namorado\ne nenhum casaco.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
+			[["start", "Resgatar de novo"], ["title", "Menu"]])
+	else:
+		_scene_menu("FINAL RUIM", "Ela dormiu. Ele foi ao set\nde seis horas. Inteiro.\nOs refris esquentaram.", [["start", "Tentar de novo"], ["title", "Menu"]])
 
 
 func _on_boss(boss: Boss) -> void:
 	Sfx.music("")
 	Sfx.play("roar")
-	await _say([["DJ GUAXINIM", "Ele disse que eu toco mal. Agora vai ouvir o set inteiro. Seis horas.", GOLD],
-		["ELA", "Eu aguentei três anos de violão dele. Sai da frente.", PINK]])
+	if Game.phase == 1:
+		await _say([["DJ GUAXINIM", "Bem-vinda ao bis! Trouxe até paletó novo.", GOLD], ["ELA", "Está escrito \"garçom\" nas costas.", PINK]])
+	else:
+		await _say([["DJ GUAXINIM", "Ele disse que eu toco mal. Agora vai ouvir o set inteiro. Seis horas.", GOLD],
+			["ELA", "Eu aguentei três anos de violão dele. Sai da frente.", PINK]])
 	if not is_instance_valid(boss):
 		return
 	Sfx.music("chefe")
@@ -364,6 +443,9 @@ func _on_rescue() -> void:
 	level.boyfriend.play("livre")
 	level.effect("poof", level.boyfriend.position - Vector2(0, 80))
 	Sfx.play("win")
+	if Game.phase == 1:
+		_last_rescue(current)
+		return
 	await _say([["NAMORADO", "Você veio!", TEAL], ["ELA", "Tinha um karaokê no caminho.", PINK],
 		["NAMORADO", "E o casaco?", TEAL], ["ELA", "Anda.", PINK]])
 	if _gone(current):
@@ -388,9 +470,52 @@ func _on_rescue() -> void:
 	if _gone(current):
 		return
 	current.player.locked = true
+	await _dim(0.5)
+	if _gone(current):
+		return
+	Game.next_phase()
+	start_level(true)
+	hud.toast("FASE 2: PARQUE DO GUAXINIM", 2.6)
+
+
+## Fim da fase 2: com os cinco refrigerantes, final bom. Sem eles, o namorado vai atrás de bebida.
+func _last_rescue(current: Level) -> void:
+	if Game.soda_count() == Game.SODAS.size():
+		await _say([["NAMORADO", "Você veio! De novo!", TEAL], ["ELA", "Trouxe seus refris.", PINK],
+			["NAMORADO", "Os CINCO?! ...Casa comigo.", TEAL], ["DJ GUAXINIM", "Eu... eu toco na festa.", GOLD], ["ELA", "Não.", PINK]])
+		if _gone(current):
+			return
+		current.player.locked = true
+		await _dim(0.6)
+		if _gone(current):
+			return
+		Game.sodas = 0
+		Game.finish_run()
+		_ending(true)
+		return
+	var missing := PackedStringArray()
+	for i in Game.SODAS.size():
+		if Game.sodas >> i & 1 == 0:
+			missing.append(Game.SODAS[i])
+	await _say([["NAMORADO", "Você veio! Cadê meus refris?", TEAL], ["ELA", "Faltou: %s." % ", ".join(missing), PINK],
+		["DJ GUAXINIM", "Lá em casa tem open bar.", GOLD], ["NAMORADO", "...Amor, é só um copinho.", TEAL]])
+	if _gone(current):
+		return
+	current.player.locked = true
+	Sfx.music("chefe")
+	await current.kidnap()
+	if _gone(current):
+		return
+	await current.carry_away()
+	if _gone(current):
+		return
+	await _say([["ELA", "Da próxima vez eu trago um canudo e uma coleira.", PINK]])
+	if _gone(current):
+		return
+	current.player.locked = true
 	_mode = "end"
 	Game.finish_run()
 	hud.show_status(false)
-	hud.open_menu("QUASE RESGATADO", "Seu namorado está em outro telhado.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
-		[["start", "Resgatar de novo"], ["title", "Menu"]])
+	hud.open_menu("QUASE RESGATADO", "Faltou refrigerante: %s\nOs que você achou continuam guardados.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [", ".join(missing), Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
+		[["start", "Buscar os que faltam"], ["title", "Menu"]])
 	Sfx.music("fase")

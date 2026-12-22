@@ -10,6 +10,7 @@ enum { WAIT, IDLE, WINDUP, CHARGE, STUN, JUMP, SLAM, THROW }
 
 const MAX_HP := 26
 
+var encore := false ## na fase 2: mais vida, sempre acelerado e chuva de bolas
 var left := 0.0
 var right := 0.0
 var _state := WAIT
@@ -23,21 +24,27 @@ var _shots := 0
 
 
 func _ready() -> void:
-	hp = MAX_HP
+	hp = full()
 	cause = "chefe"
 	body = Rect2(-70, -196, 140, 196)
 	_floor = position.y
 	sprite = Sprites.make("chefe", "idle", Vector2(270, 486))
 	add_child(sprite)
 	face(-1)
+	if encore: # paletó dourado de gala
+		sprite.self_modulate = Color(1.15, 0.95, 0.62)
 
 
 func begin() -> void:
 	_go(IDLE, 0.6)
 
 
+func full() -> int:
+	return MAX_HP + 6 if encore else MAX_HP
+
+
 func angry() -> bool:
-	return hp <= MAX_HP / 2
+	return hp <= full() * (0.75 if encore else 0.5)
 
 
 func _go(state: int, time: float) -> void:
@@ -119,6 +126,9 @@ func _pick(dist: float) -> void:
 		options.erase(2)
 	_move = options.pick_random()
 	_shots = 0
+	if encore and randf() < 0.4 and level.count_props("bola") < 3: # chuva de bolas junto com o golpe
+		for i in 3:
+			level.spawn("bola", Vector2(clampf(level.player.global_position.x + (i - 1) * 260.0, left + 80, right - 80), _floor - 620.0 - i * 90.0), Vector2.ZERO)
 	match _move:
 		0:
 			_windup("charge", 0.65)
@@ -152,7 +162,7 @@ func take_hit(from: Vector2, power := 1) -> void:
 	if _state == WAIT:
 		return
 	super.take_hit(from, power)
-	hp_changed.emit(maxf(0.0, hp / float(MAX_HP)))
+	hp_changed.emit(maxf(0.0, hp / float(full())))
 
 
 func die() -> void:

@@ -680,5 +680,31 @@
    "fps": 20,
    "loop": true
   }
+ },
+ "caixa": {
+  "idle": {
+   "cw": 320,
+   "ch": 200,
+   "cols": 4,
+   "n": 4,
+   "fps": 6,
+   "loop": true
+  },
+  "warn": {
+   "cw": 320,
+   "ch": 200,
+   "cols": 4,
+   "n": 4,
+   "fps": 24,
+   "loop": true
+  },
+  "punch": {
+   "cw": 320,
+   "ch": 200,
+   "cols": 6,
+   "n": 6,
+   "fps": 14,
+   "loop": false
+  }
  }
 }

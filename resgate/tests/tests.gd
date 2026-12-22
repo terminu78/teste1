@@ -31,7 +31,11 @@ func _ready() -> void:
 	if part in ["", "fisica"]:
 		await _physics()
 	if part in ["", "robo"]:
-		await _playthrough()
+		await _playthrough(0)
+	if part in ["", "robo2"]:
+		await _playthrough(1)
+	if part in ["", "finais"]:
+		await _endings()
 	print("\n%d falha(s)" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)
 
@@ -44,7 +48,7 @@ func _save_tests() -> void:
 	check(Game.decode(good.replace("deaths\\\":3", "deaths\\\":0")).is_empty(), "save editado é recusado")
 	for bad in ["", "{", "[]", "null", "{\"version\":1}", good.left(40), "{\"version\":1,\"body\":7,\"sha256\":\"x\"}"]:
 		check(Game.decode(bad).is_empty(), "save inválido recusado: " + bad.left(22))
-	var odd := "{\"music\":true,\"sfx\":true,\"checkpoint\":9e9,\"deaths\":-5,\"time\":-1,\"best\":1e300}"
+	var odd := "{\"music\":true,\"sfx\":true,\"checkpoint\":9e9,\"deaths\":-5,\"time\":-1,\"best\":1e300,\"phase\":0}"
 	var d := Game.decode(JSON.stringify({"version": 1, "body": odd, "sha256": odd.sha256_text()}))
 	check(d.checkpoint == 99 and d.deaths == 0 and d.time == 0.0 and d.best == 359999.0, "valores fora do limite são contidos")
 	Game.save()
@@ -316,7 +320,7 @@ func _lives() -> void:
 	await frames(2)
 	check(Game.decode(Game._read(Game.SAVE_PATH)).get("lives") == 3, "save nunca fica sem vidas")
 	await frames(140)
-	check(_main._mode == "over" and _main._scene != null and _main.level == null, "sem vidas, toca a cena de game over")
+	check(_main._mode == "over" and _main._scene is Faint and _main.level == null, "sem vidas, toca a cena de game over")
 	check(_main.hud._menu.get_child_count() == 0, "menu só depois da cena")
 	await frames(160)
 	check(_main.hud._menu.get_child_count() > 0, "menu do game over aparece")
@@ -663,11 +667,14 @@ func _physics() -> void:
 
 
 ## Robô simples: prova que a fase pode ser concluída do início ao resgate.
-func _playthrough() -> void:
+func _playthrough(phase: int) -> void:
+	Game.sodas = 0
 	Game.new_run()
+	Game.phase = phase
 	_main.start_level(true)
 	await frames(5)
 	var lv: Level = _main.level
+	var wide := lv.width
 	var p := lv.player
 	p.god = true
 	var hits := 0
@@ -678,7 +685,7 @@ func _playthrough() -> void:
 	var stuck := 0
 	for t in 60 * 240:
 		await get_tree().physics_frame
-		if _main._mode == "end":
+		if _main._mode == "end" or _main.level != lv:
 			break
 		if _main.hud.talking:
 			_main.hud.advanced.emit()
@@ -736,6 +743,35 @@ func _playthrough() -> void:
 		if aim != null:
 			_axis(signf(aim.position.x - f.x) if absf(aim.position.x - f.x) > 20 else 0.0)
 			continue
+		if p._shot > 0.0:
+			_axis(1)
+			continue
+		# camas elásticas: em ilha, mira nela; antes de parede alta, volta e cai em cima
+		var bed: Trampoline = null
+		for c in lv.get_children():
+			if c is Trampoline and (c as Trampoline).position.x > f.x - 210.0 and (c as Trampoline).position.x < f.x + 330.0:
+				if bed == null or bed.position.x < f.x - 70.0:
+					bed = c
+		if bed != null:
+			var gap := bed.position.x - f.x
+			var high := lv.is_solid(bed.position + Vector2(230, -200))
+			if not p.is_on_floor():
+				if p.velocity.y > 0.0 and gap > -70.0 and f.y < bed.position.y - 10.0 and not (high and f.y < bed.position.y - 330.0):
+					_axis(clampf(gap / 24.0, -1.0, 1.0))
+				else:
+					_axis(1.0 if gap < 30.0 or not high else signf(gap))
+				continue
+			if high and f.y > bed.position.y - 100.0:
+				if absf(gap) < 100.0 or gap < 0.0:
+					if gap > 40.0:
+						_axis(1)
+						Input.action_press("jump")
+						hold = 12
+					else:
+						_axis(-1)
+				else:
+					_axis(1)
+				continue
 		var pit := true # degrau para baixo não é buraco: basta andar
 		for row in range(floori((f.y + 6) / 64), lv.height):
 			pit = pit and lv.cell(floori((f.x + 48) / 64), row) != "#"
@@ -762,7 +798,7 @@ func _playthrough() -> void:
 			continue
 		Input.action_release("down")
 		_axis(1)
-		if OS.has_environment("BOT") and t % 30 == 0:
+		if OS.get_environment("BOT") != "" and t % 30 == 0:
 			print(t, " ", (f / 64).snappedf(0.1), " piso ", p.is_on_floor())
 		if p.is_on_floor():
 			var wall := lv.is_solid(f + Vector2(60, -20))
@@ -774,11 +810,220 @@ func _playthrough() -> void:
 		elif not Input.is_action_pressed("dash") and p.velocity.y > 150.0 and not lv.is_solid(f + Vector2(0, 90)) and p._can_dash and lv.cell(floori(f.x / 64) + 1, 13) != "X":
 			Input.action_press("dash")
 	_axis(0)
-	print("      robô: x=%d de %d, golpes sofridos=%d, tempo=%s, postes=%d" % [far / 64, lv.width, _log.get(true, 0), Game.clock(Game.time), Game.checkpoint + 1])
+	if OS.get_environment("BOT") != "":
+		print("fim ", p.global_position / 64 if is_instance_valid(p) else Vector2.ZERO)
+	print("      robô: x=%d de %d, golpes sofridos=%d, tempo=%s, postes=%d" % [far / 64, wide, _log.get(true, 0), Game.clock(Game.time), Game.checkpoint + 1])
+	if phase == 0:
+		check(Game.phase == 1 and Game.checkpoint == -1 and _main.level != null and _main.level.theme == "parque", "fim da fase 1 abre a fase 2")
+		check(Game.decode(Game._read(Game.SAVE_PATH)).get("phase") == 1, "a fase 2 fica no save")
+		return
 	check(not lv.boss.alive, "chefe derrotado")
 	check(_main._mode == "end", "cena final termina no menu")
-	check(not lv.boss.visible and lv.boyfriend.get_parent() == lv.boss, "chefe leva o namorado embora")
-	check(Game.best_time > 0.0 and Game.checkpoint == -1, "final grava o melhor tempo")
+	check(not lv.boss.visible and lv.boyfriend.get_parent() == lv.boss, "sem os refris, ele vai embora com o chefe")
+	check(Game.best_time > 0.0 and Game.checkpoint == -1 and Game.phase == 0, "final grava o melhor tempo")
+
+
+## Refrigerantes alcançáveis, final bom, desmaio interativo, segunda chance e final ruim.
+func _endings() -> void:
+	Game.sodas = 0
+	Game.new_run()
+	_main.start_level()
+	var lv: Level = _main.level
+	check(lv._sodas.keys() == [0, 1] or lv._sodas.keys() == [1, 0], "fase 1 tem D e M")
+	var p := lv.player
+	p.god = true
+	# D: pulo do toldo do café
+	p.global_position = Vector2(50.5 * 64, 9 * 64 - 4)
+	await _leap_for(p, 0)
+	check(Game.sodas & 1 == 1, "D: um pulo do toldo alcança")
+	# M: pulo do alto do andaime vertical
+	var lift: Gondola
+	for c in lv.get_children():
+		if c is Gondola and (c as Gondola).travel.y < 0.0:
+			lift = c
+	p.global_position = lift.position
+	p.velocity = Vector2.ZERO
+	for i in 60 * 14:
+		await frames(1)
+		if lift.position.y < lift._origin.y + lift.travel.y + 4.0:
+			break
+	await _leap_for(p, 1)
+	check(Game.sodas & 2 == 2, "M: um pulo do alto do andaime alcança")
+	Game.phase = 1
+	Game.checkpoint = -1
+	_main.start_level()
+	lv = _main.level
+	p = lv.player
+	p.god = true
+	check(lv._sodas.size() == 3, "fase 2 tem N, B e ?")
+	# N: cama elástica
+	p.global_position = Vector2(38.5 * 64, 11 * 64)
+	await frames(90)
+	check(Game.sodas & 4 == 4, "N: a cama elástica alcança")
+	# B: roda-gigante, uma volta de carona
+	var wheel: FerrisWheel
+	var cart: Coaster
+	for c in lv.get_children():
+		if c is FerrisWheel:
+			wheel = c
+		elif c is Coaster:
+			cart = c
+	var low: Node2D = wheel._cabins[0]
+	for c in wheel._cabins:
+		if c.global_position.y > low.global_position.y:
+			low = c
+	p.global_position = low.global_position - Vector2(0, 4)
+	p.velocity = Vector2.ZERO
+	var top := INF
+	for i in 60 * 13:
+		await frames(1)
+		_axis(clampf((low.global_position.x - p.global_position.x) / 60.0, -1.0, 1.0))
+		top = minf(top, p.global_position.y)
+		if low.position.y < FerrisWheel.HUB.y + FerrisWheel.DECK - FerrisWheel.RADIUS + 12.0:
+			_axis(0)
+			await _leap_for(p, 3)
+			break
+	_axis(0)
+	check(top < 7.2 * 64, "roda-gigante leva ao alto")
+	check(Game.sodas & 8 == 8, "B: um pulo do alto da roda alcança")
+	# ?: pulo no meio da montanha-russa
+	await frames(100)
+	p.global_position = cart.position - Vector2(0, 4)
+	p.velocity = Vector2.ZERO
+	var jumped := false
+	for i in 60 * 7:
+		await frames(1)
+		_axis(clampf((cart.position.x - p.global_position.x) / 40.0, -1.0, 1.0) if p.is_on_floor() else 1.0)
+		if not jumped and p.global_position.x > 146.5 * 64 - 175.0:
+			jumped = true
+			Input.action_press("jump")
+		if cart._x >= Coaster.LENGTH:
+			break
+	Input.action_release("jump")
+	_axis(0)
+	await frames(30)
+	check(Game.sodas & 16 == 16, "?: um pulo do carrinho alcança")
+	check(p.is_on_floor() and p.global_position.x > 149 * 64, "e ela cai de volta no carrinho")
+	check(Game.soda_count() == 5 and _main.hud._sodas[4].modulate == Color.WHITE, "os cinco aparecem na barra")
+	# final bom
+	Game.save()
+	Game.load_save()
+	check(Game.sodas == 31 and Game.phase == 1, "refris e fase ficam no save")
+	lv.boss.alive = false
+	lv.boss._state = Boss.WAIT
+	p.global_position = lv.boyfriend.position - Vector2(80, 0)
+	await frames(10)
+	await _skip_talk()
+	await frames(240)
+	check(_main._mode == "end" and _main._scene is Cutscene and _main.hud._menu.get_child_count() > 0, "cinco refris levam ao final bom")
+	check(Game.sodas == 0 and Game.phase == 0 and Game.best_time > 0.0, "final bom recomeça a coleção")
+	# desmaio
+	Game.new_run()
+	Game.phase = 1
+	Game.checkpoint = 1
+	Game.sodas = 5
+	Game.deaths = 4
+	Game.lives = 1
+	await _faint_now()
+	check(_main._mode == "over" and _main._scene is Faint, "sem vidas, ela desmaia na cena")
+	var saved := Game.decode(Game._read(Game.SAVE_PATH))
+	check(saved.phase == 0 and saved.sodas == 0 and saved.checkpoint == -1, "fechar o jogo no game over não salva a pele dela")
+	var f: Faint = _main._scene
+	f.chance = 0.0
+	await frames(170)
+	check(_main.hud._menu.get_child_count() > 0, "menu do game over aparece")
+	for i in 7: # Espaço por reflexo
+		_main._on_choice(["give_up", "insist"][i % 2])
+		await frames(2)
+	check(_main._scene == f and _main._mode == "over", "desistir pede confirmação")
+	_main._on_choice("insist")
+	# arrastar pela mão: o corpo vem junto, inteiro, e não gasta estrela
+	var hand := f._origin + f.pos[Faint.HAND_L] * f._zoom
+	var hip := f.pos[Faint.HIP]
+	_mouse(hand, true)
+	await frames(1)
+	for i in 50:
+		_point(hand + Vector2(i * 6.0, -i * 5.0))
+		await frames(1)
+	_mouse(hand + Vector2(300, -250), false)
+	await frames(5)
+	check(f.pos[Faint.HIP].distance_to(hip) > 40.0 and f.stars == Faint.TRIES, "arrastar puxa o corpo e não gasta estrela")
+	var stretch := 0.0
+	for b: Array in f._bones:
+		stretch = maxf(stretch, absf(f.pos[b[0]].distance_to(f.pos[b[1]]) / f._len(b[0], b[1]) - 1.0))
+	check(stretch < 0.12, "ossos não esticam (%.3f)" % stretch)
+	await frames(200)
+	var still := f.pos.duplicate()
+	await frames(20)
+	check(still[0].distance_to(f.pos[0]) < 0.5, "depois ela fica parada")
+	# clicar gasta estrela
+	for i in Faint.TRIES:
+		var at := f._origin + f.pos[Faint.HIP] * f._zoom
+		_mouse(at, true)
+		await frames(3)
+		_mouse(at, false)
+		await frames(20)
+		if i == 0:
+			check(f.stars == Faint.TRIES - 1, "clique gasta uma estrela")
+	await frames(330)
+	check(_main._mode == "end" and _main._scene is Cutscene and _main.hud._menu.get_child_count() > 0, "sem estrelas, final ruim")
+	check(Game.sodas == 0 and Game.lives == 3 and Game.phase == 0, "final ruim perde os refris")
+	# segunda chance
+	Game.phase = 1
+	Game.checkpoint = 1
+	Game.sodas = 5
+	Game.lives = 1
+	await _faint_now()
+	f = _main._scene
+	f.chance = 1.0
+	await frames(170)
+	f.poke()
+	await frames(6)
+	check(_main.hud._menu.get_child_count() == 0, "acordando, o menu sai da frente")
+	await frames(260)
+	check(_main._mode == "play" and Game.phase == 1 and Game.checkpoint == 1 and Game.sodas == 5 and Game.lives == 1, "segunda chance devolve o progresso com uma vida")
+	check(_main.level.player.global_position.distance_to(_main.level.checkpoints[1]) < 20.0 and _main.level.player.hp == 5, "de pé no último poste")
+	# a chance é pequena mesmo
+	var won := 0
+	for i in 20000:
+		won += 1 if randf() < Faint.CHANCE else 0
+	check(won > 1300 and won < 1900, "chance por clique perto de 8%")
+	Game.sodas = 0
+	Game.new_run()
+
+
+func _leap_for(p: Player, _soda: int) -> void:
+	await frames(4)
+	Input.action_press("jump")
+	await frames(45)
+	Input.action_release("jump")
+	await frames(20)
+
+
+func _faint_now() -> void:
+	_main.start_level()
+	await frames(4)
+	var p: Player = _main.level.player
+	p.hp = 1
+	p.hurt(p.global_position + Vector2(40, 0), "rato")
+	await frames(140)
+
+
+func _point(at: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = at
+	ev.global_position = at
+	get_viewport().push_input(ev, true) # a janela sem tela é minúscula: usa a escala do jogo
+
+
+func _mouse(at: Vector2, down: bool) -> void:
+	_point(at)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = down
+	ev.position = at
+	ev.global_position = at
+	get_viewport().push_input(ev, true) # a janela sem tela é minúscula: usa a escala do jogo
 
 
 func _axis(x: float) -> void:

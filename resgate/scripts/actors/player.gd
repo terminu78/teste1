@@ -91,6 +91,7 @@ var _rag_auto := false
 var _bed: Node2D
 var _sleep_t := 0.0
 var _sprung := false ## quique da ovelha: soltar o pulo não o encurta
+var _shot := 0.0 ## voando do canhão: ainda sem controle
 var _land := 0.0
 var _fall_speed := 0.0
 var _safe := Vector2.ZERO
@@ -300,6 +301,15 @@ func spring(speed: float) -> void:
 		rag.kick(velocity)
 
 
+## Disparo do canhão.
+func launch(v: Vector2) -> void:
+	spring(-v.y)
+	velocity.x = v.x
+	facing = signf(v.x)
+	_shot = 1.0
+	_ghost_t = 0.0
+
+
 func _hands_shown() -> bool:
 	return _dash <= 0.0 and _dash_hit <= 0.0 and _attack_cd <= ATTACK_COOLDOWN - 0.24 and _heal <= 0.0
 
@@ -489,7 +499,12 @@ func _move(x: float, delta: float) -> void:
 			hp = mini(hp + 1, max_hp())
 			Sfx.play("heal")
 			changed.emit()
-	if absf(x) > 0.25:
+	if _shot > 0.0: # voa em arco; o controle volta perto do pouso
+		_shot -= delta
+		_trail(delta)
+		if (is_on_floor() and velocity.y >= 0.0) or is_on_wall():
+			_shot = 0.0
+	elif absf(x) > 0.25:
 		var top := WALK if absf(x) < WALK_TILT or Input.is_action_pressed("walk") else SPEED
 		if not is_on_floor():
 			top = SPEED # no ar, sempre controle total

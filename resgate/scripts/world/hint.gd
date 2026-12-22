@@ -17,6 +17,12 @@ const TEXTS := {
 	13: ["R: boneca de pano. R levanta\nSegure V: olhar com o mouse", "Rolando ladeira abaixo,\na boneca de pano atropela"],
 	14: ["SONHO: aqui você flutua\nOVELHA: caia em cima e quique", "SONHO: aqui você flutua\nOVELHA: caia em cima e quique"],
 	15: ["Nuvem não gosta de peso\nSaia antes que ela suma", "Nuvem não gosta de peso\nSaia antes que ela suma"],
+	16: ["REFRI: ele só bebe 5 sabores\nD, M, N, B e um misterioso", "REFRI: ele só bebe 5 sabores\nD, M, N, B e um misterioso"],
+	17: ["CAMA ELÁSTICA: caia em cima\nPula o dobro", "CAMA ELÁSTICA: caia em cima\nPula o dobro"],
+	18: ["CANHÃO: entre e segure a peruca\nEla jura que é natural", "CANHÃO: entre e segure a peruca\nEla jura que é natural"],
+	19: ["CAIXA-SURPRESA: o soco passa\npor cima do espacate", "CAIXA-SURPRESA: o soco passa\npor cima do espacate"],
+	20: ["CARRINHO: suba e segure firme\nBola vindo? Espacate", "CARRINHO: suba e segure firme\nBola vindo? Espacate"],
+	21: ["RODA-GIGANTE: a vista é linda\nE dá sede", "RODA-GIGANTE: a vista é linda\nE dá sede"],
 	6: ["CAFÉ: L ou E recupera vida\nBater enche o copo", "CAFÉ: botão amarelo cura\nBater enche o copo"],
 }
 

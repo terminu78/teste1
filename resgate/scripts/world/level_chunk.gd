@@ -19,7 +19,7 @@ func setup(level: Level, x0: int, x1: int) -> void:
 
 func _draw() -> void:
 	const T := Level.T
-	var tiles := Level.DREAM_TILES if _level.dream else Level.TILES
+	var tiles: Texture2D = Level.TILES[_level.theme]
 	for y in _level.height:
 		for x in range(_x0, _x1):
 			var r := Rect2(x * T, y * T, T, T)
@@ -52,7 +52,7 @@ func _draw() -> void:
 	# prolonga os prédios para telas altas (celular em pé)
 	for x in range(_x0, _x1):
 		if _level.cell(x, _level.height - 1) == "#":
-			draw_rect(Rect2(x * T, _level.height * T, T, 900), Color("5a4a9c") if _level.dream else Color("392d66"))
+			draw_rect(Rect2(x * T, _level.height * T, T, 900), Color({"": "392d66", "sonho": "5a4a9c", "parque": "1d4b57"}[_level.theme]))
 	# contorno das paredes expostas
 	for y in _level.height:
 		for x in range(_x0, _x1):

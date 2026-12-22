@@ -14,6 +14,10 @@ func _ready() -> void:
 		await _fim(m)
 		get_tree().quit()
 		return
+	if OS.has_environment("SO_FASE2"):
+		await _fase2(m)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_MAOS"):
 		await _maos(m)
 		get_tree().quit()
@@ -147,6 +151,39 @@ func _sonho(m: Node) -> void:
 	Game.save()
 
 
+func _fase2(m: Node) -> void:
+	Game.new_run()
+	Game.phase = 1
+	m.start_level()
+	for shot: Array in [["a", 12, 14, 40], ["b", 36, 14, 60], ["c", 64, 14, 10], ["d", 88, 14, 60], ["e", 104, 14, 70], ["f", 129, 13, 1], ["g", 165, 11, 80], ["h", 187, 14, 40], ["i", 200, 14, 40], ["j", 222, 12, 60]]:
+		var p: Player = m.level.player
+		p.god = true
+		p.global_position = Vector2(shot[1] * 64, shot[2] * 64)
+		p.velocity = Vector2.ZERO
+		m.level.snap_camera()
+		await _snap("p_" + shot[0], shot[3])
+		if shot[0] == "c": # canhão
+			p.global_position = Vector2(66.5 * 64, 14 * 64)
+			await _snap("p_c1", 30)
+			await _snap("p_c2", 34)
+		if shot[0] == "f":
+			for c in m.level.get_children():
+				if c is Coaster:
+					p.global_position = c.position - Vector2(0, 4)
+			await _snap("p_f1", 90)
+			await _snap("p_f2", 60)
+
+
+func _toque(at: Vector2, down: bool) -> void:
+	for ev: InputEventMouse in [InputEventMouseMotion.new(), InputEventMouseButton.new()]:
+		ev.position = at
+		ev.global_position = at
+		if ev is InputEventMouseButton:
+			(ev as InputEventMouseButton).button_index = MOUSE_BUTTON_LEFT
+			(ev as InputEventMouseButton).pressed = down
+		Input.parse_input_event(ev)
+
+
 func _fim(m: Node) -> void:
 	Game.new_run()
 	Game.lives = 1
@@ -161,8 +198,31 @@ func _fim(m: Node) -> void:
 	for i in 4:
 		await _snap("g_m%d" % i, 18)
 	await frames(48)
-	for i in 5:
-		await _snap("g_%d" % i, [20, 50, 40, 30, 60][i])
+	await _snap("g_0", 20)
+	await _snap("g_1", 170)
+	var f: Faint = m._scene
+	f.chance = 0.0
+	for pull: Array in [[Faint.HAND_L, Vector2(330, -260), "g_2"], [Faint.FOOT_R, Vector2(-420, -300), "g_3"], [Faint.TOP, Vector2(-60, 330), "g_4"]]:
+		var at := f._origin + f.pos[pull[0]] * f._zoom
+		_toque(at, true)
+		for i in 40:
+			Input.warp_mouse(at + pull[1] * (i / 40.0))
+			await get_tree().physics_frame
+		await _snap(pull[2], 5)
+		_toque(at + pull[1], false)
+	f.poke()
+	await _snap("g_5", 12)
+	f.chance = 1.0
+	f.poke()
+	await _snap("g_6", 60)
+	await _snap("g_7", 60)
+	await _snap("g_8", 60)
+	m._ending(true)
+	await _snap("g_bom", 200)
+	m._ending(false)
+	await _snap("g_ruim", 200)
+	m._game_over("Tempo: 1:23   |   Derrotas: 3")
+	await _snap("g_9", 180)
 	get_window().size = Vector2i(540, 960)
 	await _snap("g_pe", 30)
 

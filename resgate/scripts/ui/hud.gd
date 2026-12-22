@@ -13,6 +13,7 @@ var talking := false
 var _hearts: Array[TextureRect] = []
 var _gold: Array[TextureRect] = [] ## por cima dos vermelhos
 var _lives := Label.new()
+var _sodas: Array[TextureRect] = []
 var _cups: Array[TextureRect] = []
 var _status := Control.new()
 var _bar := ProgressBar.new()
@@ -48,6 +49,12 @@ func _ready() -> void:
 	_lives = _label("", 26)
 	_lives.position = Vector2(70, 119)
 	_status.add_child(_lives)
+	for i in Game.SODAS.size():
+		var can := _icon(Vector2(26 + i * 34, 164), 40)
+		can.texture = Sprites.item("refri_%d" % i)
+		can.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		can.size.x = 32
+		_sodas.append(can)
 	_bar_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_bar_box.offset_left = -250
 	_bar_box.offset_right = 250
@@ -180,6 +187,8 @@ func show_status(on: bool) -> void:
 
 func refresh(p: Player) -> void:
 	_lives.text = "x %d" % Game.lives
+	for i in _sodas.size():
+		_sodas[i].modulate = Color.WHITE if Game.sodas >> i & 1 else Color(0.32, 0.28, 0.5, 0.85)
 	for i in _hearts.size():
 		_hearts[i].texture = _tex["coracao" if i < p.hp else "coracao_vazio"]
 	for i in _gold.size():
@@ -301,3 +310,6 @@ func open_menu(title: String, note: String, options: Array, area := Rect2(0, 0, 
 		if first == null:
 			first = b
 	first.grab_focus()
+	if dim <= 0.0: # sem cortina, a cena de trás continua recebendo cliques
+		for c: Control in [shade, holder, col]:
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE

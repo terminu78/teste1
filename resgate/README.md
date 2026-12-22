@@ -29,9 +29,26 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 
 ## Vidas
 São 3 por fuga (máximo 9). Ao morrer ela vira boneca de pano e volta ao último poste com uma vida a menos.
-Balões com o rosto dela (`+` no mapa) dão vida extra, uma vez por fuga. Sem vidas, toca a cena de
-game over (`art/cenas/game_over.jpg`, em `scripts/ui/cutscene.gd`) e a fuga recomeça do início; os corações
-dourados ficam. Um final novo é só outra imagem em `art/cenas` passada a `Cutscene.setup()`.
+Balões com o rosto dela (`+` no mapa) dão vida extra, uma vez por fuga (até 4 por fase).
+
+## Game over e segunda chance
+Sem vidas, ela desmaia na cena `scripts/ui/faint.gd`: o desenho enviado vira um boneco articulado.
+Arrastar puxa o corpo mole; clicar gasta uma das 5 estrelas (`TRIES`) e tem 8% de chance (`CHANCE`) de
+acordá-la, cerca de 1 em 3 no total. Se acordar, volta ao último poste com uma vida e tudo o que tinha.
+Se não, final ruim. O save já é gravado como fuga nova antes da cena: fechar o jogo não desfaz a derrota.
+O recorte e os ossos vêm de `tools/recorta_desmaio.py`.
+
+## Refrigerantes e finais
+São 5: D e M na fase 1, N, B e ? na fase 2. No mapa: `d`, `m`, `q`, `u` e `?`. Ficam guardados entre fugas
+e só se perdem no game over sem acordar ou depois do final bom.
+
+| Final | Como | Imagem |
+|---|---|---|
+| Bom | terminar a fase 2 com os 5 | `art/cenas/final_bom.jpg` |
+| Quase | terminar sem os 5: ele vai embora com o chefe | cena do jogo |
+| Ruim | game over sem acordar | `art/cenas/final_ruim.jpg` |
+
+As duas imagens são **provisórias** (`tools/build_finais.py`). Para trocar, substitua os arquivos.
 
 ## Mundo dos sonhos
 Dormir numa cama (`Z` no mapa) abre `data/sonho_01.txt`: gravidade leve, ovelhas-trampolim (`o`), nuvens
@@ -81,11 +98,15 @@ pedras, `k` caixote, `b` gato cestinha, `O` bola de demolição, `H` piano pendu
 O pulo alcança 3 blocos de altura e 4 de distância; com dash, cerca de 6.
 A sensação do movimento se ajusta nas constantes no topo de `scripts/actors/player.gd`.
 
+Fase 2 (`data/fase_02.txt`, parque de diversões): `Q` canhão, `t` cama elástica, `j` caixa-surpresa,
+`(` carrinho de montanha-russa (26 blocos de trilho), `W` roda-gigante; placas `y`, `z`, `Y`, `x`, `v` e `s`.
+A arte vem de `tools/build_parque.cjs`. Uma fase nova entra na lista `PHASES` de `scripts/main.gd`.
+
 ## Testes
 
     godot --headless --path . --fixed-fps 60 res://tests/tests.tscn
 
-Cobrem save, combate e um robô que joga a fase até o resgate (sem perder vida: prova que
+Cobrem save, combate e um robô que joga as duas fases até o fim (sem perder vida: prova que
 dá para terminar, não que a dificuldade está boa). `tests/shots.tscn` fotografa a fase.
 
 ## Gerar

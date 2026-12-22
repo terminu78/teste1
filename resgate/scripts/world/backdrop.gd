@@ -6,7 +6,7 @@ const W := 1600.0
 
 var level: Level
 var drift := 0.0
-var dream := false
+var theme := "" ## "", sonho ou parque
 var _sky := TextureRect.new()
 var _far: TextureRect
 var _near: TextureRect
@@ -23,11 +23,11 @@ func _ready() -> void:
 	_near = _strip("perto")
 
 
-func set_dream(on: bool) -> void:
-	if on == dream:
+func set_theme(to: String) -> void:
+	if to == theme:
 		return
-	dream = on
-	var pre := "res://art/fundo/" + ("sonho_" if on else "")
+	theme = to
+	var pre := "res://art/fundo/" + (to + "_" if to != "" else "")
 	_sky.texture = load(pre + "ceu.png")
 	_far.texture = load(pre + "longe.png")
 	_near.texture = load(pre + "perto.png")
