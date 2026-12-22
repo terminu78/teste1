@@ -31,7 +31,7 @@ Para rever a tela de idade, apague `settings.cfg` (Projeto > Abrir pasta de dado
 | `scripts/reactions` | Humor, reações, expressões, olhar e gesto da mão |
 | `scripts/poses` | De costas, espacate e agilidade |
 | `scripts/care` | Necessidades, banho, sono e sessão de jogo |
-| `scripts/interactions` | Comida, beijo, travesseiro, soquinho e efeitos |
+| `scripts/interactions` | Comida, beijo, travesseiro, soquinho, tapinha e efeitos |
 | `data/items` | Catálogo de itens arrastáveis |
 | `scripts/ui` | Tela de idade, HUD, tela de ajuste e enquadramento |
 | `art_source` | Desenho original |
@@ -70,7 +70,12 @@ Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
 - **Beijo:** arraste até bochecha, testa ou mão; na boca, só com afeto a partir de 50.
 - **Travesseiro:** passe rápido sobre ela ou arremesse; no terceiro acerto, ela revida.
 - **Soquinho:** toque no botão e depois na mão erguida.
-- **Tapa:** ela sempre desvia. Nenhuma interação a machuca.
+- **Tapa de brincadeira (desvio):** um movimento curto e rápido da mão no corpo; ela sempre desvia.
+- **Tapinha (18+):** em **Brincar > Tapinha**, tocar no busto ou no quadril dá um tapinha e a
+  mola (`bust`, `thigh`) balança além do limite por um instante. Só funciona com afeto a partir
+  de 60 e humor não irritado; fora disso ela recusa e o modo desliga. Mais de 6 tapinhas em 10 s
+  a cansam. O modo desliga sozinho após 20 s, ao sair da linha ou ao dormir/banhar/virar.
+  Zonas liberadas: campo `slappable` em `TouchZone`. Nenhuma interação a machuca.
 
 As falas ficam em `reactions.event_rules`, com o nome do evento em `zones`
 (por exemplo, `eat_coffee`). Os desenhos vêm de `tools/make_items.py`.

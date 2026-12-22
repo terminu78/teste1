@@ -48,6 +48,14 @@ func push_near(profile_id: StringName, point: Vector2, impulse: Vector2) -> void
 				spring.push(impulse * strength)
 
 
+## Empurra todas as molas de um perfil e alarga o limite por um instante.
+func slap_profile(profile_id: StringName, impulse: Vector2, overshoot: float) -> void:
+	for spring in springs:
+		if spring.profile.id == profile_id:
+			spring.push(impulse)
+			spring.overshoot(overshoot)
+
+
 func find(bone_id: StringName) -> SpringBone:
 	for spring in springs:
 		if spring.id == bone_id:

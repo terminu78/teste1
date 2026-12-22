@@ -710,6 +710,57 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	mood.calm_down()
 	expressions.release()
 
+	# Tapinha: só com o modo ligado, afeto alto e limite de repetição.
+	var slap: SlapController = rig.get_node("SlapController")
+	var touch: TouchSystem = rig.get_node("TouchSystem")
+	var bust: SpringBone = rig.get_node("SpringSystem").find(&"bust_l")
+	var slaps: Array[StringName] = []
+	slap.slapped.connect(func(zone: StringName) -> void: slaps.append(zone))
+	slap.set_physics_process(false)
+	var chest := screen * Vector2(50.8, -1000.1)
+	var hips := screen * Vector2(-16.2, -635.0)
+	mood.affection = 90.0
+	_send_touch(chest, true)
+	_send_touch(chest, false)
+	_check(slaps.is_empty() and not touch.slap_mode, "sem o modo, zona íntima só recusa")
+	slap.set_active(true)
+	_check(touch.slap_mode, "modo de tapa liga o toque")
+	_send_touch(chest, true)
+	_send_touch(chest, false)
+	_check(slaps == [&"chest"], "tapa no busto com afeto")
+	_check(bust.limit_scale > 1.0 and bust.velocity.length() > 0.0, "tapa balança as molas")
+	bust.overshoot(99.0)
+	_check(bust.limit_scale == SpringBone.MAX_LIMIT_SCALE, "alargamento tem teto")
+	for i in 120:
+		bust.step(STEP, Vector2.ZERO)
+	_check(is_equal_approx(bust.limit_scale, 1.0) and bust.offset.length() <= bust.profile.max_offset + 0.01, "volta ao limite normal")
+	slap._wait = 0.0
+	_send_touch(hips, true)
+	_send_touch(hips, false)
+	_check(slaps == [&"chest", &"hips"], "tapa no quadril")
+	slap._wait = 0.0
+	for i in SlapController.LIMIT - 1:
+		slap.set_active(true)
+		slap._wait = 0.0
+		_send_touch(chest, true)
+		_send_touch(chest, false)
+	_check(not slap.active and slaps.size() <= SlapController.LIMIT + 2, "excesso de tapas encerra o modo")
+	mood.calm_down()
+	slap._times.clear()
+	slap._wait = 0.0
+	mood.affection = 20.0
+	slaps.clear()
+	slap.set_active(true)
+	_send_touch(chest, true)
+	_send_touch(chest, false)
+	_check(slaps.is_empty() and not slap.active and not touch.slap_mode, "sem afeto recusa e desliga")
+	slap.set_active(true)
+	tray.show_row(&"main")
+	_check(not slap.active, "sair da linha Brincar desliga o modo")
+	mood.affection = 50.0
+	mood.calm_down()
+	expressions.release()
+
 
 func _slot_center(tray: ItemTray, item: ItemData) -> Vector2:
 	for slot: Button in tray._slots:

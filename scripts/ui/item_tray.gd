@@ -10,9 +10,11 @@ const SLOT := Vector2(120, 124)
 
 @export var catalog: ItemCatalog
 @export var fist: FistBump
+@export var slap: SlapController
 
 var _slots: Dictionary[Button, ItemData] = {}
 var _split: Button
+var _slap_button: Button
 var _rows: Dictionary[StringName, HBoxContainer] = {}
 
 
@@ -20,15 +22,21 @@ func _ready() -> void:
 	var stack := MarginContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(stack)
-	for id: StringName in [&"main", &"food", &"bath", &"sleep", &"pose"]:
+	for id: StringName in [&"main", &"food", &"play", &"bath", &"sleep", &"pose"]:
 		_rows[id] = _row(stack)
 	_button(&"main", preload("res://art/items/cheese_bread.png"), "TRAY_FOOD").pressed.connect(show_row.bind(&"food"))
 	_slot(&"main", catalog.kiss, "TRAY_KISS")
 	_slot(&"main", catalog.pillow, "TRAY_PILLOW")
-	_button(&"main", preload("res://art/items/fist.png"), "TRAY_FIST").pressed.connect(func() -> void: fist.ask())
+	_button(&"main", preload("res://art/items/heart.png"), "TRAY_PLAY").pressed.connect(show_row.bind(&"play"))
 	_button(&"main", preload("res://art/items/bath.png"), "TRAY_BATH").pressed.connect(bath_pressed.emit)
 	_button(&"main", preload("res://art/items/sleep.png"), "TRAY_SLEEP").pressed.connect(sleep_pressed.emit)
 	_button(&"main", preload("res://art/items/pose.png"), "TRAY_POSE").pressed.connect(show_row.bind(&"pose"))
+	_button(&"play", preload("res://art/items/fist.png"), "TRAY_FIST").pressed.connect(func() -> void: fist.ask())
+	_slap_button = _button(&"play", preload("res://art/items/star.png"), "TRAY_SLAP")
+	_slap_button.toggle_mode = true
+	_slap_button.toggled.connect(slap.set_active)
+	slap.mode_changed.connect(func(on: bool) -> void: _slap_button.set_pressed_no_signal(on))
+	_button(&"play", null, "TRAY_BACK").pressed.connect(show_row.bind(&"main"))
 	for food in catalog.foods:
 		_slot(&"food", food, "")
 	_button(&"food", null, "TRAY_BACK").pressed.connect(show_row.bind(&"main"))
@@ -52,6 +60,9 @@ func show_agility(value: float) -> void:
 
 
 func show_row(id: StringName) -> void:
+	# O modo de tapa não sobrevive fora da linha "Brincar".
+	if id != &"play":
+		slap.set_active(false)
 	for key in _rows:
 		_rows[key].visible = key == id
 

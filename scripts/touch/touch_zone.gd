@@ -11,6 +11,8 @@ extends Resource
 @export var priority := 0
 ## Ela afasta a mão do jogador; nenhuma mola nem carinho é acionado.
 @export var intimate := false
+## Com o modo de tapa ligado, o toque vira tapa em vez de recusa.
+@export var slappable := false
 ## Bochecha: osso que cede no ponto tocado.
 @export var press_bone: StringName
 ## Perfis de mola que o dedo arrasta (por exemplo, cabelo).

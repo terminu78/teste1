@@ -167,3 +167,13 @@ TRAY_POSE,Poses,Poses
 TRAY_TURN,Virar,Turn
 TRAY_STRETCH,Alongar,Stretch
 TRAY_SPLIT,Espacate,Splits
+TRAY_PLAY,Brincar,Play
+TRAY_SLAP,Tapinha,Playful slap
+LINE_SLAP_CHEST_1,"Ei! Mais delicadeza, tá?","Hey! Gentler, okay?"
+LINE_SLAP_CHEST_2,"Aí... eu avisei que sou sensível.","Ouch... I told you I am sensitive."
+LINE_SLAP_CHEST_3,"Safadinho! Olha as mãos.","Naughty! Watch those hands."
+LINE_SLAP_HIPS_1,"Ai! Quem mandou ser tão atrevido?","Ow! Who said you could be so bold?"
+LINE_SLAP_HIPS_2,"Hihi, isso fez barulho!","Hehe, that made a sound!"
+LINE_SLAP_HIPS_3,"Se continuar, eu retribuo.","Keep that up and I will pay you back."
+LINE_SLAP_ENOUGH_1,"Chega por hoje. Já deu, viu?","That is enough for today."
+LINE_SLAP_ENOUGH_2,"Opa, devagar! Dá um tempo.","Whoa, slow down! Give it a rest."

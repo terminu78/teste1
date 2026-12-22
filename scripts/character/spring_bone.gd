@@ -8,6 +8,11 @@ const MAX_DAMPING := 40.0
 const MAX_ACCELERATION := 6000.0
 ## Aceleração (px/s²) de uma inclinação completa do celular.
 const TILT_ACCELERATION := 900.0
+## Teto do alargamento temporário dos limites e da velocidade de um impulso.
+const MAX_LIMIT_SCALE := 3.0
+const MAX_PUSH_SPEED := 2400.0
+## Quanto o alargamento volta por segundo.
+const LIMIT_DECAY := 2.5
 
 var id: StringName
 var profile: SpringProfile
@@ -17,6 +22,9 @@ var offset := Vector2.ZERO
 var velocity := Vector2.ZERO
 var angle := 0.0
 var angular_velocity := 0.0
+
+## Multiplica os limites de deslocamento e giro; decai sozinho até 1.
+var limit_scale := 1.0
 
 var _bone: Bone2D
 var _parent: Node2D
@@ -46,18 +54,25 @@ func reset() -> void:
 	velocity = Vector2.ZERO
 	angle = 0.0
 	angular_velocity = 0.0
+	limit_scale = 1.0
 	_started = false
 	_apply()
 
 
 ## Impulso em px/s, no espaço da personagem.
 func push(impulse: Vector2) -> void:
-	velocity += impulse
+	velocity = (velocity + impulse).limit_length(MAX_PUSH_SPEED)
 	if _tip != Vector2.ZERO:
 		angular_velocity += _tip.cross(impulse) / _tip.length_squared()
 
 
+## Deixa a mola passar do limite por um instante (tapa, pancada). Sempre limitado.
+func overshoot(amount: float) -> void:
+	limit_scale = clampf(maxf(limit_scale, amount), 1.0, MAX_LIMIT_SCALE)
+
+
 func step(delta: float, tilt: Vector2) -> void:
+	limit_scale = maxf(limit_scale - LIMIT_DECAY * delta, 1.0)
 	# Tudo relativo ao esqueleto: mover ou redimensionar a cena não sacode a personagem.
 	var parent_transform := _skeleton.global_transform.affine_inverse() * _parent.global_transform
 	var anchor := parent_transform * _rest_position
@@ -77,15 +92,16 @@ func step(delta: float, tilt: Vector2) -> void:
 
 	velocity += (-stiffness * (offset - target) - damping * velocity + drive) * delta
 	offset += velocity * delta
-	if offset.length_squared() > profile.max_offset * profile.max_offset:
-		offset = offset.limit_length(profile.max_offset)
+	var max_offset := profile.max_offset * limit_scale
+	if offset.length_squared() > max_offset * max_offset:
+		offset = offset.limit_length(max_offset)
 		var outward := offset.normalized()
 		velocity -= outward * maxf(velocity.dot(outward), 0.0)
 
 	var torque := _tip.cross(drive) / _tip.length_squared() if _tip != Vector2.ZERO else 0.0
 	angular_velocity += (-stiffness * angle - damping * angular_velocity + torque) * delta
 	angle += angular_velocity * delta
-	var limit := deg_to_rad(profile.max_rotation)
+	var limit := deg_to_rad(profile.max_rotation * limit_scale)
 	if absf(angle) > limit:
 		angle = clampf(angle, -limit, limit)
 		angular_velocity = 0.0

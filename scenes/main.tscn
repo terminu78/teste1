@@ -32,6 +32,7 @@
 [ext_resource type="Script" path="res://scripts/poses/pose_puppet.gd" id="60"]
 [ext_resource type="Script" path="res://scripts/poses/pose_controller.gd" id="61"]
 [ext_resource type="Script" path="res://scripts/poses/agility_system.gd" id="62"]
+[ext_resource type="Script" path="res://scripts/interactions/slap_controller.gd" id="63"]
 
 [sub_resource type="StyleBoxFlat" id="speech"]
 content_margin_left = 40.0
@@ -209,6 +210,14 @@ script = ExtResource("24")
 rig = NodePath("..")
 touch = NodePath("../TouchSystem")
 arm = NodePath("../ArmGesture")
+reactions = NodePath("../ReactionSystem")
+effects = NodePath("../Effects")
+
+[node name="SlapController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("touch", "springs", "mood", "reactions", "effects")]
+script = ExtResource("63")
+touch = NodePath("../TouchSystem")
+springs = NodePath("../SpringSystem")
+mood = NodePath("../MoodState")
 reactions = NodePath("../ReactionSystem")
 effects = NodePath("../Effects")
 
@@ -404,7 +413,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="Tray" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("fist")]
+[node name="Tray" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("fist", "slap")]
 script = ExtResource("27")
 unique_name_in_owner = true
 layout_mode = 1
@@ -419,6 +428,7 @@ offset_bottom = -30.0
 grow_vertical = 0
 catalog = ExtResource("30")
 fist = NodePath("../../../Stage/Character/FistBump")
+slap = NodePath("../../../Stage/Character/SlapController")
 
 [node name="DragSprite" type="Sprite2D" parent="Interface"]
 visible = false

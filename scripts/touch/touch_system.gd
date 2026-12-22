@@ -10,6 +10,8 @@ signal gesture_made(zone: TouchZone, gesture: GestureRecognizer.Gesture, point: 
 ## Depois do último gesto do toque.
 signal gesture_finished
 signal intimate_touched(zone: TouchZone, point: Vector2)
+## Toque numa zona `slappable` com `slap_mode` ligado.
+signal slap_made(zone: TouchZone, point: Vector2)
 
 const ZONE_LAYER := 1 << 8
 const ELLIPSE_POINTS := 14
@@ -24,6 +26,8 @@ var enabled := true:
 			cancel()
 ## Abaixo deste Y, no espaço da personagem, algo tapa o toque (banheira).
 var lower_limit := INF
+## Ligado só pelo SlapController; fora dele, zona íntima sempre recusa.
+var slap_mode := false
 var _recognizer := GestureRecognizer.new()
 var _query := PhysicsPointQueryParameters2D.new()
 var _zones: Dictionary[int, TouchZone] = {}
@@ -127,8 +131,14 @@ func _press(event: InputEventScreenTouch) -> void:
 	_zone = zone_at(_to_canvas(event.position))
 	if _zone == null:
 		return
-	_finger = event.index
 	_point = to_character(event.position)
+	if slap_mode and _zone.slappable:
+		# Tapa é instantâneo: nenhum dedo fica preso, e arrastar depois não faz nada.
+		var slapped := _zone
+		_zone = null
+		slap_made.emit(slapped, _point)
+		return
+	_finger = event.index
 	if _zone.intimate:
 		_refuse()
 		return
