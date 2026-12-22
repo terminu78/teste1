@@ -11,9 +11,10 @@ const BUTTONS := {
 	"ragdoll": [Vector2(-345, -205), 34.0, Color("a06bff"), "MOLE"],
 	"sleep": [Vector2(-385, -80), 34.0, Color("7f8bff"), "SONO"],
 	"trocar": [Vector2(-400, -320), 34.0, Color("ff8f3d"), "TROCA"],
+	"amor": [Vector2(-255, -330), 46.0, Color("ff3f74"), "AMOR"],
 }
 
-var off := {"trocar": true} ## botões que não valem agora
+var off := {"trocar": true, "amor": true} ## botões que não valem agora
 var arms := Callable() ## diz se o dedo está perto o bastante para mover a mão
 var _arm := -1
 var _stick := -1

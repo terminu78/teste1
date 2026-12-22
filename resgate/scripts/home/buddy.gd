@@ -71,6 +71,7 @@ func hand(i: int) -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
+	locked = level.player.locked # menu, conversa ou abraço
 	var free := not locked and not limp
 	var axis := Input.get_axis("left", "right") if free else 0.0
 	if not locked and Input.is_action_just_pressed("ragdoll"):

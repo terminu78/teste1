@@ -663,6 +663,10 @@ func go_home(arriving := false) -> void:
 	level.fell_asleep.connect(_on_dream)
 	level.home.menu_wanted.connect(_home_menu)
 	level.home.purse_changed.connect(_home_status)
+	level.home.lovers_near.connect(func(on: bool) -> void:
+		if hud.touch.off["amor"] == on:
+			hud.touch.off["amor"] = not on
+			hud.touch.queue_redraw())
 	if arriving:
 		hud.toast("%s: jogar com ele" % ("Botão TROCA" if Game.touch else "Tab"), 3.0)
 		_say([["NAMORADO", "Lar, doce lar! Tem comida?", TEAL], ["ELA", "Tem telefone, cozinha e parede vazia. Se vira.", PINK], ["NAMORADO", "Vou te esperar lá em cima, no quarto.", TEAL]])

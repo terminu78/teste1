@@ -27,6 +27,7 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Descer de toldo | baixo + pular | igual | igual |
 | Chamar gatinho de armadura (fase 3) | 1, 2 e 3 | LB chama, LT troca | tocar na carta |
 | Interagir (casa, bruxa caída) | E, L | B | botão amarelo |
+| Abraço e beijo (casa, os dois perto) | G; de novo gira, pulo solta | LB | botão AMOR |
 | Trocar de personagem (casa) | Tab, T | R3 | botão TROCA |
 | Pausa | Esc, P | Start | II |
 
@@ -84,6 +85,8 @@ a cozinha serve o que elas pedem em troca de gorjeta, e a porta volta a qualquer
 Em casa dá para jogar com o namorado (Tab ou "Jogar com ele" na pausa): `Buddy` (`scripts/home/buddy.gd`) é o boneco com ossos dele, que anda, pula, fica mole (R) e usa as mãos como ela: botão esquerdo e direito do mouse (no toque e no controle, o botão da bolsa). Clique rápido é tapa; segurar agarra uma visita e soltar arremessa; segurar nela é cafuné.
 As mãos dela também pegam as visitas. Segurar na cabeça da bruxa ou dos gatinhos (`Guest.pet`) faz ronronar; no corpo, levanta.
 A bruxa caída da fase 3 também pode ser puxada pela cabeça, pelos braços e pelas pernas (`Fallen.pull`).
+
+Quando os dois se encontram, `Couple` (`scripts/home/couple.gd`) faz o abraço, o beijo e o giro no colo.
 
 No quarto, `Cuddle` (`scripts/ui/cuddle.gd`) é o minigame de dengo. `ACTS` lista as brincadeiras; `can` diz qual refri abre cada uma.
 Carinho e tapa valem na cabeça, nas mãos, nas canelas (tapinha na perna) e nos pés; em outro lugar ela desvia, de frente ou de costas.

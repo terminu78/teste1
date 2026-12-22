@@ -1382,6 +1382,38 @@ func _house() -> void:
 	check(h.decorate(1, 1) and Game.purse == 12, "de novo é de graça")
 	check(not h.decorate(5, 2) and not h.decorate(0, Pantry.COAT), "planta não vai na parede, casaco só com dengo")
 	check(h.decorate(5, Pantry.HAT), "chapéu da bruxa vira troféu")
+	# encontro: abraço, beijo e giro, com ela e com ele
+	for as_him: bool in [false, true]:
+		h.boyfriend.position = Vector2(12, 14) * 64
+		p.global_position = Vector2(12, 14) * 64 - Vector2(100, 0)
+		await frames(20)
+		if as_him:
+			await _press("trocar")
+			await frames(20)
+		check(not _main.hud.touch.off["amor"], "perto, aparece o botão AMOR")
+		await _press("amor")
+		check(h.couple != null and not p.visible and not h.him().visible and p.locked, "abraço junta os dois")
+		var seen := {}
+		await _press("amor")
+		for i in 360:
+			await frames(1)
+			if h.couple == null:
+				break
+			seen[h.couple.stage] = true
+		check(seen.size() == 3 and h.couple == null, "abraço, beijo e giro")
+		check(p.visible and not p.locked and h.him().visible and absf(p.global_position.x - h.him().global_position.x) < 90.0, "depois voltam lado a lado")
+		await _press("amor")
+		await _press("jump")
+		await frames(2)
+		check(h.couple == null and not p.locked, "pulo solta o abraço")
+		await frames(60)
+		if as_him:
+			h.buddy.global_position = Vector2(20, 14) * 64
+			await frames(5)
+			await _press("trocar")
+	h.boyfriend.position = Vector2(8.6, 8) * 64
+	await frames(5)
+	check(h.couple == null and _main.hud.touch.off["amor"], "longe, sem abraço")
 	# mãos dela na bruxa: tapa, cafuné, levantar; no mouse e no dedo
 	var w := h.guests[0]
 	for o in h.guests:

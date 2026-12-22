@@ -5,8 +5,10 @@ extends Node2D
 
 signal menu_wanted(id: String, slot: int) ## fone, cozinha, porta, decorar, quarto
 signal purse_changed
+signal lovers_near(on: bool) ## os dois ao alcance de um abraço
 
 const BUSY := 78.0
+const HUG_REACH := 130.0
 
 var level: Level
 var guests: Array[Guest] = []
@@ -14,6 +16,8 @@ var carrying := -1
 var near := {} ## ponto de interação ao alcance: {id, slot, at}
 var boyfriend: AnimatedSprite2D
 var buddy: Buddy ## o namorado, quando é ele que se joga
+var couple: Couple ## os dois abraçados
+var _love_tip := Hint.tip(0.0)
 var _points: Array[Dictionary] = []
 var _decor: Array[Sprite2D] = []
 var _marks: Array[Sprite2D] = []
@@ -53,6 +57,8 @@ func _ready() -> void:
 	_tray.z_index = 7
 	add_child(_tray)
 	add_child(_tip)
+	add_child(_love_tip)
+	_love_tip.visible = false
 	for i in Pantry.FRIENDS.size():
 		if Game.friends >> i & 1:
 			_arrive(i)
@@ -117,6 +123,7 @@ func refresh() -> void:
 
 ## Joga com ele ou volta para ela. Ela fica parada no lugar; ele sai de onde estava.
 func swap() -> void:
+	_part()
 	var her := level.player
 	if buddy == null:
 		buddy = Buddy.new()
@@ -143,6 +150,56 @@ func swap() -> void:
 	refresh()
 
 
+## O desenho dele que está na casa: parado ou jogado.
+func him() -> Node2D:
+	return buddy if buddy != null else boyfriend
+
+
+## Os dois no mesmo andar, em pé e perto.
+func _can_hug() -> bool:
+	var her := level.player
+	if couple != null or carrying >= 0 or her.locked or her.dead or her.sleeping or her.rag.active or not her.is_on_floor():
+		return false
+	if buddy != null and (buddy.limp or not buddy.is_on_floor()):
+		return false
+	var d := him().global_position - her.global_position
+	return absf(d.x) < HUG_REACH and absf(d.y) < 30.0
+
+
+func _embrace() -> void:
+	var her := level.player
+	var d := him().global_position.x - her.global_position.x
+	couple = Couple.new()
+	couple.level = level
+	couple.side = 1.0 if d >= 0.0 else -1.0
+	couple.far = clampf(absf(d), Couple.GAP, HUG_REACH)
+	couple.position = Vector2(clampf((him().global_position.x + her.global_position.x) / 2.0, 2.2 * Level.T, (level.width - 2.2) * Level.T), her.global_position.y)
+	couple.finished.connect(_part)
+	her.velocity = Vector2.ZERO
+	her.hands.stop()
+	her.locked = true
+	her.visible = false
+	him().visible = false
+	level.add_child(couple)
+
+
+## Fim do abraço: cada um volta ao seu desenho, lado a lado.
+func _part() -> void:
+	if couple == null:
+		return
+	var her := level.player
+	her.global_position.x = couple.position.x - couple.side * 34.0
+	him().global_position.x = couple.position.x + couple.side * 34.0
+	her.facing = couple.side
+	her.visible = true
+	her.locked = false
+	him().visible = true
+	her.reset_physics_interpolation()
+	him().reset_physics_interpolation()
+	couple.queue_free()
+	couple = null
+
+
 ## Quem está sendo jogado agora.
 func actor() -> CharacterBody2D:
 	return buddy if buddy != null else level.player
@@ -152,6 +209,24 @@ func _physics_process(_delta: float) -> void:
 	var her := level.player
 	if her == null:
 		return
+	if couple != null:
+		her.locked = true
+		_tip.visible = false
+		_love_tip.visible = false
+		if Input.is_action_just_pressed("amor"):
+			couple.again()
+		elif Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("dash"):
+			_part()
+		return
+	var close := _can_hug()
+	lovers_near.emit(close)
+	_love_tip.visible = close
+	if close:
+		_love_tip.text = "ABRAÇAR: " + ("botão AMOR" if Game.touch else "G")
+		_love_tip.position = Vector2((him().global_position.x + her.global_position.x) / 2.0 - 150.0, her.global_position.y - 228.0)
+		if Input.is_action_just_pressed("amor"):
+			_embrace()
+			return
 	if Input.is_action_just_pressed("trocar") and not her.locked and not her.sleeping and not her.rag.active and her.is_on_floor():
 		swap()
 	var p := actor()

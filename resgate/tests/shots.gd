@@ -226,6 +226,19 @@ func _casa(m: Node) -> void:
 	await _snap("k_j", 120)
 	lv.player.global_position = Vector2(21, 8) * 64
 	await _snap("k_j2", 120)
+	lv.player.global_position = Vector2(7.2, 8) * 64
+	h.carrying = -1
+	h.refresh()
+	await _snap("a_0", 60)
+	h._embrace()
+	await _snap("a_1", 45)
+	h.couple.again()
+	await _snap("a_2", 62)
+	await _snap("a_3", 40)
+	for i in 6:
+		await _snap("a_4%d" % i, 7)
+	await _snap("a_5", 120)
+	h.cook(5)
 	lv.player.global_position = Vector2(15, 12) * 64
 	await _snap("c_vao", 90)
 	lv.player.global_position = Vector2(14, 14) * 64
