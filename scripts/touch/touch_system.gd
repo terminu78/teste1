@@ -20,6 +20,8 @@ const ZONE_LAYER := 1 << 8
 const ELLIPSE_POINTS := 14
 
 @export var rig: CharacterRig
+## Zonas de vazio pintadas deixam o toque passar; opcional.
+@export var field: BodyPaint
 
 ## Desligado enquanto ela dorme.
 var enabled := true:
@@ -100,6 +102,8 @@ func _physics_process(_delta: float) -> void:
 ## Zona sob um ponto da tela, ou null.
 func zone_at(canvas_point: Vector2) -> TouchZone:
 	if not enabled or rig.to_local(canvas_point).y > lower_limit:
+		return null
+	if field and field.is_void(rig.to_local(canvas_point)):
 		return null
 	_query.position = canvas_point
 	var best: TouchZone = null

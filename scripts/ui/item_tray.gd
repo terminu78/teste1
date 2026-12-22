@@ -12,7 +12,7 @@ const SLOT := Vector2(120, 124)
 @export var fist: FistBump
 @export var slap: SlapController
 @export var grab: GrabController
-@export var twerk: TwerkController
+@export var dance: DanceController
 @export var room: RoomController
 
 var _slots: Dictionary[Button, ItemData] = {}
@@ -27,7 +27,7 @@ func _ready() -> void:
 	var stack := MarginContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(stack)
-	for id: StringName in [&"main", &"food", &"play", &"prank", &"bath", &"sleep", &"pose"]:
+	for id: StringName in [&"main", &"food", &"play", &"dance", &"prank", &"bath", &"sleep", &"pose"]:
 		_rows[id] = _row(stack)
 	_button(&"main", preload("res://art/items/cheese_bread.png"), "TRAY_FOOD").pressed.connect(show_row.bind(&"food"))
 	_slot(&"main", catalog.kiss, "TRAY_KISS")
@@ -46,9 +46,12 @@ func _ready() -> void:
 	_grab_button.toggled.connect(_on_grab_toggled)
 	grab.mode_changed.connect(func(on: bool) -> void: _grab_button.set_pressed_no_signal(on))
 	_button(&"play", preload("res://art/items/pillow.png"), "TRAY_PRANK").pressed.connect(show_row.bind(&"prank"))
-	_button(&"play", preload("res://art/items/heart.png"), "TRAY_TWERK").pressed.connect(func() -> void: twerk.toggle())
+	_button(&"play", preload("res://art/items/heart.png"), "TRAY_DANCE").pressed.connect(show_row.bind(&"dance"))
 	_button(&"play", preload("res://art/items/tile.png"), "TRAY_ROOM").pressed.connect(func() -> void: room.toggle())
 	_button(&"play", null, "TRAY_BACK").pressed.connect(show_row.bind(&"main"))
+	for style: StringName in [&"twerk", &"samba", &"ballet"]:
+		_button(&"dance", preload("res://art/items/heart.png"), "TRAY_" + String(style).to_upper()).pressed.connect(func() -> void: dance.toggle(style))
+	_button(&"dance", null, "TRAY_BACK").pressed.connect(show_row.bind(&"play"))
 	_slot(&"prank", catalog.mallet, "TRAY_MALLET")
 	_slot(&"prank", catalog.pie, "TRAY_PIE")
 	_slot(&"prank", catalog.bucket, "TRAY_BUCKET")

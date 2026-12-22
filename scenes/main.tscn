@@ -37,7 +37,10 @@
 [ext_resource type="Script" path="res://scripts/interactions/grab_controller.gd" id="65"]
 [ext_resource type="Script" path="res://scripts/ui/room_controller.gd" id="66"]
 [ext_resource type="Script" path="res://scripts/interactions/noodle_controller.gd" id="68"]
-[ext_resource type="Script" path="res://scripts/interactions/twerk_controller.gd" id="69"]
+[ext_resource type="Script" path="res://scripts/interactions/dance_controller.gd" id="69"]
+[ext_resource type="Script" path="res://scripts/edit/body_paint.gd" id="70"]
+[ext_resource type="Script" path="res://scripts/edit/edit_mode.gd" id="71"]
+[ext_resource type="Script" path="res://scripts/ui/phone_ui.gd" id="72"]
 [ext_resource type="Texture2D" path="res://art/room/bedroom.jpg" id="67"]
 
 [sub_resource type="StyleBoxFlat" id="speech"]
@@ -144,9 +147,18 @@ rig = NodePath("..")
 [node name="MoodState" type="Node" parent="Stage/Character"]
 script = ExtResource("7")
 
-[node name="TouchSystem" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig")]
+[node name="TouchSystem" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "field")]
 script = ExtResource("8")
 rig = NodePath("..")
+field = NodePath("../BodyPaint")
+
+[node name="BodyPaint" type="Node2D" parent="Stage/Character" node_paths=PackedStringArray("rig", "touch", "drag", "effects", "reactions")]
+script = ExtResource("70")
+rig = NodePath("..")
+touch = NodePath("../TouchSystem")
+drag = NodePath("../../../Interface/ItemDrag")
+effects = NodePath("../Effects")
+reactions = NodePath("../ReactionSystem")
 
 [node name="ReactionSystem" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "touch", "mood")]
 script = ExtResource("9")
@@ -309,7 +321,7 @@ reactions = NodePath("../ReactionSystem")
 effects = NodePath("../Effects")
 stage = NodePath("../..")
 
-[node name="TwerkController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("touch", "springs", "idle", "needs", "mood", "reactions", "effects", "rig")]
+[node name="DanceController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("touch", "springs", "idle", "needs", "mood", "reactions", "effects", "rig")]
 script = ExtResource("69")
 touch = NodePath("../TouchSystem")
 springs = NodePath("../SpringSystem")
@@ -471,7 +483,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="Tray" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("fist", "slap", "grab", "room", "twerk")]
+[node name="Tray" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("fist", "slap", "grab", "room", "dance")]
 script = ExtResource("27")
 unique_name_in_owner = true
 layout_mode = 1
@@ -489,13 +501,41 @@ fist = NodePath("../../../Stage/Character/FistBump")
 slap = NodePath("../../../Stage/Character/SlapController")
 grab = NodePath("../../../Stage/Character/GrabController")
 room = NodePath("../../../Stage/Room")
-twerk = NodePath("../../../Stage/Character/TwerkController")
+dance = NodePath("../../../Stage/Character/DanceController")
 
 [node name="DragSprite" type="Sprite2D" parent="Interface"]
 visible = false
 
-[node name="ItemDrag" type="Node" parent="Interface" node_paths=PackedStringArray("tray", "touch", "sprite")]
+[node name="ItemDrag" type="Node" parent="Interface" node_paths=PackedStringArray("tray", "touch", "sprite", "field")]
 script = ExtResource("26")
 tray = NodePath("../HUD/Tray")
 touch = NodePath("../../Stage/Character/TouchSystem")
 sprite = NodePath("../DragSprite")
+field = NodePath("../../Stage/Character/BodyPaint")
+
+[node name="EditMode" type="Control" parent="Interface" node_paths=PackedStringArray("paint", "touch", "stage", "tray", "rig")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("71")
+paint = NodePath("../../Stage/Character/BodyPaint")
+touch = NodePath("../../Stage/Character/TouchSystem")
+stage = NodePath("../../Stage")
+tray = NodePath("../HUD/Tray")
+rig = NodePath("../../Stage/Character")
+
+[node name="PhoneUi" type="Control" parent="Interface" node_paths=PackedStringArray("mood", "reactions", "stage", "prank", "touch", "tray")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("72")
+mood = NodePath("../../Stage/Character/MoodState")
+reactions = NodePath("../../Stage/Character/ReactionSystem")
+stage = NodePath("../../Stage")
+prank = NodePath("../../Stage/Character/PrankController")
+touch = NodePath("../../Stage/Character/TouchSystem")
+tray = NodePath("../HUD/Tray")

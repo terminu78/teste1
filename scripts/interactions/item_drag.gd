@@ -15,6 +15,8 @@ const LIFT := Vector2(0, -60)
 @export var tray: ItemTray
 @export var touch: TouchSystem
 @export var sprite: Sprite2D
+## Campos pintados (atração, repulsão, sucção, vazio); opcional.
+@export var field: BodyPaint
 
 var item: ItemData
 var _finger := -1
@@ -83,6 +85,12 @@ func _follow(screen_point: Vector2) -> void:
 	_velocity = _velocity.lerp((point - _point) / elapsed, 0.5)
 	_last_time = now
 	_point = point
+	if field:
+		# Atração e repulsão deslocam o item (e o desenho) sob o dedo.
+		var shift := field.drag_offset(point)
+		if shift != Vector2.ZERO:
+			_point = point + shift
+			sprite.position = touch.rig.get_global_transform_with_canvas() * _point
 
 
 func _end() -> void:
@@ -91,4 +99,10 @@ func _end() -> void:
 		_velocity = Vector2.ZERO
 	var old := item
 	consume()
-	dropped.emit(old, _point, _velocity)
+	var landing := _point
+	if field:
+		var verdict := field.judge_drop(old, _point)
+		if verdict.is_empty():
+			return
+		landing = verdict["point"]
+	dropped.emit(old, landing, _velocity)

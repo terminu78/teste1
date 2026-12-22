@@ -54,6 +54,12 @@ func _ready() -> void:
 	rig.built.connect(_clear_splat)
 
 
+## Deixa-a emburrada (por exemplo, depois de uma briga).
+func sulk() -> void:
+	_sulk = SULK_TIME
+	mood.annoy()
+
+
 func is_sulking() -> bool:
 	return _sulk > 0.0
 

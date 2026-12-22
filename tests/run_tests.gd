@@ -802,6 +802,69 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	_send_touch(chest, true)
 	_send_touch(chest, false)
 	_check(not grab.active and not touch.grab_mode, "sem afeto não agarra o busto e desliga")
+
+	# Danças: gastam energia e exigem afeto.
+	var dance: DanceController = rig.get_node("DanceController")
+	dance.set_physics_process(false)
+	mood.calm_down()
+	mood.affection = 90.0
+	needs.set_value(NeedsSystem.Need.ENERGY, 80.0)
+	_check(dance.start(&"samba") and dance.active and dance.style == &"samba", "samba começa")
+	dance.stop(true)
+	_check(not dance.active and is_equal_approx(needs.value(NeedsSystem.Need.ENERGY), 72.0), "dança gasta energia")
+	mood.affection = 20.0
+	_check(not dance.start(&"ballet"), "sem afeto não dança")
+	mood.affection = 90.0
+
+	# Tinta e campos pintados.
+	var body_paint: BodyPaint = rig.get_node("BodyPaint")
+	var spot := Vector2(0, -1000)
+	var square := PackedVector2Array([spot + Vector2(-60, -60), spot + Vector2(60, -60), spot + Vector2(60, 60), spot + Vector2(-60, 60)])
+	body_paint.stamp_paint(spot, 30.0, Color.RED, 1.0, false)
+	_check(body_paint.pick_color(spot).r > 0.9 and body_paint.pick_color(spot).g < 0.1, "pincel pinta")
+	body_paint.push_undo()
+	body_paint.stamp_paint(spot, 30.0, Color.RED, 1.0, true)
+	_check(body_paint.pick_color(spot).a == 0.0, "borracha apaga")
+	_check(body_paint.undo() and body_paint.pick_color(spot).a > 0.0, "desfazer restaura")
+	body_paint.cut_polygon(square)
+	_check(body_paint.pick_color(spot).a == 0.0, "tesoura apaga o laço")
+	body_paint.stamp_props(spot, 40.0, BodyPaint.Prop.VOID, 1.0, 1.0)
+	_check(body_paint.is_void(spot) and touch.zone_at(rig.to_global(spot)) == null, "vazio deixa o toque passar")
+	var swallowed: Array[StringName] = []
+	body_paint.swallowed.connect(func(item: ItemData, _p: Vector2) -> void: swallowed.append(item.id))
+	body_paint.stamp_props(spot, 40.0, BodyPaint.Prop.CLEAR, 1.0, 1.0)
+	body_paint.stamp_props(spot, 40.0, BodyPaint.Prop.SUCTION, 1.0, 1.0)
+	_check(body_paint.judge_drop(tray.catalog.pie, spot).is_empty() and swallowed == [&"pie"], "sucção engole o item")
+	body_paint.stamp_props(spot, 40.0, BodyPaint.Prop.CLEAR, 1.0, 1.0)
+	body_paint.stamp_props(spot, 40.0, BodyPaint.Prop.REPEL, 1.0, 1.0)
+	_check(body_paint.judge_drop(tray.catalog.pie, spot).is_empty() and swallowed.size() == 1, "repulsão rebate o item")
+	body_paint.stamp_props(spot, 40.0, BodyPaint.Prop.CLEAR, 1.0, 1.0)
+	_check(body_paint.judge_drop(tray.catalog.pie, spot).has("point"), "sem campo o item cai normal")
+	body_paint.stamp_paint(spot, 30.0, Color.BLUE, 1.0, false)
+	_check(body_paint.save_slot(3) == OK, "salva a personagem")
+	body_paint.clear()
+	_check(body_paint.pick_color(spot).a == 0.0, "limpar apaga")
+	_check(body_paint.load_slot(3) == OK and body_paint.pick_color(spot).b > 0.9, "carrega a personagem")
+	for suffix in [".json", "_paint.png", "_props.png"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://custom/slot3" + suffix))
+	body_paint.clear()
+
+	# Celular: fotos dão ciúmes; na terceira, ela briga.
+	var phone: PhoneUi = main.get_node("Interface/PhoneUi")
+	prank._sulk = 0.0
+	mood.calm_down()
+	phone.open()
+	_check(phone.is_open and not tray.visible, "abre o celular")
+	phone._view(1)
+	phone._view(2)
+	_check(is_equal_approx(phone.suspicion, 2.0) and phone.is_open, "fotos aumentam a suspeita")
+	phone._view(3)
+	_check(not phone.is_open and tray.visible and prank.is_sulking() and is_equal_approx(mood.affection, 85.0), "ela briga e toma o celular")
+	phone.open()
+	_check(not phone.is_open, "emburrada, o celular fica com ela")
+	prank._sulk = 0.0
+	mood.affection = 50.0
+	mood.calm_down()
 	mood.affection = 50.0
 	mood.calm_down()
 	expressions.release()

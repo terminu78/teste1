@@ -86,10 +86,21 @@ Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
 - **Macarrão de piscina (Travessuras):** balançado rápido dá uma batida mole (leve tranco,
   estrela); devagar sobre ela, uma cutucada. O macarrão pende conforme o movimento. Em busto
   e quadril só com afeto 60; mais de 5 batidas em 6 s e ela reclama.
-- **Dançar (Brincar > Dançar):** por 15 s, quadril e busto balançam no ritmo (molas). Exige
-  afeto 50 e energia 20; gasta 8 de energia ao terminar. Constantes em `TwerkController`.
+- **Dançar (Brincar > Dançar):** twerk, samba e balé por 15 s; molas no ritmo, mais balanço
+  lateral e salto do corpo conforme o estilo. Exige afeto 50 e energia 20 e gasta 8 de energia.
+  Parâmetros de cada estilo em `DanceController.STYLES`.
 - **Quarto (Brincar > Quarto):** alterna o cenário. A imagem fica em `art/room/bedroom.jpg`
   (provisória); os nós da sala ficam no grupo `living_room`.
+
+- **Celular (botão no canto):** menu e galeria (`art/phone`, gerada por
+  `tools/prepare_phone_photos.py`). Cada foto aberta aumenta a suspeita; ao 3º toque ela briga,
+  toma o celular, perde 5 de afeto e fica emburrada. A suspeita cai com o tempo.
+- **Modo edição (botão Editar):** pincel, conta-gotas, tesoura (laço), borracha e pincéis de
+  propriedade sobre o corpo: física (a tinta balança), dureza (reduz o balanço), atração e
+  repulsão (puxam ou afastam itens arrastados), sucção (engole itens soltos ali) e vazio
+  (toques e itens atravessam). Desfazer (6 passos) e 3 espaços para salvar/carregar em
+  `user://custom` (PNG + JSON com SHA-256). A tinta fica fixa ao tronco da personagem
+  (não acompanha o balanço dos ossos) e só cobre a pose de frente. Código em `scripts/edit`.
 
 As falas ficam em `reactions.event_rules`, com o nome do evento em `zones`
 (por exemplo, `eat_coffee`). Os desenhos vêm de `tools/make_items.py`.
