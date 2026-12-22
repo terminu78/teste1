@@ -849,6 +849,10 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://custom/slot3" + suffix))
 	body_paint.clear()
 
+	# Minigame dos gatos: pose registrada e regra de pegar.
+	_check(rig.data.poses.has(&"all_fours"), "pose de quatro registrada")
+	_check(CatchGame.is_caught(500.0, 500.0 + CatchGame.CATCH_HALF) and not CatchGame.is_caught(500.0, 500.0 + CatchGame.CATCH_HALF + 1.0), "área de pegar do gato")
+
 	# Celular: fotos dão ciúmes; na terceira, ela briga.
 	var phone: PhoneUi = main.get_node("Interface/PhoneUi")
 	prank._sulk = 0.0

@@ -18,6 +18,7 @@ const BACK := &"back"
 const SPLIT := &"split"
 const SPLIT_BACK := &"split_back"
 const SELFIE := &"selfie"
+const ALL_FOURS := &"all_fours"
 
 @export var rig: CharacterRig
 @export var puppet: PosePuppet
@@ -32,6 +33,8 @@ const SELFIE := &"selfie"
 
 var current := FRONT
 var moving := false
+## Ligado por um minigame que usa a pose: tocar não a faz voltar de frente.
+var locked := false
 var _stretch := -1.0
 var _tween: Tween
 
@@ -50,14 +53,14 @@ func is_busy() -> bool:
 
 ## Tocar nela em qualquer pose só a faz voltar de frente.
 func _unhandled_input(event: InputEvent) -> void:
-	if current != FRONT and not moving and event is InputEventScreenTouch and event.pressed:
+	if current != FRONT and not locked and not moving and event is InputEventScreenTouch and event.pressed:
 		get_viewport().set_input_as_handled()
 		reactions.trigger(&"pose_back_touched" if current == BACK else (&"selfie_end" if current == SELFIE else &"split_end"))
 		go(FRONT)
 
 
 func _on_pressed(id: StringName) -> void:
-	if moving or _stretch >= 0.0:
+	if moving or locked or _stretch >= 0.0:
 		return
 	match id:
 		&"leave":

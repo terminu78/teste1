@@ -13,6 +13,7 @@ const SLOT := Vector2(100, 124)
 @export var slap: SlapController
 @export var grab: GrabController
 @export var dance: DanceController
+@export var cats: CatchGame
 @export var room: RoomController
 
 var _slots: Dictionary[Button, ItemData] = {}
@@ -47,6 +48,7 @@ func _ready() -> void:
 	grab.mode_changed.connect(func(on: bool) -> void: _grab_button.set_pressed_no_signal(on))
 	_button(&"play", preload("res://art/items/pillow.png"), "TRAY_PRANK").pressed.connect(show_row.bind(&"prank"))
 	_button(&"play", preload("res://art/items/heart.png"), "TRAY_DANCE").pressed.connect(show_row.bind(&"dance"))
+	_button(&"play", preload("res://art/items/cat.png"), "TRAY_CATS").pressed.connect(func() -> void: cats.start())
 	_button(&"play", preload("res://art/items/tile.png"), "TRAY_ROOM").pressed.connect(func() -> void: room.toggle())
 	_button(&"play", null, "TRAY_BACK").pressed.connect(show_row.bind(&"main"))
 	for style: StringName in [&"twerk", &"samba", &"ballet"]:

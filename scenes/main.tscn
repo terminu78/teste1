@@ -41,6 +41,7 @@
 [ext_resource type="Script" path="res://scripts/edit/body_paint.gd" id="70"]
 [ext_resource type="Script" path="res://scripts/edit/edit_mode.gd" id="71"]
 [ext_resource type="Script" path="res://scripts/ui/phone_ui.gd" id="72"]
+[ext_resource type="Script" path="res://scripts/poses/catch_game.gd" id="73"]
 [ext_resource type="Texture2D" path="res://art/room/bedroom.jpg" id="67"]
 
 [sub_resource type="StyleBoxFlat" id="speech"]
@@ -484,7 +485,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="Tray" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("fist", "slap", "grab", "room", "dance")]
+[node name="Tray" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("fist", "slap", "grab", "room", "dance", "cats")]
 script = ExtResource("27")
 unique_name_in_owner = true
 layout_mode = 1
@@ -503,6 +504,7 @@ slap = NodePath("../../../Stage/Character/SlapController")
 grab = NodePath("../../../Stage/Character/GrabController")
 room = NodePath("../../../Stage/Room")
 dance = NodePath("../../../Stage/Character/DanceController")
+cats = NodePath("../CatchGame")
 
 [node name="DragSprite" type="Sprite2D" parent="Interface"]
 visible = false
@@ -540,3 +542,20 @@ stage = NodePath("../../Stage")
 prank = NodePath("../../Stage/Character/PrankController")
 touch = NodePath("../../Stage/Character/TouchSystem")
 tray = NodePath("../HUD/Tray")
+
+[node name="CatchGame" type="Control" parent="Interface/HUD" node_paths=PackedStringArray("poses", "puppet", "stage", "touch", "tray", "needs", "mood", "reactions", "effects")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("73")
+poses = NodePath("../../../Stage/Character/PoseController")
+puppet = NodePath("../../../Stage/PosePuppet")
+stage = NodePath("../../../Stage")
+touch = NodePath("../../../Stage/Character/TouchSystem")
+tray = NodePath("../Tray")
+needs = NodePath("../../../Stage/Character/NeedsSystem")
+mood = NodePath("../../../Stage/Character/MoodState")
+reactions = NodePath("../../../Stage/Character/ReactionSystem")
+effects = NodePath("../../../Stage/Character/Effects")

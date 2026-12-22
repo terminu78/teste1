@@ -89,6 +89,10 @@ Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
 - **Guarda-chuva e banana:** o guarda-chuva bate e cutuca como o macarrão; solto devagar sobre
   ela, abre por 15 s e barra marreta, torta, balde e bigorna. A banana é comida (arraste à
   boca) e, balançada rápido, também dá uma batida mole.
+- **Gatos (Brincar > Gatos):** minigame com a pose de quatro (`all_fours`). Arraste para os
+  lados; gatos caem do céu e é preciso pegá-los nas costas. 3 vidas e 60 s; a queda acelera
+  a cada gato. Gasta 6 de energia; dá carinho e, a cada 5 gatos, 1 de afeto (máx. 3).
+  Ajustes em `CatchGame` (`CATCH_OFFSET`, `CATCH_HALF`, velocidades).
 - **Dançar (Brincar > Dançar):** twerk, samba e balé por 15 s; molas no ritmo, mais balanço
   lateral e salto do corpo conforme o estilo. Exige afeto 50 e energia 20 e gasta 8 de energia.
   Parâmetros de cada estilo em `DanceController.STYLES`.
