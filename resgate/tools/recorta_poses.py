@@ -21,6 +21,15 @@ def load(name):
         a[..., 3] = np.where(np.isin(lab, edge[edge > 0]), 0, 255)
     return a
 
+def load_dark(name):
+    """Fundo preto, igual ao contorno: junta as cores de dentro e refaz o contorno por fora."""
+    a = np.array(Image.open(SRC / 'enviadas' / f'{name}.png').convert('RGBA')).astype(float)
+    a = np.pad(a, ((0, 0), (0, 24), (0, 0)))
+    inner = nd.binary_opening(a[..., :3].max(-1) > 22, iterations=3)
+    yy, xx = np.mgrid[-9:10, -9:10]
+    a[..., 3] = nd.binary_dilation(inner, structure=xx ** 2 + yy ** 2 <= 81) * 255
+    return a
+
 def face(a):
     """Centros da pálpebra roxa e do branco do olho: situam o rosto em cada desenho."""
     r, g, b, al = (a[..., i].astype(int) for i in range(4))
@@ -89,7 +98,7 @@ pose('joelhos', b, (800, 260, 1536, 945), .270, (1100, None))
 
 pose('golpe_dash', load('golpe_dash'), (0, 0, 1536, 1024), .232, (640, 958), whole=True)
 pose('espacate', load('espacate'), (0, 0, 1536, 1024), .225, (800, 905))
-pose('rastejar', load('rastejar'), (0, 0, 1536, 1024), .205, (760, 985))
+pose('rastejar', load_dark('rastejar'), (0, 0, 1223, 1312), .197, (610, 1222))
 
 w = load('andar')
 # ordem do ciclo na folha enviada (1 a 12); a 10 repete a 4
@@ -110,7 +119,7 @@ for n in ['olhar', 'salto_1', 'salto_2', 'salto_3'] + [f'andar_{i:02d}' for i in
 m, corner = 1.25 + .05j, complex(590 - (625 - meta['olhar']['ax']), 158 - meta['olhar']['oy'])
 t = complex(893 - (800 - meta['espacate']['ax']), 268 - meta['espacate']['oy']) - m * corner
 meta['espacate']['face'] = [m.real, m.imag, t.real, t.imag]
-m = 1.56 + .03j # rastejando, idem
-t = complex(1126 - (760 - meta['rastejar']['ax']), 206 - meta['rastejar']['oy']) - m * corner
+m = 1.48 + .03j # rastejando, idem
+t = complex(938 - (610 - meta['rastejar']['ax']), 391 - meta['rastejar']['oy']) - m * corner
 meta['rastejar']['face'] = [m.real, m.imag, t.real, t.imag]
 (OUT / 'poses.json').write_text(json.dumps(meta, indent=1, default=float))

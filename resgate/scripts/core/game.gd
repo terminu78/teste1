@@ -11,13 +11,15 @@ const KEYS := {
 	"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN],
 	"jump": [KEY_SPACE, KEY_Z], "attack": [KEY_J, KEY_X], "dash": [KEY_K, KEY_C, KEY_SHIFT],
 	"walk": [KEY_Q],
-	"heal": [KEY_L, KEY_V], "pause": [KEY_ESCAPE, KEY_P],
+	"heal": [KEY_L, KEY_E], "look": [KEY_V], "ragdoll": [KEY_R], "pause": [KEY_ESCAPE, KEY_P],
 }
 const PAD := {
 	"left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "up": JOY_BUTTON_DPAD_UP, "down": JOY_BUTTON_DPAD_DOWN,
-	"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_RIGHT_SHOULDER, "heal": JOY_BUTTON_B, "pause": JOY_BUTTON_START,
+	"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_RIGHT_SHOULDER, "heal": JOY_BUTTON_B, "ragdoll": JOY_BUTTON_Y, "pause": JOY_BUTTON_START,
 }
 const AXES := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0]}
+
+const MOUSE := {"hand_l": MOUSE_BUTTON_LEFT, "hand_r": MOUSE_BUTTON_RIGHT}
 
 var music_on := true
 var sfx_on := true
@@ -46,6 +48,11 @@ func _ready() -> void:
 			axis.axis = AXES[action][0]
 			axis.axis_value = AXES[action][1]
 			InputMap.action_add_event(action, axis)
+	for action: String in MOUSE:
+		InputMap.add_action(action)
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE[action]
+		InputMap.action_add_event(action, click)
 	load_save()
 
 
@@ -54,7 +61,7 @@ func _input(event: InputEvent) -> void:
 	var now := touch
 	if event is InputEventScreenTouch:
 		now = true
-	elif event is InputEventKey or event is InputEventJoypadButton:
+	elif event is InputEventKey or event is InputEventJoypadButton or (event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION):
 		now = false
 	if now != touch:
 		touch = now

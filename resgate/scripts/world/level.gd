@@ -92,6 +92,8 @@ func build(text: String) -> void:
 				"g": _kitten(foot)
 				"T": _hint(10, foot)
 				"A": _hint(11, foot)
+				"M": _hint(12, foot)
+				"V": _hint(13, foot)
 				"b": _enemy(Cat.new(), foot)
 				"k": spawn("caixote", foot - Vector2(0, 36), Vector2.ZERO)
 				"O": _place(WreckingBall.new(), foot)
@@ -259,6 +261,8 @@ func snap_camera() -> void:
 
 
 func _camera_goal() -> Vector2:
+	if player.look != Vector2.ZERO:
+		return player.center() + player.look * _view * Vector2(0.45, 0.48)
 	if _fight:
 		var x := _gate_x + 10.0 * T
 		var slack := 10.0 * T - _view.x / 2.0

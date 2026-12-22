@@ -19,7 +19,10 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Agachar em espacate | segurar S ou seta para baixo | baixo | baixo |
 | Rastejar (túneis) | baixo + lado | igual | alavanca na diagonal para baixo |
 | Abraçar gatinho: cura 2 corações | botão do café perto dele | igual | botão amarelo |
-| Café: 3 acertos enchem um copo, 1 copo cura 1 coração | L, V | B | CAFÉ |
+| Café: 3 acertos enchem um copo, 1 copo cura 1 coração | L, E | B | CAFÉ |
+| Olhar ao redor | segurar V e mover o mouse | analógico direito | |
+| Mãos: clique dá tapa, segurar agarra, soltar arremessa | mouse: esquerdo = mão esquerda, direito = direita | | |
+| Boneca de pano (liga e desliga). Rolando rápido, atropela | R | Y | MOLE |
 | Descer de toldo | baixo + pular | igual | igual |
 | Pausa | Esc, P | Start | II |
 
@@ -39,6 +42,7 @@ As folhas atuais são geradas (Node com Playwright, Python com numpy, ffmpeg):
 
     python3 tools/recorta_poses.py # limpa os desenhos de art_source/enviadas (exige scipy e pillow)
     node tools/build_heroina.cjs   # recorta art_source/heroina.png e anima (poses em heroina.cjs)
+    #  também gera art/corpo: partes soltas usadas pelas mãos (hands.gd) e pela boneca de pano (ragdoll.gd)
     node tools/build_mundo.cjs     # inimigos, chefe, namorado, itens, blocos e fundo
     python3 tools/build_audio.py   # efeitos e músicas
 
@@ -59,7 +63,7 @@ Rodar `build_heroina.cjs` sobrescreve poses trocadas à mão.
 `R` é a base de uma ladeira (6 de largura por 3 de altura, sobe para a direita), `K` caçamba de
 pedras, `k` caixote, `b` gato cestinha, `O` bola de demolição, `H` piano pendurado.
 `:` fundo de túnel, `%` teto baixo de túnel (só dá para passar rastejando), `g` gatinho,
-`T` e `A` placas do túnel e do gatinho. `1` a `9` são as placas de dica (`scripts/world/hint.gd`).
+`T`, `A`, `M` e `V` placas do túnel, do gatinho, das mãos e da boneca de pano. `1` a `9` são as placas de dica (`scripts/world/hint.gd`).
 O pulo alcança 3 blocos de altura e 4 de distância; com dash, cerca de 6.
 A sensação do movimento se ajusta nas constantes no topo de `scripts/actors/player.gd`.
 

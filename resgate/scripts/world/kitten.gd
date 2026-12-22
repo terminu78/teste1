@@ -9,6 +9,7 @@ const REACH := 74.0
 var level: Level
 var used := false
 var _sprite: AnimatedSprite2D
+var _pet_t := 0.0
 var _tip := Label.new()
 
 
@@ -28,17 +29,26 @@ func _ready() -> void:
 	add_child(_tip)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_pet_t -= delta
 	var dx := level.player.global_position.x - global_position.x
 	_tip.visible = _sprite.visible and level.kitten_near(level.player.global_position) == self
 	if _tip.visible:
-		_tip.text = "ABRAÇAR: " + ("botão amarelo" if Game.touch else "L ou V")
+		_tip.text = "ABRAÇAR: " + ("botão amarelo" if Game.touch else "L ou E")
 	if absf(dx) < 400.0:
 		_sprite.flip_h = dx < 0.0
 
 
 func near(p: Vector2) -> bool:
 	return absf(p.x - global_position.x) < REACH and absf(p.y - global_position.y) < 50.0
+
+
+## Carinho com a mão: não cura, mas ele adora.
+func pet() -> void:
+	if _pet_t <= 0.0 and _sprite.visible:
+		_pet_t = 1.4
+		love()
+		Sfx.play("lamp", 1.6)
 
 
 func held(on: bool) -> void:

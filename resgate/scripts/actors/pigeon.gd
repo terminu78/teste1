@@ -23,6 +23,12 @@ func _ready() -> void:
 	face(-1)
 
 
+## Jogado longe, volta voando para o seu lugar.
+func landed() -> void:
+	_state = BACK
+	sprite.play("fly")
+
+
 func think(delta: float) -> void:
 	_t -= delta
 	_clock += delta

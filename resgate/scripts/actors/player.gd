@@ -36,6 +36,8 @@ const MAX_SLIDE := 640.0
 const CRAWL := 125.0 ## rastejando
 const STAND := Vector2(38, 112)
 const LOW := Vector2(38, 84) ## agachada: cabe nos túneis
+const LIMP := Vector2(38, 40) ## boneca de pano
+const RAG_MAX := 760.0
 const HUG_TIME := 0.95
 const HUG_HEAL := 2
 const WEAK_HP := 2 ## daqui para baixo, expressão de dor
@@ -55,6 +57,9 @@ var level: Level
 var crouching := false
 var crawling := false
 var looking := 0.0 ## tempo olhando para cima
+var look := Vector2.ZERO ## olhando ao redor: -1 a 1 em cada eixo
+var rag: Ragdoll
+var hands: Hands
 var god := false ## só para os testes
 
 var _coyote := 0.0
@@ -79,6 +84,8 @@ var _shape := CollisionShape2D.new()
 var _low := false ## teto baixo: não dá para levantar
 var _hug := 0.0
 var _kitten: Kitten
+var _rag_t := 0.0 ## tombo automático: tempo até levantar
+var _rag_auto := false
 var _land := 0.0
 var _fall_speed := 0.0
 var _safe := Vector2.ZERO
@@ -115,6 +122,14 @@ func _ready() -> void:
 		g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(g)
 		_ghosts.append(g)
+	hands = Hands.new()
+	hands.level = level
+	hands.player = self
+	add_child(hands)
+	rag = Ragdoll.new()
+	rag.level = level
+	rag.player = self
+	add_child(rag)
 	_safe = global_position
 
 
@@ -130,6 +145,8 @@ func _ceiling() -> bool:
 
 
 func hurtbox() -> Rect2:
+	if rag.active:
+		return Rect2(global_position + Vector2(-30, -46), Vector2(60, 44))
 	if crawling or (_low and not crouching):
 		return Rect2(global_position + Vector2(-30, -80), Vector2(60, 76))
 	if crouching:
@@ -147,11 +164,22 @@ func is_dashing() -> bool:
 
 func _physics_process(delta: float) -> void:
 	if dead:
+		look = Vector2.ZERO
+		hands.stop()
 		velocity.x = move_toward(velocity.x, 0, FRICTION * delta)
 		velocity.y = minf(velocity.y + GRAVITY_DOWN * delta, MAX_FALL)
 		move_and_slide()
 		return
 	_tick(delta)
+	_look_around()
+	if not locked and _hug <= 0.0 and Input.is_action_just_pressed("ragdoll"):
+		if rag.active:
+			_stand_up()
+		else:
+			go_limp()
+	if rag.active:
+		_rag_move(delta)
+		return
 	_low = _ceiling()
 	var free := not locked and _hurt <= 0.0 and _hug <= 0.0
 	var axis := Vector2(Input.get_axis("left", "right"), Input.get_axis("up", "down")) if free else Vector2.ZERO
@@ -177,7 +205,111 @@ func _physics_process(delta: float) -> void:
 	looking = looking + delta if still and axis.y < -0.5 else 0.0
 	if not still:
 		_land = 0.0 # qualquer ação cancela o agachamento do pouso
+	hands.tick(delta, free and not crouching and not _low, _hands_shown())
+	if hands.active and absf(axis.x) <= 0.25 and absf(hands.aim().x - global_position.x) > 12.0 and _attack <= 0.0 and _dash <= 0.0:
+		facing = signf(hands.aim().x - global_position.x)
 	_animate(axis.x)
+
+
+func _hands_shown() -> bool:
+	return _dash <= 0.0 and _dash_hit <= 0.0 and _attack_cd <= ATTACK_COOLDOWN - 0.24 and _heal <= 0.0
+
+
+## Segurar V (ou o analógico direito) desloca a câmera na direção do mouse.
+func _look_around() -> void:
+	look = Vector2.ZERO
+	if locked:
+		return
+	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if Input.is_action_pressed("look"):
+		var view := get_viewport_rect().size
+		look = (get_viewport().get_mouse_position() / view * 2.0 - Vector2.ONE).clamp(-Vector2.ONE, Vector2.ONE)
+	elif stick.length() > 0.3:
+		look = stick.limit_length()
+	if absf(look.x) > 0.2 and absf(velocity.x) < 20.0 and not rag.active:
+		facing = signf(look.x)
+
+
+## Vira boneca de pano. time > 0: tombo que passa sozinho.
+func go_limp(time := 0.0) -> void:
+	if rag.active or dead:
+		return
+	hands.stop()
+	_rag_auto = time > 0.0
+	_rag_t = time
+	_dash = 0.0
+	_attack = 0.0
+	_heal = 0.0
+	_slash.visible = false
+	crouching = false
+	crawling = false
+	_fit(LIMP)
+	if not _rag_auto:
+		velocity += Vector2(facing * 90.0, -240.0 if is_on_floor() else 0.0)
+	_sprite.visible = false
+	rag.start(velocity)
+
+
+func _stand_up() -> void:
+	rag.stop()
+	_sprite.visible = true
+	_buffer = 0.0
+	level.effect("poof", global_position - Vector2(0, 20))
+
+
+func _rag_move(delta: float) -> void:
+	if _rag_auto:
+		_rag_t -= delta
+	if locked or (_rag_auto and _rag_t <= 0.0 and is_on_floor()):
+		_stand_up()
+		return
+	velocity.y = minf(velocity.y + GRAVITY_UP * 0.8 * delta, MAX_FALL)
+	var x := Input.get_axis("left", "right")
+	if is_on_floor():
+		var slope := get_floor_normal().x
+		velocity.x += slope * SLOPE_SLIDE * 1.4 * delta
+		if absf(slope) < 0.1 or velocity.x * slope < 0.0:
+			velocity.x = move_toward(velocity.x, 0.0, 620.0 * delta)
+		if Input.is_action_just_pressed("jump") and not _low_limp(): # pulo de peixe fora d'água
+			velocity = Vector2(velocity.x + x * 160.0, -560.0)
+			rag.kick(velocity)
+			Sfx.play("jump", 0.8)
+	if absf(x) > 0.25 and velocity.x * x < 210.0:
+		velocity.x += x * 1100.0 * delta
+	velocity.x = clampf(velocity.x, -RAG_MAX, RAG_MAX)
+	var was := velocity
+	move_and_slide()
+	if is_on_wall() and absf(was.x) > 160.0:
+		velocity.x = was.x * -0.5
+		rag.kick(Vector2(velocity.x, -200.0))
+		Sfx.play("land", 1.2)
+	if is_on_floor() and was.y > 420.0:
+		velocity.y = was.y * -0.38
+		rag.kick(Vector2(was.x, velocity.y))
+	rag.modulate.a = _sprite.modulate.a
+	_run_over(was)
+	_after_move(delta)
+
+
+func _low_limp() -> bool:
+	return level.is_solid(global_position + Vector2(0, -90))
+
+
+## Rolando depressa, a boneca de pano atropela os inimigos.
+func _run_over(v: Vector2) -> void:
+	if v.length() < 380.0 or _grace > 0.0:
+		return
+	for t in level.targets:
+		var e := t as Enemy
+		if e != null and e.alive and not e.limp and e.hit_rect().intersects(hurtbox().grow(12)):
+			_grace = DASH_GRACE
+			level.effect("hit", e.hit_rect().get_center())
+			Sfx.play("hit")
+			level.shake(6.0)
+			velocity = Vector2(v.x * -0.35, -330.0)
+			rag.kick(velocity)
+			e.take_hit(Vector2(signf(v.x + 0.01), 0), 1)
+			return
 
 
 func _tick(delta: float) -> void:
@@ -466,6 +598,10 @@ func hurt(from: Vector2, cause: String, momentum := Vector2.ZERO) -> void:
 		velocity = Vector2(signf(global_position.x - from.x + 0.01) * 420.0, -430.0)
 		if momentum != Vector2.ZERO:
 			velocity.x = signf(momentum.x + 0.01) * clampf(absf(momentum.x) * 0.9, 260.0, 720.0)
+			if cause in ["pedra", "piano"] and not _low:
+				go_limp(0.55) # atropelada
+		if rag.active:
+			rag.kick(velocity)
 		level.hit_stop(0.09)
 
 
@@ -544,6 +680,13 @@ func _animate(x: float) -> void:
 	elif _land > 0.0:
 		anim = "land"
 	elif looking > 0.0:
+		anim = "look_up"
+	if hands.active and _hands_shown() and _hurt <= 0.0 and not crouching and not _low:
+		# corpo sem os braços: quem desenha as mãos é Hands
+		if anim == "walk":
+			_sprite.speed_scale = 0.55
+		anim = {"walk": "m_run", "run": "m_run", "jump": "m_jump", "fall": "m_fall"}.get(anim, "m_idle")
+	elif anim == "idle" and look.y < -0.35:
 		anim = "look_up"
 	anim = _mood(anim)
 	if _sprite.animation != anim:

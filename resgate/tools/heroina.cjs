@@ -54,11 +54,11 @@ const arm = ([u, f], sh, far, hold = '') => {
 const R = (p, c, a) => { a = -a * Math.PI / 180; const x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)]; };
 const sole = ([t, s, f = 0], r) => Math.max(...[[535, 1278], [728, 1284]].map(p => R(R(R(R(p, P.ankle, f), P.knee, -s), P.hipN, t), P.hipN, r)[1]));
 function body(p) {
-  const { r = 0, t = 0, h = 0, aN = [0, 0], aF = [0, 0], lN = [0, 0], lF = [0, 0], y = 0, x = 0, air, hold, up = false, pain = false, armFront = true } = p;
+  const { r = 0, t = 0, h = 0, aN = [0, 0], aF = [0, 0], lN = [0, 0], lF = [0, 0], y = 0, x = 0, air, hold, up = false, pain = false, armFront = true, solta } = p;
   const drop = air ? 0 : 1284 - Math.max(sole(lN, r), sole(lF, r));
-  const near = arm(aN, P.shN, false, hold === 'bag' ? bag : hold === 'cup' ? cup : '');
+  const near = solta ? '' : arm(aN, P.shN, false, hold === 'bag' ? bag : hold === 'cup' ? cup : '');
   const pet = p.pet ? `<g transform="translate(766 ${436 - (p.petY || 0)}) scale(2.1) rotate(-10)">${G.colo('feliz')}</g>` : '';
-  const top = rot(t, P.waist, arm(aF, P.shF, true) + torso + pet + (armFront ? '' : near) + rot(h, P.neck, up ? headUp.replace('@DOR@', pain ? dorUp : '') : head + (pain ? dor : '')) + (armFront ? near : ''));
+  const top = rot(t, P.waist, (solta ? '' : arm(aF, P.shF, true)) + torso + pet + (armFront ? '' : near) + rot(h, P.neck, up ? headUp.replace('@DOR@', pain ? dorUp : '') : head + (pain ? dor : '')) + (armFront ? near : ''));
   return `<g transform="translate(${x} ${(drop - y).toFixed(1)})">` + rot(r, P.hipN,
     `<path d="${PEL}" fill="${JEAN}" ${line}/>` + leg(lF, P.hipF, true) + leg(lN, P.hipN, false) + pelvis + top) + '</g>';
 }
@@ -79,6 +79,8 @@ const anims = {
   heal: { fps: 10, loop: false, f: [[40, 60, 0], [62, 104, 2], [70, 122, 12], [70, 126, 16], [70, 122, 14], [40, 80, 0]].map(([u, f, h]) => ({ t: -h * .3, h, aN: [u, f], aF: [-9, 2], lN: [-1, 0, 1], lF: [3, 1, -2], hold: 'cup' })) },
   dead: { fps: 9, loop: false, f: [{ r: 0, t: -14, h: -10, aN: [40, 30], aF: [60, 30], lN: [30, 50, 0], lF: [10, 40, 0] }, { r: 0, t: 14, h: -12, aN: [30, 20], aF: [40, 20], lN: [66, 118, -20], lF: [40, 110, -30] }, { t: 22, h: -24, aN: [14, 10], aF: [20, 10], lN: [84, 150, -30], lF: [56, 140, -40] }, { t: 26, h: -30, aN: [6, 8], aF: [12, 8], lN: [88, 156, -34], lF: [60, 146, -44] }] },
 };
+// sem braços: o jogo desenha os braços guiados pelo mouse por cima
+for (const k of ['idle', 'run', 'jump', 'fall']) anims['m_' + k] = { ...anims[k], f: anims[k].f.map(p => ({ ...p, solta: 1 })) };
 // Desenhos enviados inteiros. foot: sola no chão; hip: quadril parado no ar.
 const D = (img, o = {}) => ({ img, ...o });
 const respira = [1, 1.002, 1.006, 1.008, 1.006, 1.002];
@@ -93,30 +95,37 @@ anims.crouch = { fps: 16, loop: false, f: [D('pouso_1'), D('espacate', { sy: .94
 anims.dash_attack = { fps: 20, loop: false, f: [{ ...anims.dash.f[0], aN: [150, 40], hold: null }, D('golpe_dash', { r: -2 }), D('golpe_dash'), D('golpe_dash', { r: 1 }), D('golpe_dash', { r: 1 })] };
 // Rastejar: o desenho enviado cortado em partes. Coordenadas do desenho original.
 const RAST = {
-  armN: '1030,560 1170,575 1172,690 1168,900 1300,950 1300,1012 1050,1012 1050,700',
-  armF: '1165,690 1262,700 1300,880 1450,900 1450,955 1240,950 1168,770',
-  legN: '436,560 780,560 780,905 742,915 700,972 330,925 240,925 60,960 20,950 20,680 210,675 290,772 330,790 480,770 560,778 520,690 494,622 436,622',
-  body: '436,340 780,340 780,0 1400,0 1400,725 1165,725 1165,555 1050,535 1050,735 780,650 700,640 494,640 436,600',
+  armN: '868,705 1008,722 1004,905 999,1130 1036,1174 1112,1186 1112,1250 868,1250 905,900',
+  armF: '1003,890 1066,890 1072,1108 1199,1130 1199,1182 1040,1180 1003,1070',
+  legN: '296,740 610,740 642,830 692,925 708,1050 704,1150 682,1174 620,1210 480,1205 270,1162 195,1135 60,1178 0,1178 0,935 165,935 212,1030 290,1040 440,1020 538,1032 478,985 398,870 372,832 330,815',
+  body: '296,555 655,555 630,640 640,190 1223,190 1223,925 1003,925 1003,728 880,715 905,912 800,892 690,892 636,832 600,760 520,765 440,800 372,845 300,810',
 };
 const rastDefs = Object.entries(RAST).map(([k, v]) => `<clipPath id="r_${k}"><polygon points="${v}"/></clipPath>`).join('');
 // w: fase do passo, -1 a 1. Braço e perna opostos avançam juntos.
 const rasteja = (w, lift, dor) => {
   const part = (k) => `<g clip-path="url(#r_${k})"><use href="#rast"/></g>`;
   const turn = (a, x, y, s, dy = 0) => `<g transform="translate(0 ${dy}) rotate(${a} ${x} ${y})">${s}</g>`;
-  const L12 = `stroke="${K}" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"`;
-  const leg = `<circle cx="608" cy="560" r="150" fill="${JEAN}"/>` + part('legN');
+  const L12 = `stroke="${K}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"`;
+  const leg = `<circle cx="462" cy="748" r="146" fill="${JEAN}"/>` + part('legN');
   const up = Math.max(0, lift) * -16, up2 = Math.max(0, -lift) * -16;
-  return `<g transform="translate(0 ${Math.abs(w) * 5})"><g filter="url(#far)">${turn(-w * 13, 1210, 690, `<path d="M1168 640H1262L1262 720H1172Z" fill="${SKIN}"/>` + part('armF'), up2)}${turn(w * 8 - 3, 640, 560, part('legN'), up)}</g>
-  ${turn(-w * 8, 608, 560, leg, up2)}
-  <path d="M1040 520L1175 540L1180 722L1060 728Z" fill="${TOP}"/>
-  ${turn(w * 13, 1110, 575, `<circle cx="1112" cy="580" r="50" fill="${SKIN}"/>` + part('armN'), up)}${part('body')}
-  <path d="M1052 552C1080 535 1140 536 1164 558" fill="none" ${L12}/>${dor}</g>`;
+  return `<g transform="translate(0 ${Math.abs(w) * 5})"><g filter="url(#far)">${turn(-w * 13, 1032, 890, `<path d="M1000 840H1064V912H1004Z" fill="${SKIN}"/>` + part('armF'), up2)}${turn(w * 8 - 3, 490, 748, part('legN'), up)}</g>
+  ${turn(-w * 8, 462, 748, leg, up2)}
+  <path d="M872 706L1010 725L1010 912L905 905Z" fill="${TOP}"/>
+  ${turn(w * 13, 944, 750, `<circle cx="944" cy="752" r="50" fill="${SKIN}"/>` + part('armN'), up)}${part('body')}
+  <path d="M882 729C910 714 970 716 1002 736" fill="none" ${L12}/>${dor}</g>`;
 };
 anims.crawl = { fps: 11, loop: true, f: seq(8, (i, n) => ({ rast: [S(i, n), Math.cos(i / n * Math.PI * 2)] })) };
 anims.hug = { fps: 9, loop: false, f: [[14, 50, 6, 0], [22, 66, 10, 14], [26, 78, 14, 26], [28, 82, 16, 32], [26, 78, 13, 26], [28, 82, 16, 32], [26, 78, 14, 26], [18, 62, 7, 10]].map(([u, f, h, petY]) => ({ t: -h * .25, h, aN: [u, f], aF: [u + 4, f + 4], lN: [-1, 0, 1], lF: [3, 1, -2], pet: 1, petY })) };
 for (const p of [...anims.hurt.f, ...anims.dead.f]) p.pain = true;
 anims.dead.f.splice(2, 2, D('joelhos', { sy: .97 }), D('joelhos'));
 // versões com pouca vida; o motor escolhe pelo sufixo _dor
-for (const k of ['idle', 'look_up', 'walk', 'run', 'jump', 'dash', 'attack', 'attack_up', 'attack_down', 'heal', 'crouch', 'crawl'])
+for (const k of ['idle', 'look_up', 'walk', 'run', 'jump', 'dash', 'attack', 'attack_up', 'attack_down', 'heal', 'crouch', 'crawl', 'm_idle', 'm_run'])
   anims[k + '_dor'] = { ...anims[k], f: anims[k].f.map(p => ({ ...p, pain: true })) };
-module.exports = { rasteja, rastDefs, dorUp, defs, body, anims };
+// partes soltas do corpo, para o boneco de pano e os braços: [desenho, x0, y0, x1, y1]
+const partes = {
+  cabeca: [head, 360, -12, 830, 384], tronco: [torso, 520, 325, 830, 596], quadril: [`<path d="${PEL}" fill="${JEAN}" ${line}/>` + pelvis, 430, 525, 740, 820],
+  coxa: [thigh, 500, 618, 700, 984], canela: [cut('shoe') + shin, 490, 924, 756, 1302], braco: [upper, 520, 325, 656, 616],
+  antebraco: [`<g clip-path="url(#c_punho)">${fore}</g>`, 545, 535, 706, 722], mao: [`<g clip-path="url(#c_mao)">${fore}</g>`, 560, 700, 706, 832],
+};
+const parteDefs = '<clipPath id="c_punho"><rect x="540" y="530" width="180" height="186"/></clipPath><clipPath id="c_mao"><rect x="540" y="706" width="180" height="140"/></clipPath>';
+module.exports = { partes, parteDefs, rasteja, rastDefs, dorUp, defs, body, anims };

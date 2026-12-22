@@ -1,6 +1,6 @@
 class_name TouchControls
 extends Control
-## Alavanca flutuante à esquerda e quatro botões à direita, com multitoque.
+## Alavanca flutuante à esquerda e cinco botões à direita, com multitoque.
 
 const RADIUS := 78.0
 const BUTTONS := {
@@ -8,6 +8,7 @@ const BUTTONS := {
 	"attack": [Vector2(-255, -90), 54.0, Color("ff4f97"), "BOLSA"],
 	"dash": [Vector2(-105, -250), 50.0, Color("3fd6a0"), "DASH"],
 	"heal": [Vector2(-235, -215), 42.0, Color("ffc53d"), "CAFÉ"],
+	"ragdoll": [Vector2(-345, -205), 34.0, Color("a06bff"), "MOLE"],
 }
 
 var _stick := -1

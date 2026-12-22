@@ -22,6 +22,8 @@ func _ready() -> void:
 	add_child(_main)
 	if part in ["", "combate"]:
 		await _combat_tests()
+	if part in ["", "maos"]:
+		await _hands()
 	if part in ["", "fisica"]:
 		await _physics()
 	if part in ["", "robo"]:
@@ -181,6 +183,132 @@ func _combat_tests() -> void:
 	check(get_tree().paused, "pausa")
 	_main._on_choice("resume")
 	check(not get_tree().paused, "retoma")
+
+
+## Mãos pelo mouse, boneca de pano e olhar ao redor.
+func _hands() -> void:
+	_main.start_level()
+	var lv: Level = _main.level
+	var p := lv.player
+	var h := p.hands
+	await frames(10)
+	var base := Vector2(28 * 64, 14 * 64)
+	var rat: Rat
+	for t in lv.targets:
+		if t is Rat:
+			rat = t
+			break
+	for t in lv.targets: # sem visitas durante o teste
+		if t is Enemy and t != rat and absf((t as Enemy).global_position.x - base.x) < 1500.0:
+			(t as Enemy).process_mode = Node.PROCESS_MODE_DISABLED
+			(t as Enemy).global_position = Vector2(200 * 64, -3000)
+	p.global_position = base
+	rat.global_position = base + Vector2(95, 0)
+	h.aim_override = rat.global_position - Vector2(0, 26)
+	await frames(2)
+	p.hp = 5
+	p._inv = 0.0
+	Input.action_press("hand_r")
+	await frames(4)
+	Input.action_release("hand_r")
+	await frames(14)
+	check(rat.limp and rat.hp == 2, "tapa joga o rato longe sem tirar vida")
+	for i in 130:
+		await frames(1)
+		if not rat.limp:
+			break
+	rat._dizzy = 9.0
+	await frames(45)
+	check(not rat.limp and rat.alive and absf(rat.global_position.y - base.y) < 4.0, "rato estapeado cai em pé no chão")
+	check(not h.active and p._sprite.animation == &"idle", "mãos voltam ao normal")
+	rat.global_position = base + Vector2(100, 0)
+	rat._dizzy = 9.0
+	Input.action_press("hand_l")
+	await frames(30)
+	check(rat.limp and h._held[0] == rat, "segurar agarra o rato")
+	h.aim_override = p.global_position + Vector2(60, -260)
+	await frames(30)
+	check(rat.global_position.y < base.y - 90.0 and p.hp == 5, "rato erguido não fere")
+	h.aim_override = p.global_position + Vector2(400, -160)
+	await frames(5)
+	Input.action_release("hand_l")
+	await frames(100)
+	check(not is_instance_valid(rat) or rat.hp < 2, "rato arremessado se machuca")
+	if is_instance_valid(rat):
+		rat.die()
+	# caixote
+	p.velocity = Vector2.ZERO
+	p.global_position = base
+	var box := lv.spawn("caixote", base + Vector2(90, -40), Vector2.ZERO)
+	h.aim_override = base + Vector2(90, -36)
+	await frames(30)
+	Input.action_press("hand_r")
+	await frames(30)
+	check(box.held, "agarra o caixote")
+	h.aim_override = base + Vector2(0, -400)
+	await frames(50)
+	check(box.global_position.y < base.y - 150.0 and p.is_on_floor() and absf(p.global_position.x - base.x) < 6.0, "ergue o caixote sem voar com ele")
+	h.aim_override = base + Vector2(0, 300)
+	await frames(40)
+	check(p.global_position.y <= base.y + 2.0 and absf(p.global_position.y - base.y) < 6.0, "caixote puxado para baixo dela não a levanta")
+	h.aim_override = base + Vector2(400, -60)
+	await frames(30)
+	Input.action_release("hand_r")
+	await frames(60)
+	check(not box.held and box.collision_layer == Prop.CRATE_LAYER, "caixote solto volta a ser sólido")
+	h.aim_override = Vector2(p.global_position.x, base.y + 900)
+	Input.action_press("hand_r")
+	await frames(20)
+	check(not lv.is_solid(h.hand(1)), "mão não atravessa o chão")
+	Input.action_release("hand_r")
+	box.remove()
+	# boneca de pano
+	await tap("ragdoll")
+	check(p.rag.active and not p._sprite.visible, "vira boneca de pano")
+	await frames(120)
+	var inside := 0
+	var far := 0.0
+	for q in p.rag.p:
+		inside += 1 if lv.is_solid(q + Vector2(0, -6)) else 0
+		far = maxf(far, q.distance_to(p.global_position))
+	check(inside == 0 and far < 170.0, "corpo mole fica inteiro e fora do chão")
+	check(p.is_on_floor() and absf(p.velocity.x) < 5.0, "boneca para no chão")
+	await tap("ragdoll")
+	await frames(3)
+	check(not p.rag.active and p._sprite.visible and p._box.size == Player.STAND, "levanta")
+	p.go_limp()
+	p.velocity = Vector2(700, 0)
+	var other: Enemy
+	for t in lv.targets:
+		if t is Rat and t != rat:
+			other = t
+	other.process_mode = Node.PROCESS_MODE_INHERIT
+	other.global_position = p.global_position + Vector2(110, 0)
+	var hp := p.hp
+	var had := other.hp
+	await frames(25)
+	check((not is_instance_valid(other) or other.hp < had) and p.hp == hp, "boneca de pano atropela sem se ferir")
+	p._stand_up()
+	# dentro do túnel não levanta de vez
+	p.global_position = Vector2(163 * 64, 14 * 64)
+	p.velocity = Vector2.ZERO
+	await frames(4)
+	p.go_limp()
+	await frames(40)
+	p._stand_up()
+	await frames(4)
+	check(p._low and p._box.size == Player.LOW, "no túnel, sai da boneca de pano rastejando")
+	p.global_position = base
+	lv.snap_camera()
+	await frames(20)
+	var cam := lv.camera.position
+	Input.action_press("look")
+	await frames(40)
+	check(p.look != Vector2.ZERO and lv.camera.position.distance_to(cam) > 60.0, "V move a câmera")
+	Input.action_release("look")
+	await frames(2)
+	check(p.look == Vector2.ZERO, "soltar V devolve a câmera")
+	h.aim_override = Vector2.INF
 
 
 func _physics() -> void:

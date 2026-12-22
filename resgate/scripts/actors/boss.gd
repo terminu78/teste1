@@ -142,6 +142,12 @@ func _rest(time: float) -> void:
 	_go(IDLE, time * (0.55 if angry() else 1.0))
 
 
+## Tapa ou beliscão: não tira vida, só a pose.
+func wobble(way: float) -> void:
+	Sfx.play("land", 1.6)
+	create_tween().tween_property(sprite, "skew", 0.0, 0.8).from(way * 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
 func take_hit(from: Vector2, power := 1) -> void:
 	if _state == WAIT:
 		return

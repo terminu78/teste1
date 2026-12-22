@@ -23,6 +23,7 @@ const KINDS := {
 var level: Level
 var kind := "caixote"
 var friendly := false ## rebatida pela bolsa: agora fere os inimigos
+var held := false ## na mão da heroína
 var _d: Dictionary
 var _age := 0.0
 var _slow := 0.0
@@ -105,6 +106,24 @@ func take_hit(from: Vector2, power := 1) -> void:
 			_sprite.modulate = Color(1.0, 1.0, 0.65)
 
 
+## Na mão, não empurra a heroína nem a fere, e passa a ferir inimigos.
+func grab(on: bool) -> void:
+	held = on
+	sleeping = false
+	_hits.clear()
+	if on:
+		friendly = true
+		gravity_scale = 1.0
+	if kind == "caixote":
+		collision_layer = 0 if on else CRATE_LAYER
+
+
+func fling(v: Vector2) -> void:
+	sleeping = false
+	_hits.clear()
+	linear_velocity = v
+
+
 func drop() -> void:
 	if freeze:
 		freeze = false
@@ -142,7 +161,9 @@ func remove() -> void:
 func _physics_process(delta: float) -> void:
 	if freeze:
 		return
-	_age += delta
+	_age = 0.0 if held else _age + delta
+	if held:
+		_slow = 0.0
 	if global_position.y > level.bottom + 160.0:
 		if kind == "caixote": # caixote perdido volta ao lugar
 			move_to(_home)

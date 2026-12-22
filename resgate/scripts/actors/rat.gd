@@ -7,6 +7,7 @@ enum { WALK, ALERT, CHARGE }
 var _state := WALK
 var _t := 0.0
 var _push := 0.0
+var _turn := 0.0
 
 
 func _ready() -> void:
@@ -27,8 +28,10 @@ func think(delta: float) -> void:
 	var to := level.player.global_position - global_position
 	match _state:
 		WALK:
-			if not _step(dir * 85.0 * delta):
+			_turn -= delta
+			if not _step(dir * 85.0 * delta) and _turn <= 0.0:
 				face(-dir)
+				_turn = 0.4 # largado num canto apertado, não fica tremendo
 			if _t <= 0.0 and absf(to.y) < 90.0 and absf(to.x) < 360.0:
 				face(to.x)
 				_state = ALERT
@@ -53,6 +56,13 @@ func _step(dx: float) -> bool:
 		return false
 	position.x += dx
 	return true
+
+
+func landed() -> void:
+	_state = WALK
+	_push = 0.0
+	_t = 0.5
+	sprite.play("run")
 
 
 func knock(from: Vector2) -> void:

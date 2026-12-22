@@ -6,6 +6,10 @@ func _ready() -> void:
 	add_child(m)
 	Game.checkpoint = -1
 	await _snap("menu", 20)
+	if OS.has_environment("SO_MAOS"):
+		await _maos(m)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_TUNEIS"):
 		await _tuneis(m)
 		get_tree().quit()
@@ -95,6 +99,60 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+func _maos(m: Node) -> void:
+	m.start_level()
+	var lv: Level = m.level
+	var p := lv.player
+	var h := p.hands
+	p.god = true
+	var base := Vector2(28 * 64, 14 * 64)
+	p.global_position = base
+	lv.snap_camera()
+	h.aim_override = base + Vector2(300, -140)
+	Input.action_press("hand_l")
+	await _snap("h_estica", 25)
+	h.aim_override = base + Vector2(40, -60)
+	Input.action_press("hand_r")
+	await _snap("h_perto", 25)
+	var en: Array = lv.targets.filter(func(t: Node) -> bool: return t is Rat or t is Pigeon or t is Cat)
+	Input.action_release("hand_l")
+	Input.action_release("hand_r")
+	await frames(20)
+	for i in 2:
+		var e: Enemy = en[0] if i == 0 else en.filter(func(t: Node) -> bool: return t is Cat)[0]
+		p.global_position = base
+		e.global_position = base + Vector2(95, 0)
+		e._dizzy = 9.0
+		h.aim_override = e.global_position + e.body.get_center()
+		Input.action_press("hand_r")
+		await frames(26)
+		h.aim_override = base + Vector2(90, -230)
+		await _snap("h_agarra%d" % i, 20)
+		h.aim_override = base + Vector2(400, -200)
+		await frames(4)
+		Input.action_release("hand_r")
+		await _snap("h_joga%d" % i, 14)
+	Input.action_press("right")
+	Input.action_press("hand_l")
+	h.aim_override = base + Vector2(900, -300)
+	await _snap("h_corre", 14)
+	Input.action_release("right")
+	Input.action_release("hand_l")
+	await frames(60)
+	p.go_limp()
+	for i in 4:
+		await _snap("r_%d" % i, [6, 14, 24, 70][i])
+	p._stand_up()
+	p.global_position = Vector2(lv.ramps[0].position.x, lv.ramps[0].position.y - 200)
+	lv.snap_camera()
+	await frames(4)
+	p.facing = -1.0
+	p.go_limp()
+	p.velocity = Vector2(-500, -300)
+	await _snap("r_rampa", 40)
+	p._stand_up()
+
+
 func _tuneis(m: Node) -> void:
 	m.start_level()
 	var lv: Level = m.level
@@ -169,3 +227,8 @@ func _snap(n: String, wait: int) -> void:
 		await get_tree().physics_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("user://" + n + ".png")
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
