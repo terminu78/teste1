@@ -1,6 +1,7 @@
 extends SceneTree
 ## godot --headless --path . --script res://tests/run_tests.gd
 
+const TEST_SAVE := "user://test_save.json"
 const TEST_SETTINGS := "user://test_settings.cfg"
 var _failures := 0
 var _checks := 0
@@ -11,10 +12,15 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_saves().path = TEST_SAVE
+	_clear_saves()
 	_test_age()
+	_test_needs()
+	_test_save()
 	_test_settings()
 	_test_background_pause()
 	await _test_character()
+	_clear_saves()
 	print("%d verificações, %d falhas" % [_checks, _failures])
 	quit(1 if _failures else 0)
 
@@ -86,6 +92,8 @@ func _test_character() -> void:
 	var idle: IdleAnimator = rig.get_node("IdleAnimator")
 	var system: SpringSystem = rig.get_node("SpringSystem")
 	idle.set_physics_process(false)
+	for node_name: String in ["NeedsSystem", "GameSession"]:
+		rig.get_node(node_name).set_process(false)
 	system.set_physics_process(false)
 	_check(rig.data.validate().is_empty(), "dados válidos")
 	_check(rig.data.display_name == "Letícia" and rig.data.age >= 18, "identidade")
@@ -96,6 +104,7 @@ func _test_character() -> void:
 	_test_tuning(rig)
 	await _test_touch(main, rig, system)
 	await _test_items(main, rig)
+	await _test_care(main, rig)
 	_test_rebuild(rig, system)
 	main.queue_free()
 	await process_frame
@@ -376,6 +385,134 @@ func _test_touch(main: Node, rig: CharacterRig, system: SpringSystem) -> void:
 	rig.position = home
 
 
+func _saves() -> Node:
+	return root.get_node("SaveManager")
+
+
+func _clear_saves() -> void:
+	for suffix: String in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(TEST_SAVE + suffix):
+			DirAccess.remove_absolute(TEST_SAVE + suffix)
+
+
+func _write(file_path: String, text: String) -> void:
+	var file := FileAccess.open(file_path, FileAccess.WRITE)
+	file.store_string(text)
+
+
+func _test_needs() -> void:
+	var N := NeedsSystem.Need
+	var needs := NeedsSystem.new()
+	for need: int in N.values():
+		needs.set_value(need, 100.0)
+	needs.advance(5 * 3600.0)
+	_check(is_equal_approx(needs.value(N.HUNGER), 50.0), "fome cai 50 em 5 h")
+	needs.advance(-9999.0)
+	needs.advance(NAN)
+	_check(is_equal_approx(needs.value(N.HUNGER), 50.0), "tempo negativo ou inválido é ignorado")
+	needs.advance(1000 * 3600.0)
+	_check(needs.value(needs.lowest()) == 0.0, "para no zero")
+	var woke: Array[bool] = []
+	needs.woke_up.connect(func() -> void: woke.append(true))
+	needs.sleeping = true
+	needs.advance(3 * 3600.0)
+	_check(needs.sleeping and is_equal_approx(needs.value(N.ENERGY), 50.0), "3 h de sono dão 50 de energia")
+	needs.set_value(N.HUNGER, 100.0)
+	needs.advance(10 * 3600.0)
+	# 3 h dormindo, com queda pela metade, e 7 h acordada.
+	_check(woke.size() == 1 and not needs.sleeping and is_equal_approx(needs.value(N.ENERGY), 50.0), "acorda sozinha e volta a gastar")
+	_check(is_equal_approx(needs.value(N.HUNGER), 15.0), "fome cai mais devagar no sono")
+	needs.free()
+
+
+func _test_save() -> void:
+	var saves := _saves()
+	_check(saves.load_game().saved_at == 0, "sem arquivo: jogo novo")
+	var data := {"saved_at": 1000, "needs": {"hunger": 33.0, "hygiene": 44.0, "energy": 55.0, "care": 66.0}, "affection": 71.0, "coins": 9, "sleeping": true}
+	_check(saves.save_game(data) == OK and saves.load_game() == data, "salva e recarrega")
+	data.coins = 10
+	saves.save_game(data)
+	var good := FileAccess.get_file_as_string(TEST_SAVE)
+	for bad: String in ["", "lixo", "{}", good.left(good.length() / 2), good.replace("71", "99"), good.replace("\"version\":1", "\"version\":99")]:
+		_write(TEST_SAVE, bad)
+		_check(saves.load_game().coins == 9, "arquivo ruim usa o backup")
+	saves.save_game(data)
+	_check(saves._read(TEST_SAVE + ".bak") != null and saves.load_game().coins == 10, "arquivo ruim não estraga o backup")
+	_write(TEST_SAVE, "x")
+	_write(TEST_SAVE + ".bak", "y")
+	_check(saves.load_game().saved_at == 0, "tudo corrompido: recomeça sem travar")
+	var clean: Dictionary = saves.sanitize({"needs": {"hunger": 9e9, "care": "a", "energy": NAN, "hygiene": -5}, "coins": -3, "affection": INF, "sleeping": 1, "saved_at": -7, "extra": 1})
+	_check(clean.needs == {"hunger": 100.0, "hygiene": 0.0, "energy": 70.0, "care": 70.0} and clean.coins == 0 and clean.affection == 20.0 and not clean.sleeping and clean.saved_at == 0 and not clean.has("extra"), "valores fora da faixa são corrigidos")
+	_check(saves.offline_seconds(1000, 500) == 0 and saves.offline_seconds(1000, 1600) == 600 and saves.offline_seconds(1000, 9999999) == 43200 and saves.offline_seconds(0, 9999) == 0, "relógio adulterado")
+	_clear_saves()
+
+
+func _test_care(main: Node, rig: CharacterRig) -> void:
+	var N := NeedsSystem.Need
+	var tray: ItemTray = main.get_node("Interface/HUD/Tray")
+	var needs: NeedsSystem = rig.get_node("NeedsSystem")
+	var bath: BathController = rig.get_node("BathController")
+	var sleep: SleepController = rig.get_node("SleepController")
+	var touch: TouchSystem = rig.get_node("TouchSystem")
+	# Sem tipo: usa um autoload, que ainda não existe quando este script compila.
+	var session: Node = rig.get_node("GameSession")
+	var expressions: ExpressionController = rig.get_node("ExpressionController")
+	var home := rig.position
+	rig.get_node("ArmGesture")._finish()
+	needs.set_value(N.HYGIENE, 40.0)
+	tray.bath_pressed.emit()
+	for i in 3:
+		await physics_frame
+	_check(bath.active and tray.current_row() == &"bath" and rig.get_mesh(&"torso_bath").visible and not rig.get_mesh(&"jeans").visible, "entra no banho")
+	var screen := rig.get_global_transform_with_canvas()
+	_check(touch.zone_at(rig.to_global(_art(520, 800))) == null, "banheira tapa o toque")
+	# Esponja sobre o maiô não faz nada.
+	await _drag_item(tray, tray.catalog.sponge, screen * _art(600, 470))
+	_check(bath.soaped() == 0, "esponja ignora zona íntima")
+	var spots: Array[Vector2] = []
+	for y in range(40, 420, 40):
+		for x in range(250, 700, 40):
+			spots.append(_art(x, y))
+	_send_touch(_slot_center(tray, tray.catalog.sponge), true)
+	for spot in spots:
+		_send_drag(screen * spot - ItemDrag.LIFT)
+	_send_touch(screen * spots[-1], false)
+	_check(bath.soaped() == BathController.FOAM_TARGET and needs.value(N.HYGIENE) == 40.0, "ensaboa por completo")
+	_send_touch(_slot_center(tray, tray.catalog.shower), true)
+	for spot in spots:
+		_send_drag(screen * spot - ItemDrag.LIFT)
+	_send_touch(screen * spots[-1], false)
+	_check(bath.foam_left() == 0 and needs.value(N.HYGIENE) == 100.0, "enxágue deixa limpa")
+	tray.bath_pressed.emit()
+	await process_frame
+	_check(not bath.active and rig.position == home and rig.get_mesh(&"torso").visible and rig.get_mesh(&"jeans").visible and not rig.get_mesh(&"torso_bath").visible, "sai do banho como entrou")
+	# Sono.
+	needs.set_value(N.ENERGY, 100.0)
+	tray.sleep_pressed.emit()
+	_check(not sleep.active, "descansada não dorme")
+	needs.set_value(N.ENERGY, 10.0)
+	tray.sleep_pressed.emit()
+	_check(sleep.active and needs.sleeping and expressions.current.id == &"asleep" and tray.current_row() == &"sleep", "dorme")
+	_check(touch.zone_at(rig.to_global(_art(530, 250))) == null, "dormindo não recebe toque")
+	tray.bath_pressed.emit()
+	_check(not bath.active, "não toma banho dormindo")
+	# Fecha dormindo e volta 2 h depois.
+	session.save()
+	var saved: Dictionary = _saves().load_game()
+	_check(saved.sleeping and absf(saved.needs.energy - 10.0) < 0.1, "save guarda o sono")
+	session._saved_at -= 7200
+	session._resume()
+	_check(absf(needs.value(N.ENERGY) - 43.33) < 0.2 and sleep.active, "sono continua com o jogo fechado")
+	needs.advance(6 * 3600.0)
+	_check(not sleep.active and touch.enabled and tray.current_row() == &"main", "acorda descansada")
+	# Humor vem das necessidades.
+	for need: int in N.values():
+		needs.set_value(need, 90.0)
+	_check(rig.get_node("MoodState").base_mood == MoodState.Mood.HAPPY, "bem cuidada fica feliz")
+	needs.set_value(N.ENERGY, 5.0)
+	_check(rig.get_node("MoodState").base_mood == MoodState.Mood.SLEEPY, "cansada fica com sono")
+
+
 func _test_items(main: Node, rig: CharacterRig) -> void:
 	const STEP := 1.0 / 60.0
 	var tray: ItemTray = main.get_node("Interface/HUD/Tray")
@@ -391,13 +528,15 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	for node: Node in [feed, expressions, pillow, fist, arm]:
 		node.set_physics_process(false)
 	mood.calm_down()
-	tray.show_foods(true)
+	tray.show_row(&"food")
 	await process_frame
 	var screen := rig.get_global_transform_with_canvas()
 	var eaten: Array[StringName] = []
 	feed.eaten.connect(func(item: ItemData) -> void: eaten.append(item.id))
 	_check(tray.catalog.foods.size() == 6, "seis comidas")
+	var needs: NeedsSystem = rig.get_node("NeedsSystem")
 	for food in tray.catalog.foods:
+		needs.set_value(NeedsSystem.Need.HUNGER, 30.0)
 		_check(reactions.rig.data.reactions.event_rules.any(func(r: ReactionRule) -> bool: return r.zones.has(food.eat_event())), "reação para %s" % food.id)
 		var slot := _slot_center(tray, food)
 		_check(tray.item_at(slot) == food, "bandeja: %s" % food.id)
@@ -415,7 +554,12 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 		for i in 150:
 			feed._physics_process(STEP)
 		_check(eaten.back() == food.id and feed.state == FeedController.State.IDLE, "termina de comer")
+		_check(is_equal_approx(needs.value(NeedsSystem.Need.HUNGER), 30.0 + food.nutrition), "comida alimenta")
 		_check(is_equal_approx(rig.get_bone(&"mouth").scale.y, 1.0), "boca volta ao normal")
+	needs.set_value(NeedsSystem.Need.HUNGER, 100.0)
+	await _drag_item(tray, tray.catalog.foods[3], screen * feed.mouth_point())
+	_check(eaten.size() == 6 and feed.state == FeedController.State.IDLE, "satisfeita recusa comida")
+	needs.set_value(NeedsSystem.Need.HUNGER, 50.0)
 	# Soltar longe não alimenta; cancelar no meio também não trava.
 	var slot := _slot_center(tray, tray.catalog.foods[1])
 	_send_touch(slot, true)
@@ -426,7 +570,7 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	_send_drag(screen * (feed.mouth_point() + Vector2(100, 20)) - ItemDrag.LIFT)
 	drag.cancel()
 	_check(feed.state == FeedController.State.IDLE and drag.item == null, "cancelar limpa o estado")
-	tray.show_foods(false)
+	tray.show_row(&"main")
 	await process_frame
 
 	# Beijos.

@@ -4,6 +4,8 @@ extends Node2D
 
 signal built
 
+const DEFAULT_OUTFIT := &"casual"
+
 @export var data: CharacterData
 
 var skeleton: Skeleton2D
@@ -41,6 +43,7 @@ func build(new_data: CharacterData) -> bool:
 		if not layer.variant_group.is_empty():
 			_meshes[layer.id].visible = not groups.has(layer.variant_group)
 			groups[layer.variant_group] = true
+	set_outfit(DEFAULT_OUTFIT)
 	built.emit()
 	return true
 
@@ -61,6 +64,12 @@ func get_pivot(id: StringName) -> Vector2:
 
 func get_tip(id: StringName) -> Vector2:
 	return _tips.get(id, Vector2.ZERO)
+
+
+func set_outfit(id: StringName) -> void:
+	for layer in data.layers:
+		if not layer.outfits.is_empty():
+			_meshes[layer.id].visible = layer.outfits.has(id)
 
 
 ## Mostra uma camada do grupo e esconde as outras.

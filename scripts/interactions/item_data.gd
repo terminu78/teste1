@@ -2,13 +2,14 @@ class_name ItemData
 extends Resource
 ## Um objeto que o jogador arrasta até a personagem.
 
-enum Kind { FOOD, DRINK, KISS, PILLOW }
+enum Kind { FOOD, DRINK, KISS, PILLOW, SPONGE, SHOWER }
 
 @export var id: StringName
 @export var kind := Kind.FOOD
 @export var texture: Texture2D
-## Quanto alimenta. Usado pelo sistema de necessidades (etapa 4).
+## Quanto enche a fome e a energia.
 @export_range(0, 100) var nutrition := 0
+@export_range(0, 100) var energy := 0
 @export var favorite := false
 
 

@@ -15,6 +15,8 @@ extends Resource
 @export var grid := Vector2i.ONE
 ## Camadas do mesmo grupo se alternam (por exemplo, bocas). A primeira começa visível.
 @export var variant_group: StringName
+## Roupas em que a camada aparece. Vazio = sempre.
+@export var outfits: Array[StringName] = []
 @export var bindings: Array[BoneBinding] = []
 
 

@@ -113,18 +113,19 @@ func _bone(id: String, parent: String, pivot: Vector2, tip := Vector2.ZERO, spri
 
 
 func _define_layers() -> void:
-	_layer("shadow", "", -10)
+	_layer("shadow", "", -10).outfits.assign(["casual"])
 	_layer("forearm_l", "forearm_l", 0)
 	_layer("hair_back", "head", 1, Vector2i(8, 10), [
 		_gradient("hair_r", _p(0, 195), _p(0, 285)), _gradient("hair_tip_r", _p(0, 270), _p(0, 355))])
 	_layer("arm_r", "arm_r", 4)
-	_layer("torso", "torso", 5, Vector2i(12, 14), [
-		_radial("bust_l", _p(522, 485), Vector2(82, 78) * SCALE), _radial("bust_r", _p(640, 478), Vector2(82, 78) * SCALE)])
-	_layer("feet", "body", 6)
+	for id: String in ["torso", "torso_bath"]:
+			_layer(id, "torso", 5, Vector2i(12, 14), [
+			_radial("bust_l", _p(522, 485), Vector2(82, 78) * SCALE), _radial("bust_r", _p(640, 478), Vector2(82, 78) * SCALE)]).outfits.assign(["bath"] if id == "torso_bath" else ["casual"])
+	_layer("feet", "body", 6).outfits.assign(["casual"])
 	_layer("jeans", "body", 8, Vector2i(8, 14), [
-		_radial("thigh_soft_l", _p(420, 800), Vector2(110, 160) * SCALE), _radial("thigh_soft_r", _p(645, 830), Vector2(80, 140) * SCALE)])
+		_radial("thigh_soft_l", _p(420, 800), Vector2(110, 160) * SCALE), _radial("thigh_soft_r", _p(645, 830), Vector2(80, 140) * SCALE)]).outfits.assign(["casual"])
 	_layer("chain", "body", 9, Vector2i(8, 8), [
-		_radial("chain", _p(452, 660), Vector2(100, 60) * SCALE), _gradient("pendant", _p(0, 664), _p(0, 690))])
+		_radial("chain", _p(452, 660), Vector2(100, 60) * SCALE), _gradient("pendant", _p(0, 664), _p(0, 690))]).outfits.assign(["casual"])
 	_layer("forearm_r", "forearm_r", 12)
 	var cheeks: Array = [_radial("cheek_l", _p(478, 305), Vector2(44, 44) * SCALE), _radial("cheek_r", _p(588, 285), Vector2(56, 56) * SCALE)]
 	_layer("head", "head", 14, Vector2i(12, 12), cheeks)
@@ -185,6 +186,9 @@ func _define_items() -> void:
 		_item("brigadeiro", ItemData.Kind.FOOD, 12, true), _item("water", ItemData.Kind.DRINK, 3, false)])
 	catalog.kiss = _item("lips", ItemData.Kind.KISS, 0, false)
 	catalog.pillow = _item("pillow", ItemData.Kind.PILLOW, 0, false)
+	catalog.sponge = _item("sponge", ItemData.Kind.SPONGE, 0, false)
+	catalog.shower = _item("shower", ItemData.Kind.SHOWER, 0, false)
+	catalog.foods[0].energy = 6
 	if ResourceSaver.save(catalog, "res://data/items/catalog.tres") != OK:
 		_failed = true
 
@@ -244,6 +248,7 @@ func _define_expressions(data: CharacterData) -> void:
 	_expression(data, "chewing", "mouth_chew", 0.5, 0, 0, 0.25, 0, 2)
 	_expression(data, "chewing_open", "mouth_chew_open", 0.5, 0, 0, 0.25, 0, 2)
 	_expression(data, "sipping", "mouth_chew_open", 0.72, 0, 0, 0.2, 0, 2)
+	_expression(data, "asleep", "mouth_sleepy", 1.0, 0, 0, 0.1, 0, 2)
 	_expression(data, "kissing", "mouth_kiss", 1.0, 0, 0, 1.0, 0, 1.8)
 	data.mood_expressions = {
 		MoodState.Mood.NEUTRAL: &"neutral", MoodState.Mood.HAPPY: &"cheerful",
@@ -284,6 +289,20 @@ func _define_reactions(data: CharacterData) -> void:
 		_rule("happy", "FACE", 2, ["face"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 	])
 	data.reactions.event_rules.assign([
+		_rule("cheerful", "BATH_START", 2, ["bath_start"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("laugh", "BATH_SOAPED", 1, ["bath_soaped"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "BATH_DONE", 2, ["bath_done"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("sleepy", "SLEEP_START", 2, ["sleep_start"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("sleepy", "SLEEP_WOKEN", 1, ["sleep_woken"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "SLEEP_RESTED", 1, ["sleep_rested"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("cheerful", "SLEEP_NOT_TIRED", 1, ["sleep_not_tired"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("shy", "EAT_FULL", 2, ["eat_full"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "HELLO", 3, ["hello"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "FIRST_HELLO", 1, ["first_hello"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("cheerful", "NEED_HUNGER", 2, ["need_hunger"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("teasing", "NEED_HYGIENE", 1, ["need_hygiene"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("sleepy", "NEED_ENERGY", 1, ["need_energy"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("shy", "NEED_CARE", 2, ["need_care"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 		_rule("teasing", "DODGE", 3, ["dodge"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 		_rule("laugh", "PILLOW", 3, ["pillow_hit"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 		_rule("teasing", "COUNTER", 2, ["pillow_counter"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),

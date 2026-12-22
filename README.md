@@ -29,6 +29,7 @@ Para rever a tela de idade, apague `settings.cfg` (Projeto > Abrir pasta de dado
 | `scripts/character` | Montagem, molas, animação e ajustes salvos |
 | `scripts/touch` | Zonas de toque e reconhecimento de gestos |
 | `scripts/reactions` | Humor, reações, expressões, olhar e gesto da mão |
+| `scripts/care` | Necessidades, banho, sono e sessão de jogo |
 | `scripts/interactions` | Comida, beijo, travesseiro, soquinho e efeitos |
 | `data/items` | Catálogo de itens arrastáveis |
 | `scripts/ui` | Tela de idade, HUD, tela de ajuste e enquadramento |
@@ -73,3 +74,14 @@ Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
 As falas ficam em `reactions.event_rules`, com o nome do evento em `zones`
 (por exemplo, `eat_coffee`). Os desenhos vêm de `tools/make_items.py`.
 Novas comidas entram em `data/items/catalog.tres`, sem mudar código.
+
+## Cuidados e save (etapa 4)
+- **Necessidades** (0 a 100): de cheia a vazia, fome leva 10 h, higiene 24 h,
+  energia 14 h e carinho 16 h (`scripts/care/needs_system.gd`). No zero, apenas param.
+- **Banho:** ensaboar com a esponja e enxaguar. A roupa troca pelo campo `outfits` das camadas.
+- **Sono:** recupera de 0 a 100 em 6 h, também com o jogo fechado.
+- **Save:** `user://save.json`, com versão, SHA-256, cópia `.bak` e valores validados.
+  Tempo fora do jogo limitado a 12 h; relógio atrasado conta como zero.
+  O checksum detecta arquivo corrompido, mas não impede trapaça: compras
+  precisam ser validadas em servidor.
+- O botão **+1 h** só existe na versão de teste.

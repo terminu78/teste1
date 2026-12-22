@@ -2,36 +2,50 @@ class_name ItemTray
 extends PanelContainer
 ## Barra de interações. Itens são arrastados; os demais botões, tocados.
 
-const SLOT := Vector2(132, 124)
+signal bath_pressed
+signal sleep_pressed
+
+const SLOT := Vector2(120, 124)
 
 @export var catalog: ItemCatalog
 @export var fist: FistBump
 
 var _slots: Dictionary[Button, ItemData] = {}
-var _main: HBoxContainer
-var _foods: HBoxContainer
+var _rows: Dictionary[StringName, HBoxContainer] = {}
 
 
 func _ready() -> void:
 	var stack := MarginContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(stack)
-	_main = _row(stack)
-	_foods = _row(stack)
-	_foods.visible = false
-	_button(_main, preload("res://art/items/cheese_bread.png"), "TRAY_FOOD").pressed.connect(show_foods.bind(true))
-	_slots[_button(_main, catalog.kiss.texture, "TRAY_KISS")] = catalog.kiss
-	_slots[_button(_main, catalog.pillow.texture, "TRAY_PILLOW")] = catalog.pillow
-	_button(_main, preload("res://art/items/fist.png"), "TRAY_FIST").pressed.connect(func() -> void: fist.ask())
+	for id: StringName in [&"main", &"food", &"bath", &"sleep"]:
+		_rows[id] = _row(stack)
+	_button(&"main", preload("res://art/items/cheese_bread.png"), "TRAY_FOOD").pressed.connect(show_row.bind(&"food"))
+	_slot(&"main", catalog.kiss, "TRAY_KISS")
+	_slot(&"main", catalog.pillow, "TRAY_PILLOW")
+	_button(&"main", preload("res://art/items/fist.png"), "TRAY_FIST").pressed.connect(func() -> void: fist.ask())
+	_button(&"main", preload("res://art/items/bath.png"), "TRAY_BATH").pressed.connect(bath_pressed.emit)
+	_button(&"main", preload("res://art/items/sleep.png"), "TRAY_SLEEP").pressed.connect(sleep_pressed.emit)
 	for food in catalog.foods:
-		_slots[_button(_foods, food.texture, "")] = food
-	var back := _button(_foods, null, "TRAY_BACK")
-	back.pressed.connect(show_foods.bind(false))
+		_slot(&"food", food, "")
+	_button(&"food", null, "TRAY_BACK").pressed.connect(show_row.bind(&"main"))
+	_slot(&"bath", catalog.sponge, "TRAY_SPONGE")
+	_slot(&"bath", catalog.shower, "TRAY_SHOWER")
+	_button(&"bath", null, "TRAY_BATH_END").pressed.connect(bath_pressed.emit)
+	_button(&"sleep", preload("res://art/items/wake.png"), "TRAY_WAKE").pressed.connect(sleep_pressed.emit)
+	show_row(&"main")
 
 
-func show_foods(on: bool) -> void:
-	_foods.visible = on
-	_main.visible = not on
+func show_row(id: StringName) -> void:
+	for key in _rows:
+		_rows[key].visible = key == id
+
+
+func current_row() -> StringName:
+	for key in _rows:
+		if _rows[key].visible:
+			return key
+	return &""
 
 
 ## Item arrastável sob o dedo, ou null.
@@ -47,13 +61,17 @@ func item_at(point: Vector2) -> ItemData:
 func _row(parent: Control) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override(&"separation", 12)
+	row.add_theme_constant_override(&"separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(row)
 	return row
 
 
-func _button(row: HBoxContainer, icon: Texture2D, text: String) -> Button:
+func _slot(row: StringName, item: ItemData, text: String) -> void:
+	_slots[_button(row, item.texture, text)] = item
+
+
+func _button(row: StringName, icon: Texture2D, text: String) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size = SLOT
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -64,6 +82,6 @@ func _button(row: HBoxContainer, icon: Texture2D, text: String) -> Button:
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override(&"font_size", 28)
-	row.add_child(button)
+	button.add_theme_font_size_override(&"font_size", 25)
+	_rows[row].add_child(button)
 	return button

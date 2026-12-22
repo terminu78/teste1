@@ -16,6 +16,14 @@ const ELLIPSE_POINTS := 14
 
 @export var rig: CharacterRig
 
+## Desligado enquanto ela dorme.
+var enabled := true:
+	set(value):
+		enabled = value
+		if not value:
+			cancel()
+## Abaixo deste Y, no espaço da personagem, algo tapa o toque (banheira).
+var lower_limit := INF
 var _recognizer := GestureRecognizer.new()
 var _query := PhysicsPointQueryParameters2D.new()
 var _zones: Dictionary[int, TouchZone] = {}
@@ -81,6 +89,8 @@ func _physics_process(_delta: float) -> void:
 
 ## Zona sob um ponto da tela, ou null.
 func zone_at(canvas_point: Vector2) -> TouchZone:
+	if not enabled or rig.to_local(canvas_point).y > lower_limit:
+		return null
 	_query.position = canvas_point
 	var best: TouchZone = null
 	for hit in rig.get_world_2d().direct_space_state.intersect_point(_query, 16):

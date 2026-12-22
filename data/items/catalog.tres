@@ -1,70 +1,87 @@
 [gd_resource type="Resource" script_class="ItemCatalog" format=3]
 
-[ext_resource type="Script" path="res://scripts/interactions/item_data.gd" id="1_n01iu"]
-[ext_resource type="Texture2D" path="res://art/items/coffee.png" id="2_crbdb"]
-[ext_resource type="Texture2D" path="res://art/items/cheese_bread.png" id="3_odksi"]
-[ext_resource type="Texture2D" path="res://art/items/salad.png" id="4_x15er"]
-[ext_resource type="Texture2D" path="res://art/items/pasta.png" id="5_ydbij"]
-[ext_resource type="Texture2D" path="res://art/items/brigadeiro.png" id="6_g124b"]
-[ext_resource type="Texture2D" path="res://art/items/water.png" id="7_k858r"]
-[ext_resource type="Texture2D" path="res://art/items/lips.png" id="8_s0cru"]
-[ext_resource type="Texture2D" path="res://art/items/pillow.png" id="9_3hsj6"]
-[ext_resource type="Script" path="res://scripts/interactions/item_catalog.gd" id="10_q3oin"]
-
-[sub_resource type="Resource" id="Resource_enmd0"]
-script = ExtResource("1_n01iu")
-id = &"coffee"
-kind = 1
-texture = ExtResource("2_crbdb")
-nutrition = 5
-favorite = true
-
-[sub_resource type="Resource" id="Resource_ud1ck"]
-script = ExtResource("1_n01iu")
-id = &"cheese_bread"
-texture = ExtResource("3_odksi")
-nutrition = 20
-
-[sub_resource type="Resource" id="Resource_du3vj"]
-script = ExtResource("1_n01iu")
-id = &"salad"
-texture = ExtResource("4_x15er")
-nutrition = 25
-
-[sub_resource type="Resource" id="Resource_s1jf3"]
-script = ExtResource("1_n01iu")
-id = &"pasta"
-texture = ExtResource("5_ydbij")
-nutrition = 40
+[ext_resource type="Script" path="res://scripts/interactions/item_data.gd" id="1_odksi"]
+[ext_resource type="Texture2D" path="res://art/items/coffee.png" id="2_x15er"]
+[ext_resource type="Texture2D" path="res://art/items/cheese_bread.png" id="3_ydbij"]
+[ext_resource type="Texture2D" path="res://art/items/salad.png" id="4_g124b"]
+[ext_resource type="Texture2D" path="res://art/items/pasta.png" id="5_k858r"]
+[ext_resource type="Texture2D" path="res://art/items/brigadeiro.png" id="6_s0cru"]
+[ext_resource type="Texture2D" path="res://art/items/water.png" id="7_3hsj6"]
+[ext_resource type="Texture2D" path="res://art/items/lips.png" id="8_q3oin"]
+[ext_resource type="Texture2D" path="res://art/items/pillow.png" id="9_enmd0"]
+[ext_resource type="Script" path="res://scripts/interactions/item_catalog.gd" id="10_ud1ck"]
+[ext_resource type="Texture2D" path="res://art/items/shower.png" id="11_du3vj"]
+[ext_resource type="Texture2D" path="res://art/items/sponge.png" id="12_s1jf3"]
 
 [sub_resource type="Resource" id="Resource_xscti"]
-script = ExtResource("1_n01iu")
-id = &"brigadeiro"
-texture = ExtResource("6_g124b")
-nutrition = 12
+script = ExtResource("1_odksi")
+id = &"coffee"
+kind = 1
+texture = ExtResource("2_x15er")
+nutrition = 5
+energy = 6
 favorite = true
 
 [sub_resource type="Resource" id="Resource_wml6m"]
-script = ExtResource("1_n01iu")
-id = &"water"
-kind = 1
-texture = ExtResource("7_k858r")
-nutrition = 3
+script = ExtResource("1_odksi")
+id = &"cheese_bread"
+texture = ExtResource("3_ydbij")
+nutrition = 20
 
 [sub_resource type="Resource" id="Resource_2bhyd"]
-script = ExtResource("1_n01iu")
-id = &"lips"
-kind = 2
-texture = ExtResource("8_s0cru")
+script = ExtResource("1_odksi")
+id = &"salad"
+texture = ExtResource("4_g124b")
+nutrition = 25
 
 [sub_resource type="Resource" id="Resource_u2arw"]
-script = ExtResource("1_n01iu")
+script = ExtResource("1_odksi")
+id = &"pasta"
+texture = ExtResource("5_k858r")
+nutrition = 40
+
+[sub_resource type="Resource" id="Resource_g4h0i"]
+script = ExtResource("1_odksi")
+id = &"brigadeiro"
+texture = ExtResource("6_s0cru")
+nutrition = 12
+favorite = true
+
+[sub_resource type="Resource" id="Resource_1mguq"]
+script = ExtResource("1_odksi")
+id = &"water"
+kind = 1
+texture = ExtResource("7_3hsj6")
+nutrition = 3
+
+[sub_resource type="Resource" id="Resource_0vcg8"]
+script = ExtResource("1_odksi")
+id = &"lips"
+kind = 2
+texture = ExtResource("8_q3oin")
+
+[sub_resource type="Resource" id="Resource_0on6y"]
+script = ExtResource("1_odksi")
 id = &"pillow"
 kind = 3
-texture = ExtResource("9_3hsj6")
+texture = ExtResource("9_enmd0")
+
+[sub_resource type="Resource" id="Resource_b7d3v"]
+script = ExtResource("1_odksi")
+id = &"shower"
+kind = 5
+texture = ExtResource("11_du3vj")
+
+[sub_resource type="Resource" id="Resource_fxc1e"]
+script = ExtResource("1_odksi")
+id = &"sponge"
+kind = 4
+texture = ExtResource("12_s1jf3")
 
 [resource]
-script = ExtResource("10_q3oin")
-foods = Array[ExtResource("1_n01iu")]([SubResource("Resource_enmd0"), SubResource("Resource_ud1ck"), SubResource("Resource_du3vj"), SubResource("Resource_s1jf3"), SubResource("Resource_xscti"), SubResource("Resource_wml6m")])
-kiss = SubResource("Resource_2bhyd")
-pillow = SubResource("Resource_u2arw")
+script = ExtResource("10_ud1ck")
+foods = Array[ExtResource("1_odksi")]([SubResource("Resource_xscti"), SubResource("Resource_wml6m"), SubResource("Resource_2bhyd"), SubResource("Resource_u2arw"), SubResource("Resource_g4h0i"), SubResource("Resource_1mguq")])
+kiss = SubResource("Resource_0vcg8")
+pillow = SubResource("Resource_0on6y")
+sponge = SubResource("Resource_fxc1e")
+shower = SubResource("Resource_b7d3v")

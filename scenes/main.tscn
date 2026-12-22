@@ -22,6 +22,13 @@
 [ext_resource type="Script" path="res://scripts/interactions/item_drag.gd" id="26"]
 [ext_resource type="Script" path="res://scripts/ui/item_tray.gd" id="27"]
 [ext_resource type="Resource" path="res://data/items/catalog.tres" id="30"]
+[ext_resource type="Script" path="res://scripts/care/needs_system.gd" id="40"]
+[ext_resource type="Script" path="res://scripts/care/bath_controller.gd" id="41"]
+[ext_resource type="Script" path="res://scripts/care/sleep_controller.gd" id="42"]
+[ext_resource type="Script" path="res://scripts/care/game_session.gd" id="43"]
+[ext_resource type="Script" path="res://scripts/ui/needs_panel.gd" id="44"]
+[ext_resource type="Texture2D" path="res://art/items/bathtub.png" id="50"]
+[ext_resource type="Texture2D" path="res://art/items/tile.png" id="51"]
 
 [sub_resource type="StyleBoxFlat" id="speech"]
 content_margin_left = 40.0
@@ -73,6 +80,26 @@ polygon = PackedVector2Array(247, 320, 263, 320, 263, 780, 247, 780)
 z_index = -47
 color = Color(0.6, 0.4, 0.62, 1)
 polygon = PackedVector2Array(190, 1640, 890, 1640, 1010, 1800, 70, 1800)
+
+[node name="Bathroom" type="Node2D" parent="Stage"]
+visible = false
+
+[node name="Tiles" type="Polygon2D" parent="Stage/Bathroom"]
+z_index = -45
+texture_repeat = 2
+texture = ExtResource("51")
+polygon = PackedVector2Array(-1000, -1500, 2080, -1500, 2080, 1455, -1000, 1455)
+
+[node name="Tub" type="Sprite2D" parent="Stage/Bathroom"]
+z_index = 45
+position = Vector2(540, 1470)
+texture = ExtResource("50")
+
+[node name="Night" type="Polygon2D" parent="Stage"]
+modulate = Color(1, 1, 1, 0)
+z_index = 55
+color = Color(0.05, 0.03, 0.16, 1)
+polygon = PackedVector2Array(-1000, -1500, 2080, -1500, 2080, 2100, -1000, 2100)
 
 [node name="Character" type="Node2D" parent="Stage"]
 position = Vector2(540, 1740)
@@ -137,8 +164,9 @@ idle = NodePath("../IdleAnimator")
 springs = NodePath("../SpringSystem")
 reactions = NodePath("../ReactionSystem")
 
-[node name="FeedController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "drag", "expressions", "look", "reactions", "springs", "effects", "sprite")]
+[node name="FeedController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "drag", "expressions", "look", "reactions", "springs", "effects", "sprite", "needs")]
 script = ExtResource("21")
+needs = NodePath("../NeedsSystem")
 rig = NodePath("..")
 drag = NodePath("../../../Interface/ItemDrag")
 expressions = NodePath("../ExpressionController")
@@ -177,9 +205,48 @@ arm = NodePath("../ArmGesture")
 reactions = NodePath("../ReactionSystem")
 effects = NodePath("../Effects")
 
+[node name="NeedsSystem" type="Node" parent="Stage/Character"]
+script = ExtResource("40")
+
+[node name="BathController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "drag", "touch", "tray", "needs", "reactions", "effects", "scenery")]
+script = ExtResource("41")
+rig = NodePath("..")
+drag = NodePath("../../../Interface/ItemDrag")
+touch = NodePath("../TouchSystem")
+tray = NodePath("../../../Interface/HUD/Tray")
+needs = NodePath("../NeedsSystem")
+reactions = NodePath("../ReactionSystem")
+effects = NodePath("../Effects")
+scenery = NodePath("../../Bathroom")
+
+[node name="SleepController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "needs", "touch", "tray", "expressions", "reactions", "effects", "night")]
+script = ExtResource("42")
+rig = NodePath("..")
+needs = NodePath("../NeedsSystem")
+touch = NodePath("../TouchSystem")
+tray = NodePath("../../../Interface/HUD/Tray")
+expressions = NodePath("../ExpressionController")
+reactions = NodePath("../ReactionSystem")
+effects = NodePath("../Effects")
+night = NodePath("../../Night")
+
+[node name="GameSession" type="Node" parent="Stage/Character" node_paths=PackedStringArray("needs", "mood", "touch", "feed", "kiss", "pillow", "fist", "bath", "sleep", "tray", "reactions")]
+script = ExtResource("43")
+needs = NodePath("../NeedsSystem")
+mood = NodePath("../MoodState")
+touch = NodePath("../TouchSystem")
+feed = NodePath("../FeedController")
+kiss = NodePath("../KissController")
+pillow = NodePath("../PillowController")
+fist = NodePath("../FistBump")
+bath = NodePath("../BathController")
+sleep = NodePath("../SleepController")
+tray = NodePath("../../../Interface/HUD/Tray")
+reactions = NodePath("../ReactionSystem")
+
 [node name="Interface" type="CanvasLayer" parent="."]
 
-[node name="HUD" type="Control" parent="Interface" node_paths=PackedStringArray("rig", "springs", "idle", "mood", "stage")]
+[node name="HUD" type="Control" parent="Interface" node_paths=PackedStringArray("rig", "springs", "idle", "mood", "stage", "needs")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -191,6 +258,7 @@ springs = NodePath("../../Stage/Character/SpringSystem")
 idle = NodePath("../../Stage/Character/IdleAnimator")
 mood = NodePath("../../Stage/Character/MoodState")
 stage = NodePath("../../Stage")
+needs = NodePath("../../Stage/Character/NeedsSystem")
 
 [node name="Top" type="HBoxContainer" parent="Interface/HUD"]
 layout_mode = 1
@@ -260,6 +328,24 @@ auto_translate_mode = 2
 custom_minimum_size = Vector2(220, 84)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
+
+[node name="Hour" type="Button" parent="Interface/HUD/Debug"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(220, 84)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "+1 h"
+
+[node name="Needs" type="VBoxContainer" parent="Interface/HUD" node_paths=PackedStringArray("needs")]
+script = ExtResource("44")
+layout_mode = 0
+offset_left = 30.0
+offset_top = 212.0
+offset_right = 230.0
+offset_bottom = 430.0
+mouse_filter = 2
+needs = NodePath("../../../Stage/Character/NeedsSystem")
 
 [node name="Speech" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("reactions")]
 layout_mode = 1

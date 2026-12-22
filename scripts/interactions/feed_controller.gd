@@ -4,6 +4,9 @@ extends Node
 
 signal eaten(item: ItemData)
 
+## Acima disto ela agradece e recusa comida; bebida sempre cabe.
+const FULL_ABOVE := 97.0
+
 enum State { IDLE, OFFER, BITE, CHEW, SIP }
 
 const OPEN_START := 420.0
@@ -21,6 +24,7 @@ const SIP_TIME := 1.2
 @export var look: LookController
 @export var reactions: ReactionSystem
 @export var springs: SpringSystem
+@export var needs: NeedsSystem
 @export var effects: Effects
 ## Comida em cena, depois que o jogador solta.
 @export var sprite: Sprite2D
@@ -57,12 +61,16 @@ func mouth_point() -> Vector2:
 	return rig.to_local(_mouth.global_position)
 
 
+func _is_too_full(item: ItemData) -> bool:
+	return item.kind == ItemData.Kind.FOOD and needs.value(NeedsSystem.Need.HUNGER) > FULL_ABOVE
+
+
 func _is_edible(item: ItemData) -> bool:
 	return item.kind == ItemData.Kind.FOOD or item.kind == ItemData.Kind.DRINK
 
 
 func _on_started(item: ItemData) -> void:
-	if _is_edible(item) and state == State.IDLE:
+	if _is_edible(item) and state == State.IDLE and not _is_too_full(item):
 		state = State.OFFER
 		openness = 0.0
 		_open_target = 0.0
@@ -81,9 +89,14 @@ func _on_moved(item: ItemData, point: Vector2, _velocity: Vector2) -> void:
 
 func _on_dropped(item: ItemData, point: Vector2, _velocity: Vector2) -> void:
 	look.release()
-	if state != State.OFFER or not _is_edible(item):
+	if not _is_edible(item):
 		return
-	if point.distance_to(mouth_point()) <= EAT_RADIUS:
+	var close := point.distance_to(mouth_point()) <= EAT_RADIUS
+	if state != State.OFFER:
+		if close and state == State.IDLE:
+			reactions.trigger(&"eat_full")
+		return
+	if close:
 		_eat(item, point)
 	else:
 		_stop_offer()

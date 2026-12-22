@@ -6,6 +6,8 @@ const KINDS: Dictionary[StringName, Texture2D] = {
 	&"heart": preload("res://art/items/heart.png"),
 	&"star": preload("res://art/items/star.png"),
 	&"feather": preload("res://art/items/feather.png"),
+	&"drop": preload("res://art/items/drop.png"),
+	&"zzz": preload("res://art/items/zzz.png"),
 	&"crumb": preload("res://art/items/crumb.png"),
 }
 
@@ -30,7 +32,15 @@ func _ready() -> void:
 		particles.angular_velocity_max = 160.0
 		particles.scale_amount_min = 0.7
 		particles.scale_amount_max = 1.2
-		particles.gravity = Vector2(0, -60) if kind == &"heart" else Vector2(0, 420)
+		particles.gravity = Vector2(0, -60) if kind == &"heart" or kind == &"zzz" else Vector2(0, 420)
+		if kind == &"zzz":
+			particles.amount = 3
+			particles.lifetime = 2.2
+			particles.spread = 20.0
+			particles.explosiveness = 0.0
+			particles.initial_velocity_max = 140.0
+			particles.angular_velocity_min = -20.0
+			particles.angular_velocity_max = 20.0
 		var fade := Gradient.new()
 		fade.set_color(0, Color.WHITE)
 		fade.set_color(1, Color(1, 1, 1, 0))

@@ -227,6 +227,17 @@ torso_zone = poly([(474, 339), (534, 341), (537, 366), (565, 358), (592, 368), (
                    (448, 505), (440, 455), (430, 440), (450, 380), (430, 348), (452, 350), (472, 361)]) > 0.5
 torso.paste(torso_zone & ~right_mask & ~((yy < 357) & purple)).save("torso")
 
+# Maiô fechado para o banho: mesma silhueta, sem pele no colo e na barriga.
+bath = Layer()
+bath.color, bath.alpha = torso.color.copy(), torso.alpha.copy()
+fabric = np.full((H, W, 3), DARK, np.float32)
+warm = (bath.color[..., 0] - bath.color[..., 2] > 16) & (yy > 383) & (bath.alpha > 0)
+neck_chain = (xx > 508) & (xx < 545) & (yy > 383) & (yy < 404)
+inside = dilate(warm | neck_chain, 3) & (yy > 383) & (bath.alpha > 0.99) & ~dilate(bath.alpha < 0.5, 7)
+bath.color = np.where(inside[..., None], fabric, bath.color)
+bath.color = np.where((warm & ~inside)[..., None], np.float32(INK), bath.color)
+bath.save("torso_bath")
+
 # --- Braço levantado ---------------------------------------------------------
 crease = [(308, 268), (330, 283), (419, 344)]
 upper_l = Layer()

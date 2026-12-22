@@ -122,3 +122,31 @@ TRAY_KISS,Beijo,Kiss
 TRAY_PILLOW,Travesseiro,Pillow
 TRAY_FIST,Soquinho,Fist bump
 TRAY_BACK,Voltar,Back
+LINE_BATH_START_1,"Banho de espuma! Sem espiar, hein?","Bubble bath! No peeking, okay?"
+LINE_BATH_START_2,"Água quentinha... agora sim.","Warm water... now we are talking."
+LINE_BATH_SOAPED_1,"Virei um algodão-doce gótico. Hora do enxágue!","I am a gothic cotton candy. Time to rinse!"
+LINE_BATH_DONE_1,"Limpinha e cheirosa!","Squeaky clean and smelling great!"
+LINE_BATH_DONE_2,"Pele macia, humor renovado.","Soft skin, fresh mood."
+LINE_SLEEP_START_1,"Boa noite... sonha comigo?","Good night... dream of me?"
+LINE_SLEEP_START_2,"Só vou fechar os olhos um pouquinho...","Just closing my eyes for a bit..."
+LINE_SLEEP_WOKEN_1,"Hmm... já? Eu estava num sonho tão bom.","Mmm... already? I was having such a nice dream."
+LINE_SLEEP_RESTED_1,"Bom dia! Dormi como uma vampira.","Good morning! I slept like a vampire."
+LINE_SLEEP_NOT_TIRED_1,"Ainda estou cheia de energia. Vamos aproveitar!","I am still full of energy. Let us enjoy it!"
+LINE_EAT_FULL_1,"Estou satisfeita, mas obrigada pelo carinho.","I am full, but thank you, sweetie."
+LINE_EAT_FULL_2,"Não cabe mais nada! Guarda para depois?","No room left! Save it for later?"
+LINE_HELLO_1,"Oi! Que bom te ver.","Hi! Good to see you."
+LINE_HELLO_2,"Você chegou na hora certa.","You are right on time."
+LINE_HELLO_3,"Ei, pensei em você agora há pouco.","Hey, I was just thinking about you."
+LINE_FIRST_HELLO_1,"Oi, eu sou a Letícia. Prazer!","Hi, I am Letícia. Nice to meet you!"
+LINE_NEED_HUNGER_1,"Um lanchinho agora cairia bem.","A little snack would be nice now."
+LINE_NEED_HUNGER_2,"Que tal um pão de queijo a dois?","How about cheese bread for two?"
+LINE_NEED_HYGIENE_1,"Estou sonhando com um banho de espuma.","I am dreaming of a bubble bath."
+LINE_NEED_ENERGY_1,"Bateu um soninho... apaga a luz para mim?","Feeling sleepy... get the light for me?"
+LINE_NEED_CARE_1,"Tem um cafuné sobrando por aí?","Got any spare head rubs?"
+LINE_NEED_CARE_2,"Vem cá, fica um pouco comigo.","Come here, stay with me for a while."
+TRAY_BATH,Banho,Bath
+TRAY_SLEEP,Dormir,Sleep
+TRAY_WAKE,Acordar,Wake up
+TRAY_SPONGE,Esponja,Sponge
+TRAY_SHOWER,Enxaguar,Rinse
+TRAY_BATH_END,Sair do banho,Leave bath
