@@ -17,6 +17,7 @@ const SCALE := 1.08
 var _data := CharacterData.new()
 var _positions: Dictionary
 var _springs: Dictionary[String, SpringProfile] = {}
+var _pose_positions := {}
 var _failed := false
 
 
@@ -34,6 +35,7 @@ func _initialize() -> void:
 	_define_expressions(_data)
 	_define_reactions(_data)
 	_data.fist_point = _p(770, 345)
+	_define_poses()
 	_define_items()
 	var errors := _data.validate()
 	var error := ResourceSaver.save(_data, OUTPUT) if errors.is_empty() else ERR_INVALID_DATA
@@ -177,6 +179,52 @@ func _gradient(bone: String, start: Vector2, end: Vector2) -> BoneBinding:
 	return binding
 
 
+func _define_poses() -> void:
+	const R := PoseLayer.Role
+	_data.poses[&"back"] = _pose("back", Vector2(576, 1403), SCALE, 1.0, [
+		_pose_layer("back_shadow", R.GROUND, 0, Vector2(576, 1402)),
+		_pose_layer("back_body", R.BODY, 10, Vector2(560, 1403)),
+		_pose_layer("back_hair", R.SWAY, 20, Vector2(546, 110), 0.7)])
+	var left := _pose_layer("split_leg_l", R.LEG, 8, Vector2(752, 704), -80.0)
+	left.foot = Vector2(12, 806)
+	var right := _pose_layer("split_leg_r", R.LEG, 7, Vector2(958, 712), 80.0)
+	right.foot = Vector2(1582, 806)
+	var chain := _pose_layer("split_chain", R.SWAY, 12, Vector2(790, 625), 0.5)
+	chain.standing_degrees = -24.0
+	_data.poses[&"split"] = _pose("split", Vector2(800, 820), 0.95, 0.68, [
+		_pose_layer("split_shadow", R.GROUND, 0, Vector2(800, 806)), right, left,
+		chain,
+		_pose_layer("split_body", R.BODY, 14, Vector2(870, 850)),
+		_pose_layer("split_head", R.SWAY, 16, Vector2(815, 350), 1.0),
+		_pose_layer("split_lids", R.LIDS, 17, Vector2(815, 350), 0.0, "split_head")])
+
+
+func _pose(id: String, origin: Vector2, scale: float, zoom: float, layers: Array) -> PoseData:
+	var pose := PoseData.new()
+	pose.id = id
+	pose.origin = origin
+	pose.scale = scale
+	pose.camera_zoom = zoom
+	pose.layers.assign(layers)
+	return pose
+
+
+func _pose_layer(id: String, role: PoseLayer.Role, order: int, pivot: Vector2, degrees := 0.0, parent := "") -> PoseLayer:
+	const POSES := "res://art/leticia_poses/"
+	if _pose_positions.is_empty():
+		_pose_positions = JSON.parse_string(FileAccess.get_file_as_string(POSES + "layers.json"))
+	var layer := PoseLayer.new()
+	layer.id = id
+	layer.texture = load(POSES + id + ".png")
+	layer.offset = Vector2(_pose_positions[id][0], _pose_positions[id][1])
+	layer.role = role
+	layer.draw_order = order
+	layer.pivot = pivot
+	layer.degrees = degrees
+	layer.parent_id = parent
+	return layer
+
+
 func _define_items() -> void:
 	var catalog := ItemCatalog.new()
 	# nutrição e se é favorita
@@ -289,6 +337,15 @@ func _define_reactions(data: CharacterData) -> void:
 		_rule("happy", "FACE", 2, ["face"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 	])
 	data.reactions.event_rules.assign([
+		_rule("teasing", "POSE_BACK", 2, ["pose_back"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("cheerful", "POSE_FRONT", 1, ["pose_front"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("teasing", "POSE_BACK_TOUCHED", 2, ["pose_back_touched"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("content", "STRETCH", 2, ["stretch"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("sleepy", "STRETCH_TIRED", 1, ["stretch_tired"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("shy", "SPLIT_LOCKED", 1, ["split_locked"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("laugh", "SPLIT_UNLOCKED", 1, ["split_unlocked"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("content", "SPLIT_START", 2, ["split_start"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("cheerful", "SPLIT_END", 1, ["split_end"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 		_rule("cheerful", "BATH_START", 2, ["bath_start"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 		_rule("laugh", "BATH_SOAPED", 1, ["bath_soaped"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
 		_rule("happy", "BATH_DONE", 2, ["bath_done"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),

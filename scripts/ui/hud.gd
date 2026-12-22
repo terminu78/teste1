@@ -5,6 +5,7 @@ extends Control
 @export var idle: IdleAnimator
 @export var mood: MoodState
 @export var needs: NeedsSystem
+@export var agility: AgilitySystem
 @export var stage: StageLayout
 
 @onready var _name: Label = %CharacterName
@@ -49,6 +50,7 @@ func _create_mood_controls() -> void:
 		mood.base_mood = wrapi(mood.base_mood + 1, 0, MoodState.Mood.ANNOYED) as MoodState.Mood)
 	%Affection.pressed.connect(func() -> void:
 		mood.affection = 90.0 if mood.affection < 60.0 and mood.affection >= 50.0 else (50.0 if mood.affection < 50.0 else 20.0))
+	%Agility.pressed.connect(func() -> void: agility.add(25.0))
 	%Hour.pressed.connect(func() -> void: needs.advance(NeedsSystem.HOUR))
 	mood.changed.connect(_show_mood)
 	_show_mood()

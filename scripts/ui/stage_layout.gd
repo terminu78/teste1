@@ -6,6 +6,9 @@ const BASE_SIZE := Vector2(1080, 1920)
 ## Faixa vertical que precisa continuar visível quando um painel cobre a parte de baixo.
 const FOCUS_TOP := 210.0
 const FOCUS_BOTTOM := 1790.0
+## Onde os pés ficam no cenário e quanto sobem na tela por unidade de afastamento.
+const FEET := Vector2(540, 1740)
+const ZOOM_LIFT := 850.0
 const SHAKE_TIME := 0.35
 const SHAKE_PIXELS := 14.0
 
@@ -15,6 +18,12 @@ var bottom_inset := 0.0:
 		bottom_inset = value
 		_layout()
 
+
+## Afastamento da câmera, com o chão subindo para caber acima da barra e das falas.
+var zoom := 1.0:
+	set(value):
+		zoom = clampf(value, 0.3, 1.0)
+		_layout()
 
 var _shake := 0.0
 
@@ -47,6 +56,9 @@ func _layout() -> void:
 	if bottom_inset <= 0.0:
 		scale = Vector2.ONE
 		position = Vector2((view.x - BASE_SIZE.x) * 0.5, view.y - BASE_SIZE.y)
+		if zoom < 1.0:
+			position += FEET * (1.0 - zoom) - Vector2(0, ZOOM_LIFT * (1.0 - zoom))
+			scale = Vector2.ONE * zoom
 		return
 	var factor := clampf((view.y - bottom_inset - FOCUS_TOP) / (FOCUS_BOTTOM - FOCUS_TOP), 0.3, 1.0)
 	scale = Vector2.ONE * factor

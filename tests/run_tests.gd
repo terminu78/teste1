@@ -105,6 +105,7 @@ func _test_character() -> void:
 	await _test_touch(main, rig, system)
 	await _test_items(main, rig)
 	await _test_care(main, rig)
+	await _test_poses(main, rig)
 	_test_rebuild(rig, system)
 	main.queue_free()
 	await process_frame
@@ -428,7 +429,7 @@ func _test_needs() -> void:
 func _test_save() -> void:
 	var saves := _saves()
 	_check(saves.load_game().saved_at == 0, "sem arquivo: jogo novo")
-	var data := {"saved_at": 1000, "needs": {"hunger": 33.0, "hygiene": 44.0, "energy": 55.0, "care": 66.0}, "affection": 71.0, "coins": 9, "sleeping": true}
+	var data := {"saved_at": 1000, "needs": {"hunger": 33.0, "hygiene": 44.0, "energy": 55.0, "care": 66.0}, "affection": 71.0, "agility": 35.0, "coins": 9, "sleeping": true}
 	_check(saves.save_game(data) == OK and saves.load_game() == data, "salva e recarrega")
 	data.coins = 10
 	saves.save_game(data)
@@ -445,6 +446,72 @@ func _test_save() -> void:
 	_check(clean.needs == {"hunger": 100.0, "hygiene": 0.0, "energy": 70.0, "care": 70.0} and clean.coins == 0 and clean.affection == 20.0 and not clean.sleeping and clean.saved_at == 0 and not clean.has("extra"), "valores fora da faixa são corrigidos")
 	_check(saves.offline_seconds(1000, 500) == 0 and saves.offline_seconds(1000, 1600) == 600 and saves.offline_seconds(1000, 9999999) == 43200 and saves.offline_seconds(0, 9999) == 0, "relógio adulterado")
 	_clear_saves()
+
+
+func _test_poses(main: Node, rig: CharacterRig) -> void:
+	const STEP := 1.0 / 60.0
+	var poses: PoseController = rig.get_node("PoseController")
+	var agility: AgilitySystem = rig.get_node("AgilitySystem")
+	var needs: NeedsSystem = rig.get_node("NeedsSystem")
+	var touch: TouchSystem = rig.get_node("TouchSystem")
+	var tray: ItemTray = main.get_node("Interface/HUD/Tray")
+	var stage: StageLayout = main.get_node("Stage")
+	var puppet := poses.puppet
+	# Encerra o tremor do teste do travesseiro.
+	stage._shake = 0.0
+	stage._process(0.0)
+	var home := stage.position
+	poses.set_physics_process(false)
+	tray.show_row(&"pose")
+	# De costas e de volta.
+	tray.pose_pressed.emit(&"turn")
+	_check(poses.moving and not touch.enabled and not poses.go(&"split"), "uma transição por vez")
+	poses._tween.custom_step(5.0)
+	_check(poses.current == &"back" and puppet.visible and not rig.visible and is_equal_approx(puppet.scale.x, puppet.pose.scale), "vira de costas")
+	_check(not rig.get_node("BathController").active and rig.get_node("GameSession")._is_busy(), "outros cuidados esperam")
+	puppet.kick(9999.0)
+	for i in 600:
+		puppet._physics_process(STEP)
+	_check(absf(puppet._hair) < 0.1, "cabelo estabiliza")
+	_send_touch(Vector2(540, 900), true)
+	_send_touch(Vector2(540, 900), false)
+	poses._tween.custom_step(5.0)
+	_check(poses.current == &"" and rig.visible and rig.scale == Vector2.ONE and touch.enabled and puppet.pose == null, "tocar faz virar de frente")
+	# Agilidade.
+	agility.restore(0.0)
+	tray.pose_pressed.emit(&"split")
+	_check(poses.current == &"" and not poses.moving, "espacate começa bloqueado")
+	needs.set_value(NeedsSystem.Need.ENERGY, 10.0)
+	_check(not poses.stretch() and agility.value == 0.0, "cansada não alonga")
+	needs.set_value(NeedsSystem.Need.ENERGY, 100.0)
+	var unlocks: Array[bool] = []
+	agility.unlocked.connect(func() -> void: unlocks.append(true))
+	for round in 10:
+		_check(not agility.is_unlocked() and poses.stretch() and not poses.stretch(), "alongamento %d" % round)
+		for i in 200:
+			poses._physics_process(STEP)
+	_check(unlocks.size() == 1 and is_equal_approx(needs.value(NeedsSystem.Need.ENERGY), 50.0) and touch.enabled, "dez alongamentos liberam o espacate")
+	agility.add(NAN)
+	agility.add(50.0)
+	_check(agility.value == 100.0 and unlocks.size() == 1, "libera uma vez só")
+	_check(_saves().load_game().agility == 100.0, "agilidade fica salva")
+	# Espacate: pés no chão durante toda a descida.
+	tray.pose_pressed.emit(&"split")
+	poses._tween.custom_step(5.0)
+	_check(poses.current == &"split" and puppet.openness == 1.0 and is_equal_approx(stage.zoom, puppet.pose.camera_zoom), "faz o espacate")
+	for i in puppet.pose.layers.size():
+		var layer := puppet.pose.layers[i]
+		if layer.role != PoseLayer.Role.LEG:
+			continue
+		for step in 11:
+			puppet.openness = step / 10.0
+			var foot := puppet._nodes[i].transform * (layer.foot - layer.pivot)
+			_check(absf(foot.y - (layer.foot.y - puppet.pose.origin.y)) < 8.0, "pé no chão")
+		var tip := puppet.to_global(layer.foot - puppet.pose.origin)
+		_check(absf(tip.x - root.get_visible_rect().size.x * 0.5) < StageLayout.BASE_SIZE.x * 0.5, "espacate cabe na tela")
+	tray.pose_pressed.emit(&"leave")
+	poses._tween.custom_step(9.0)
+	_check(poses.current == &"" and stage.zoom == 1.0 and stage.position == home and tray.current_row() == &"main" and touch.enabled, "levanta e volta ao normal")
 
 
 func _test_care(main: Node, rig: CharacterRig) -> void:

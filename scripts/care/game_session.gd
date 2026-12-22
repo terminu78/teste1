@@ -26,6 +26,8 @@ const PLAY_CARE := 4.0
 @export var bath: BathController
 @export var sleep: SleepController
 @export var tray: ItemTray
+@export var poses: PoseController
+@export var agility: AgilitySystem
 @export var reactions: ReactionSystem
 
 ## Reservado para a loja (etapa 5).
@@ -43,6 +45,9 @@ func _ready() -> void:
 	fist.bumped.connect(func() -> void: needs.add(NeedsSystem.Need.CARE, PLAY_CARE))
 	pillow.countered.connect(func() -> void: needs.add(NeedsSystem.Need.CARE, PLAY_CARE))
 	bath.finished.connect(save)
+	reactions.dodged.connect(func(_direction: Vector2) -> void: agility.add(AgilitySystem.DODGE))
+	pillow.countered.connect(func() -> void: agility.add(AgilitySystem.PILLOW))
+	poses.stretched.connect(save)
 	tray.bath_pressed.connect(_toggle_bath)
 	tray.sleep_pressed.connect(_toggle_sleep)
 	_load.call_deferred()
@@ -67,6 +72,7 @@ func save() -> void:
 			"energy": needs.value(NeedsSystem.Need.ENERGY), "care": needs.value(NeedsSystem.Need.CARE),
 		},
 		"affection": mood.affection,
+		"agility": agility.value,
 		"coins": coins,
 		"sleeping": needs.sleeping,
 	})
@@ -84,6 +90,7 @@ func _load() -> void:
 		needs.set_value(need, data.needs[String(NeedsSystem.KEYS[need])])
 	mood.affection = data.affection
 	coins = data.coins
+	agility.restore(data.agility)
 	_saved_at = data.saved_at
 	if data.sleeping:
 		sleep.start(false)
@@ -117,7 +124,7 @@ func _process(delta: float) -> void:
 
 
 func _is_busy() -> bool:
-	return bath.active or sleep.active or feed.state != FeedController.State.IDLE \
+	return poses.is_busy() or bath.active or sleep.active or feed.state != FeedController.State.IDLE \
 		or pillow.is_countering() or fist.is_waiting()
 
 

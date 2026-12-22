@@ -18,6 +18,8 @@ const MAX_VERTICES := 1500
 @export var reactions: ReactionSet
 ## Onde ela segura a mão para o soquinho.
 @export var fist_point := Vector2.ZERO
+## Poses desenhadas à parte: "back" e "split".
+@export var poses: Dictionary[StringName, PoseData] = {}
 
 
 func vertex_count() -> int:

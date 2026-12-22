@@ -29,6 +29,9 @@
 [ext_resource type="Script" path="res://scripts/ui/needs_panel.gd" id="44"]
 [ext_resource type="Texture2D" path="res://art/items/bathtub.png" id="50"]
 [ext_resource type="Texture2D" path="res://art/items/tile.png" id="51"]
+[ext_resource type="Script" path="res://scripts/poses/pose_puppet.gd" id="60"]
+[ext_resource type="Script" path="res://scripts/poses/pose_controller.gd" id="61"]
+[ext_resource type="Script" path="res://scripts/poses/agility_system.gd" id="62"]
 
 [sub_resource type="StyleBoxFlat" id="speech"]
 content_margin_left = 40.0
@@ -54,7 +57,7 @@ polygon = PackedVector2Array(-1000, -1500, 2080, -1500, 2080, 1500, -1000, 1500)
 [node name="Floor" type="Polygon2D" parent="Stage"]
 z_index = -49
 color = Color(0.45, 0.29, 0.27, 1)
-polygon = PackedVector2Array(-1000, 1480, 2080, 1480, 2080, 2100, -1000, 2100)
+polygon = PackedVector2Array(-1000, 1480, 2080, 1480, 2080, 3200, -1000, 3200)
 
 [node name="Skirting" type="Polygon2D" parent="Stage"]
 z_index = -48
@@ -100,6 +103,10 @@ modulate = Color(1, 1, 1, 0)
 z_index = 55
 color = Color(0.05, 0.03, 0.16, 1)
 polygon = PackedVector2Array(-1000, -1500, 2080, -1500, 2080, 2100, -1000, 2100)
+
+[node name="PosePuppet" type="Node2D" parent="Stage"]
+script = ExtResource("60")
+position = Vector2(540, 1740)
 
 [node name="Character" type="Node2D" parent="Stage"]
 position = Vector2(540, 1740)
@@ -230,7 +237,23 @@ reactions = NodePath("../ReactionSystem")
 effects = NodePath("../Effects")
 night = NodePath("../../Night")
 
-[node name="GameSession" type="Node" parent="Stage/Character" node_paths=PackedStringArray("needs", "mood", "touch", "feed", "kiss", "pillow", "fist", "bath", "sleep", "tray", "reactions")]
+[node name="AgilitySystem" type="Node" parent="Stage/Character"]
+script = ExtResource("62")
+
+[node name="PoseController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "puppet", "idle", "touch", "tray", "needs", "agility", "reactions", "effects", "stage")]
+script = ExtResource("61")
+rig = NodePath("..")
+puppet = NodePath("../../PosePuppet")
+idle = NodePath("../IdleAnimator")
+touch = NodePath("../TouchSystem")
+tray = NodePath("../../../Interface/HUD/Tray")
+needs = NodePath("../NeedsSystem")
+agility = NodePath("../AgilitySystem")
+reactions = NodePath("../ReactionSystem")
+effects = NodePath("../Effects")
+stage = NodePath("../..")
+
+[node name="GameSession" type="Node" parent="Stage/Character" node_paths=PackedStringArray("poses", "agility", "needs", "mood", "touch", "feed", "kiss", "pillow", "fist", "bath", "sleep", "tray", "reactions")]
 script = ExtResource("43")
 needs = NodePath("../NeedsSystem")
 mood = NodePath("../MoodState")
@@ -243,10 +266,12 @@ bath = NodePath("../BathController")
 sleep = NodePath("../SleepController")
 tray = NodePath("../../../Interface/HUD/Tray")
 reactions = NodePath("../ReactionSystem")
+poses = NodePath("../PoseController")
+agility = NodePath("../AgilitySystem")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 
-[node name="HUD" type="Control" parent="Interface" node_paths=PackedStringArray("rig", "springs", "idle", "mood", "stage", "needs")]
+[node name="HUD" type="Control" parent="Interface" node_paths=PackedStringArray("rig", "springs", "idle", "mood", "stage", "needs", "agility")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -259,6 +284,7 @@ idle = NodePath("../../Stage/Character/IdleAnimator")
 mood = NodePath("../../Stage/Character/MoodState")
 stage = NodePath("../../Stage")
 needs = NodePath("../../Stage/Character/NeedsSystem")
+agility = NodePath("../../Stage/Character/AgilitySystem")
 
 [node name="Top" type="HBoxContainer" parent="Interface/HUD"]
 layout_mode = 1
@@ -336,6 +362,14 @@ custom_minimum_size = Vector2(220, 84)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "+1 h"
+
+[node name="Agility" type="Button" parent="Interface/HUD/Debug"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(220, 84)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "+25 agil."
 
 [node name="Needs" type="VBoxContainer" parent="Interface/HUD" node_paths=PackedStringArray("needs")]
 script = ExtResource("44")

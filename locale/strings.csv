@@ -150,3 +150,20 @@ TRAY_WAKE,Acordar,Wake up
 TRAY_SPONGE,Esponja,Sponge
 TRAY_SHOWER,Enxaguar,Rinse
 TRAY_BATH_END,Sair do banho,Leave bath
+LINE_POSE_BACK_1,"Assim? Aproveita e repara no corte novo do cabelo.","Like this? Check out my new haircut while you are at it."
+LINE_POSE_BACK_2,"Foto de costas é muito gótico, admite.","A photo from behind is very goth, admit it."
+LINE_POSE_FRONT_1,"Voltei! Sentiu falta do meu rosto?","I am back! Missed my face?"
+LINE_POSE_BACK_TOUCHED_1,"Me chamou? Então fala olhando nos meus olhos.","You called? Then look me in the eyes."
+LINE_POSE_BACK_TOUCHED_2,"Ei, cutucar pelas costas não vale!","Hey, poking from behind is cheating!"
+LINE_STRETCH_1,"Um lado... agora o outro.","One side... now the other."
+LINE_STRETCH_2,"Ai, estalou tudo. Que delícia de alongamento.","Oof, everything popped. What a good stretch."
+LINE_STRETCH_TIRED_1,"Sem energia para treinar. Uma soneca antes?","Too tired to train. A nap first?"
+LINE_SPLIT_LOCKED_1,"Ainda não estou tão flexível. Me ajuda a alongar?","I am not that flexible yet. Help me stretch?"
+LINE_SPLIT_UNLOCKED_1,"Consegui! Agora faço espacate. Olha só!","I did it! I can do the splits now. Watch this!"
+LINE_SPLIT_START_1,"Respira... desliza... e pronto!","Breathe... slide... and done!"
+LINE_SPLIT_START_2,"De salto alto, ainda por cima. Nota dez?","In heels, no less. Ten out of ten?"
+LINE_SPLIT_END_1,"Subindo! Amanhã minhas pernas reclamam.","Coming up! My legs will complain tomorrow."
+TRAY_POSE,Poses,Poses
+TRAY_TURN,Virar,Turn
+TRAY_STRETCH,Alongar,Stretch
+TRAY_SPLIT,Espacate,Splits

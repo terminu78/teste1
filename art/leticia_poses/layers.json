@@ -1,0 +1,42 @@
+{
+ "back_shadow": [
+  374,
+  1363
+ ],
+ "back_body": [
+  316,
+  14
+ ],
+ "back_hair": [
+  360,
+  14
+ ],
+ "split_shadow": [
+  28,
+  770
+ ],
+ "split_leg_l": [
+  6,
+  575
+ ],
+ "split_leg_r": [
+  864,
+  618
+ ],
+ "split_body": [
+  701,
+  344
+ ],
+ "split_chain": [
+  644,
+  578
+ ],
+ "split_head": [
+  590,
+  11
+ ],
+ "split_lids": [
+  744,
+  174
+ ]
+}

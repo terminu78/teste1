@@ -4,6 +4,7 @@ extends PanelContainer
 
 signal bath_pressed
 signal sleep_pressed
+signal pose_pressed(id: StringName)
 
 const SLOT := Vector2(120, 124)
 
@@ -11,6 +12,7 @@ const SLOT := Vector2(120, 124)
 @export var fist: FistBump
 
 var _slots: Dictionary[Button, ItemData] = {}
+var _split: Button
 var _rows: Dictionary[StringName, HBoxContainer] = {}
 
 
@@ -18,7 +20,7 @@ func _ready() -> void:
 	var stack := MarginContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(stack)
-	for id: StringName in [&"main", &"food", &"bath", &"sleep"]:
+	for id: StringName in [&"main", &"food", &"bath", &"sleep", &"pose"]:
 		_rows[id] = _row(stack)
 	_button(&"main", preload("res://art/items/cheese_bread.png"), "TRAY_FOOD").pressed.connect(show_row.bind(&"food"))
 	_slot(&"main", catalog.kiss, "TRAY_KISS")
@@ -26,6 +28,7 @@ func _ready() -> void:
 	_button(&"main", preload("res://art/items/fist.png"), "TRAY_FIST").pressed.connect(func() -> void: fist.ask())
 	_button(&"main", preload("res://art/items/bath.png"), "TRAY_BATH").pressed.connect(bath_pressed.emit)
 	_button(&"main", preload("res://art/items/sleep.png"), "TRAY_SLEEP").pressed.connect(sleep_pressed.emit)
+	_button(&"main", preload("res://art/items/pose.png"), "TRAY_POSE").pressed.connect(show_row.bind(&"pose"))
 	for food in catalog.foods:
 		_slot(&"food", food, "")
 	_button(&"food", null, "TRAY_BACK").pressed.connect(show_row.bind(&"main"))
@@ -33,7 +36,19 @@ func _ready() -> void:
 	_slot(&"bath", catalog.shower, "TRAY_SHOWER")
 	_button(&"bath", null, "TRAY_BATH_END").pressed.connect(bath_pressed.emit)
 	_button(&"sleep", preload("res://art/items/wake.png"), "TRAY_WAKE").pressed.connect(sleep_pressed.emit)
+	_button(&"pose", preload("res://art/items/turn.png"), "TRAY_TURN").pressed.connect(pose_pressed.emit.bind(&"turn"))
+	_button(&"pose", preload("res://art/items/stretch.png"), "TRAY_STRETCH").pressed.connect(pose_pressed.emit.bind(&"stretch"))
+	_split = _button(&"pose", preload("res://art/items/split.png"), "TRAY_SPLIT")
+	_split.pressed.connect(pose_pressed.emit.bind(&"split"))
+	_button(&"pose", null, "TRAY_BACK").pressed.connect(pose_pressed.emit.bind(&"leave"))
 	show_row(&"main")
+
+
+## Espacate bloqueado mostra quanto falta.
+func show_agility(value: float) -> void:
+	var ready := value >= AgilitySystem.FULL
+	_split.text = "TRAY_SPLIT" if ready else "%s %d%%" % [tr("TRAY_SPLIT"), floori(value)]
+	_split.self_modulate.a = 1.0 if ready else 0.55
 
 
 func show_row(id: StringName) -> void:
@@ -82,6 +97,6 @@ func _button(row: StringName, icon: Texture2D, text: String) -> Button:
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override(&"font_size", 25)
+	button.add_theme_font_size_override(&"font_size", 22)
 	_rows[row].add_child(button)
 	return button

@@ -54,6 +54,7 @@ static func sanitize(data: Dictionary) -> Dictionary:
 		"saved_at": int(_number(data.get("saved_at"), 0.0, 0.0, 9_999_999_999.0)),
 		"needs": needs,
 		"affection": _number(data.get("affection"), 20.0, 0.0, 100.0),
+		"agility": _number(data.get("agility"), 0.0, 0.0, 100.0),
 		"coins": int(_number(data.get("coins"), 0.0, 0.0, MAX_COINS)),
 		"sleeping": data.get("sleeping") is bool and data["sleeping"],
 	}

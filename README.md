@@ -29,6 +29,7 @@ Para rever a tela de idade, apague `settings.cfg` (Projeto > Abrir pasta de dado
 | `scripts/character` | Montagem, molas, animação e ajustes salvos |
 | `scripts/touch` | Zonas de toque e reconhecimento de gestos |
 | `scripts/reactions` | Humor, reações, expressões, olhar e gesto da mão |
+| `scripts/poses` | De costas, espacate e agilidade |
 | `scripts/care` | Necessidades, banho, sono e sessão de jogo |
 | `scripts/interactions` | Comida, beijo, travesseiro, soquinho e efeitos |
 | `data/items` | Catálogo de itens arrastáveis |
@@ -85,3 +86,11 @@ Novas comidas entram em `data/items/catalog.tres`, sem mudar código.
   O checksum detecta arquivo corrompido, mas não impede trapaça: compras
   precisam ser validadas em servidor.
 - O botão **+1 h** só existe na versão de teste.
+
+## Poses e agilidade
+- **Virar:** mostra a pose de costas; tocar nela a faz voltar de frente.
+- **Agilidade** (0 a 100): alongar dá 10 e gasta 5 de energia; desviar dá 1 e a
+  guerra de travesseiros, 3. Em 100, libera o espacate para sempre.
+- As poses ficam em `CharacterData.poses` (`PoseData` + `PoseLayer`), recortadas por
+  `tools/cut_poses.py` a partir de `art_source/leticia_back.jpg` e `leticia_split.jpg`.
+- O botão **+25 agil.** só existe na versão de teste.
