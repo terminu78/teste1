@@ -1,6 +1,7 @@
 class_name NoodleController
 extends Node
-## Macarrão de piscina: balançado rápido dá uma batida mole; devagar, uma cutucada.
+## Brinquedos de bater (macarrão, guarda-chuva e banana): rápido dá uma batida mole;
+## devagar, uma cutucada. Solto sobre ela, o guarda-chuva abre e protege das travessuras.
 ## Em zona íntima só com afeto alto; fora disso ela recusa.
 
 signal whacked
@@ -25,6 +26,7 @@ const TILT_GAIN := 0.0006
 @export var mood: MoodState
 @export var reactions: ReactionSystem
 @export var effects: Effects
+@export var prank: PrankController
 
 var _wait := 0.0
 var _poke_wait := 0.0
@@ -44,7 +46,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_moved(item: ItemData, point: Vector2, velocity: Vector2) -> void:
-	if item.kind != ItemData.Kind.NOODLE:
+	if not _is_toy(item):
 		return
 	# Ele é mole: pende para o lado contrário ao movimento.
 	drag.sprite.rotation = lerpf(drag.sprite.rotation, clampf(velocity.x * TILT_GAIN, -MAX_TILT, MAX_TILT), 0.3)
@@ -56,7 +58,7 @@ func _on_moved(item: ItemData, point: Vector2, velocity: Vector2) -> void:
 	if speed >= WHACK_SPEED:
 		_hover_since = -1.0
 		_whack(zone, point, velocity)
-	elif speed <= POKE_SPEED:
+	elif speed <= POKE_SPEED and item.kind != ItemData.Kind.FOOD:
 		var now := Time.get_ticks_msec() / 1000.0
 		if _hover_since < 0.0:
 			_hover_since = now
@@ -68,13 +70,22 @@ func _on_moved(item: ItemData, point: Vector2, velocity: Vector2) -> void:
 
 
 func _on_dropped(item: ItemData, point: Vector2, velocity: Vector2) -> void:
-	if item.kind != ItemData.Kind.NOODLE:
+	if not _is_toy(item):
 		return
 	_reset_tilt()
 	_hover_since = -1.0
 	var zone := touch.zone_at(rig.to_global(point))
-	if zone and velocity.length() < WHACK_SPEED:
+	if zone == null or velocity.length() >= WHACK_SPEED:
+		return
+	if item.kind == ItemData.Kind.UMBRELLA:
+		prank.shield()
+	elif item.kind != ItemData.Kind.FOOD:
 		_poke(zone, point)
+
+
+func _is_toy(item: ItemData) -> bool:
+	return item.kind == ItemData.Kind.NOODLE or item.kind == ItemData.Kind.UMBRELLA \
+		or (item.kind == ItemData.Kind.FOOD and item.id == &"banana")
 
 
 func _reset_tilt() -> void:

@@ -6,7 +6,7 @@ signal bath_pressed
 signal sleep_pressed
 signal pose_pressed(id: StringName)
 
-const SLOT := Vector2(120, 124)
+const SLOT := Vector2(100, 124)
 
 @export var catalog: ItemCatalog
 @export var fist: FistBump
@@ -57,6 +57,7 @@ func _ready() -> void:
 	_slot(&"prank", catalog.bucket, "TRAY_BUCKET")
 	_slot(&"prank", catalog.anvil, "TRAY_ANVIL")
 	_slot(&"prank", catalog.noodle, "TRAY_NOODLE")
+	_slot(&"prank", catalog.umbrella, "TRAY_UMBRELLA")
 	_button(&"prank", null, "TRAY_BACK").pressed.connect(show_row.bind(&"play"))
 	for food in catalog.foods:
 		_slot(&"food", food, "")

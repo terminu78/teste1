@@ -19,6 +19,8 @@ const EVENTS: Dictionary[ItemData.Kind, StringName] = {
 	ItemData.Kind.ANVIL: &"prank_anvil",
 }
 const RAGE_AT := 4.0
+const SHIELD_TIME := 15.0
+const UMBRELLA := preload("res://art/items/umbrella.png")
 ## A raiva baixa sozinha, por segundo.
 const CALM_RATE := 0.12
 const SULK_TIME := 25.0
@@ -44,6 +46,8 @@ const PIE := preload("res://art/items/pie.png")
 
 var anger := 0.0
 var _sulk := 0.0
+var _shield := 0.0
+var _umbrella: Sprite2D
 var _splat: Sprite2D
 var _tween: Tween
 var _wet_tween: Tween
@@ -52,6 +56,19 @@ var _wet_tween: Tween
 func _ready() -> void:
 	drag.dropped.connect(_on_dropped)
 	rig.built.connect(_clear_splat)
+
+
+## Guarda-chuva aberto: por um tempo, as travessuras são barradas.
+func shield() -> void:
+	_shield = SHIELD_TIME
+	if not is_instance_valid(_umbrella):
+		_umbrella = _overlay(UMBRELLA, rig, 3.0)
+		_umbrella.position = Vector2(0, -1500)
+	reactions.trigger(&"umbrella_open")
+
+
+func is_shielded() -> bool:
+	return _shield > 0.0
 
 
 ## Deixa-a emburrada (por exemplo, depois de uma briga).
@@ -66,6 +83,10 @@ func is_sulking() -> bool:
 
 func _physics_process(delta: float) -> void:
 	anger = maxf(anger - CALM_RATE * delta, 0.0)
+	if _shield > 0.0:
+		_shield -= delta
+		if _shield <= 0.0 and is_instance_valid(_umbrella):
+			_umbrella.queue_free()
 	if _sulk > 0.0:
 		_sulk -= delta
 		# Emburrada, ela recusa também tapinha e agarrão.
@@ -78,6 +99,10 @@ func _on_dropped(item: ItemData, point: Vector2, velocity: Vector2) -> void:
 		return
 	if is_sulking():
 		reactions.trigger(&"prank_sulk")
+		return
+	if is_shielded():
+		effects.burst(&"drop", point)
+		reactions.trigger(&"umbrella_block")
 		return
 	match item.kind:
 		ItemData.Kind.MALLET:

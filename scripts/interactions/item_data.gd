@@ -2,7 +2,7 @@ class_name ItemData
 extends Resource
 ## Um objeto que o jogador arrasta até a personagem.
 
-enum Kind { FOOD, DRINK, KISS, PILLOW, SPONGE, SHOWER, PIE, BUCKET, ANVIL, MALLET, NOODLE }
+enum Kind { FOOD, DRINK, KISS, PILLOW, SPONGE, SHOWER, PIE, BUCKET, ANVIL, MALLET, NOODLE, UMBRELLA }
 
 @export var id: StringName
 @export var kind := Kind.FOOD

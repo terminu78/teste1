@@ -15,6 +15,8 @@
 [ext_resource type="Texture2D" path="res://art/items/pie.png" id="13_pie"]
 [ext_resource type="Texture2D" path="res://art/items/salami.png" id="17_salami"]
 [ext_resource type="Texture2D" path="res://art/items/noodle.png" id="18_noodle"]
+[ext_resource type="Texture2D" path="res://art/items/umbrella.png" id="19_umbrella"]
+[ext_resource type="Texture2D" path="res://art/items/banana.png" id="20_banana"]
 [ext_resource type="Texture2D" path="res://art/items/bucket.png" id="14_bucket"]
 [ext_resource type="Texture2D" path="res://art/items/anvil.png" id="15_anvil"]
 [ext_resource type="Texture2D" path="res://art/items/mallet.png" id="16_mallet"]
@@ -121,9 +123,22 @@ id = &"noodle"
 kind = 10
 texture = ExtResource("18_noodle")
 
+[sub_resource type="Resource" id="Resource_umbrella"]
+script = ExtResource("1_odksi")
+id = &"umbrella"
+kind = 11
+texture = ExtResource("19_umbrella")
+
+[sub_resource type="Resource" id="Resource_banana"]
+script = ExtResource("1_odksi")
+id = &"banana"
+texture = ExtResource("20_banana")
+nutrition = 15
+energy = 3
+
 [resource]
 script = ExtResource("10_ud1ck")
-foods = Array[ExtResource("1_odksi")]([SubResource("Resource_xscti"), SubResource("Resource_wml6m"), SubResource("Resource_2bhyd"), SubResource("Resource_u2arw"), SubResource("Resource_g4h0i"), SubResource("Resource_1mguq"), SubResource("Resource_salami")])
+foods = Array[ExtResource("1_odksi")]([SubResource("Resource_xscti"), SubResource("Resource_wml6m"), SubResource("Resource_2bhyd"), SubResource("Resource_u2arw"), SubResource("Resource_g4h0i"), SubResource("Resource_1mguq"), SubResource("Resource_salami"), SubResource("Resource_banana")])
 kiss = SubResource("Resource_0vcg8")
 pillow = SubResource("Resource_0on6y")
 sponge = SubResource("Resource_fxc1e")
@@ -133,3 +148,4 @@ pie = SubResource("Resource_pie")
 bucket = SubResource("Resource_bucket")
 anvil = SubResource("Resource_anvil")
 noodle = SubResource("Resource_noodle")
+umbrella = SubResource("Resource_umbrella")

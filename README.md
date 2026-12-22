@@ -86,6 +86,9 @@ Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
 - **Macarrão de piscina (Travessuras):** balançado rápido dá uma batida mole (leve tranco,
   estrela); devagar sobre ela, uma cutucada. O macarrão pende conforme o movimento. Em busto
   e quadril só com afeto 60; mais de 5 batidas em 6 s e ela reclama.
+- **Guarda-chuva e banana:** o guarda-chuva bate e cutuca como o macarrão; solto devagar sobre
+  ela, abre por 15 s e barra marreta, torta, balde e bigorna. A banana é comida (arraste à
+  boca) e, balançada rápido, também dá uma batida mole.
 - **Dançar (Brincar > Dançar):** twerk, samba e balé por 15 s; molas no ritmo, mais balanço
   lateral e salto do corpo conforme o estilo. Exige afeto 50 e energia 20 e gasta 8 de energia.
   Parâmetros de cada estilo em `DanceController.STYLES`.
