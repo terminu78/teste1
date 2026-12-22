@@ -1,14 +1,14 @@
 class_name CharacterRig
 extends Node2D
-## Monta a personagem a partir de um CharacterData. Não contém nada específico dela.
+## Monta esqueleto e malhas a partir de um CharacterData. Não contém nada específico dela.
 
 signal built
 
 @export var data: CharacterData
 
-## Vértices de polígono (não inclui os contornos provisórios).
-var vertex_count := 0
-var _layers: Dictionary[StringName, Node2D] = {}
+var skeleton: Skeleton2D
+var _bones: Dictionary[StringName, Bone2D] = {}
+var _meshes: Dictionary[StringName, Polygon2D] = {}
 
 
 func _ready() -> void:
@@ -21,72 +21,108 @@ func build(new_data: CharacterData) -> bool:
 	if not errors.is_empty():
 		push_error("Personagem inválida: " + " | ".join(errors))
 		return false
-	for child in get_children():
-		if child is Node2D:
-			remove_child(child)
-			child.queue_free()
-	_layers.clear()
-	vertex_count = 0
+	for mesh: Polygon2D in _meshes.values():
+		remove_child(mesh)
+		mesh.queue_free()
+	if skeleton:
+		remove_child(skeleton)
+		skeleton.queue_free()
+	_bones.clear()
+	_meshes.clear()
 	data = new_data
-	var pivots: Dictionary[StringName, Vector2] = {}
+	_build_skeleton()
 	for layer in data.layers:
-		var node := Node2D.new()
-		node.name = layer.id
-		node.z_as_relative = false
-		node.z_index = layer.draw_order
-		var parent: Node2D = _layers.get(layer.parent_id, self)
-		node.position = layer.pivot - pivots.get(layer.parent_id, Vector2.ZERO)
-		parent.add_child(node)
-		_layers[layer.id] = node
-		pivots[layer.id] = layer.pivot
-		if layer.texture:
-			_add_sprite(node, layer)
-		else:
-			for shape in layer.shapes:
-				_add_shape(node, shape, layer.pivot)
+		_build_mesh(layer)
 	built.emit()
 	return true
 
 
-## Guarde o resultado em vez de chamar por quadro. Pode ser null.
-func get_layer(id: StringName) -> Node2D:
-	return _layers.get(id)
+## Guarde o resultado em vez de chamar por quadro. Podem devolver null.
+func get_bone(id: StringName) -> Bone2D:
+	return _bones.get(id)
 
 
-func _add_sprite(parent: Node2D, layer: CharacterLayer) -> void:
-	var sprite := Sprite2D.new()
-	sprite.texture = layer.texture
-	sprite.centered = false
-	sprite.position = layer.texture_origin - layer.pivot
-	sprite.scale = layer.texture_scale
-	parent.add_child(sprite)
-	vertex_count += 4
+func get_mesh(id: StringName) -> Polygon2D:
+	return _meshes.get(id)
 
 
-func _add_shape(parent: Node2D, shape: LayerShape, pivot: Vector2) -> void:
-	var points := shape.build_points()
-	for i in points.size():
-		points[i] -= pivot
-	if shape.kind == LayerShape.Kind.LINE:
-		_add_line(parent, points, shape.outline_width, shape.color, false)
-		return
-	var polygon := Polygon2D.new()
-	polygon.polygon = points
-	polygon.color = shape.color
-	parent.add_child(polygon)
-	vertex_count += points.size()
-	if shape.outline_width > 0.0:
-		_add_line(parent, points, shape.outline_width, shape.outline_color, true)
+func _build_skeleton() -> void:
+	skeleton = Skeleton2D.new()
+	var pivots: Dictionary[StringName, Vector2] = {}
+	for bone_data in data.bones:
+		var bone := Bone2D.new()
+		bone.name = bone_data.id
+		bone.position = bone_data.pivot - pivots.get(bone_data.parent_id, Vector2.ZERO)
+		bone.rest = Transform2D(0.0, bone.position)
+		bone.set_autocalculate_length_and_angle(false)
+		bone.set_length(maxf(bone_data.tip.length(), 10.0))
+		var parent: Node2D = _bones.get(bone_data.parent_id, skeleton)
+		parent.add_child(bone)
+		_bones[bone_data.id] = bone
+		pivots[bone_data.id] = bone_data.pivot
+	add_child(skeleton)
 
 
-func _add_line(parent: Node2D, points: PackedVector2Array, width: float, color: Color, closed: bool) -> void:
-	var line := Line2D.new()
-	line.points = points
-	line.closed = closed
-	line.width = width
-	line.default_color = color
-	line.joint_mode = Line2D.LINE_JOINT_ROUND
-	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	line.end_cap_mode = Line2D.LINE_CAP_ROUND
-	line.antialiased = true
-	parent.add_child(line)
+func _build_mesh(layer: CharacterLayer) -> void:
+	var texture := layer.texture
+	var uv_offset := Vector2.ZERO
+	var size := texture.get_size()
+	# Polygon2D ignora a região de um AtlasTexture; ela é aplicada nas UVs.
+	if texture is AtlasTexture:
+		uv_offset = texture.region.position
+		size = texture.region.size
+		texture = texture.atlas
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for y in layer.grid.y + 1:
+		for x in layer.grid.x + 1:
+			var pixel := size * Vector2(x, y) / Vector2(layer.grid)
+			uvs.append(uv_offset + pixel)
+			points.append(layer.texture_origin + pixel * layer.texture_scale)
+	var triangles: Array[PackedInt32Array] = []
+	var stride := layer.grid.x + 1
+	for y in layer.grid.y:
+		for x in layer.grid.x:
+			var i := y * stride + x
+			triangles.append(PackedInt32Array([i, i + 1, i + stride + 1]))
+			triangles.append(PackedInt32Array([i, i + stride + 1, i + stride]))
+	var mesh := Polygon2D.new()
+	mesh.name = "mesh_" + layer.id
+	mesh.z_as_relative = false
+	mesh.z_index = layer.draw_order
+	mesh.texture = texture
+	mesh.polygon = points
+	mesh.uv = uvs
+	mesh.polygons = triangles
+	add_child(mesh)
+	mesh.skeleton = mesh.get_path_to(skeleton)
+	var weights := compute_weights(layer, points)
+	for bone_id: StringName in weights:
+		mesh.add_bone(skeleton.get_path_to(_bones[bone_id]), weights[bone_id])
+	_meshes[layer.id] = mesh
+
+
+## Cada ligação toma sua parte do peso das anteriores, então a soma é sempre 1.
+static func compute_weights(layer: CharacterLayer, points: PackedVector2Array) -> Dictionary[StringName, PackedFloat32Array]:
+	var result: Dictionary[StringName, PackedFloat32Array] = {}
+	var base := PackedFloat32Array()
+	base.resize(points.size())
+	base.fill(1.0)
+	result[layer.base_bone] = base
+	for binding in layer.bindings:
+		var own := PackedFloat32Array()
+		own.resize(points.size())
+		for i in points.size():
+			own[i] = binding.weight_at(points[i])
+		for bone_id: StringName in result:
+			var previous := result[bone_id]
+			for i in points.size():
+				previous[i] *= 1.0 - own[i]
+			result[bone_id] = previous
+		if result.has(binding.bone_id):
+			var merged := result[binding.bone_id]
+			for i in points.size():
+				merged[i] += own[i]
+			own = merged
+		result[binding.bone_id] = own
+	return result

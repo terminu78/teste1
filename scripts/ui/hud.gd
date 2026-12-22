@@ -1,6 +1,9 @@
 extends Control
 
 @export var rig: CharacterRig
+@export var springs: SpringSystem
+@export var idle: IdleAnimator
+@export var stage: StageLayout
 
 @onready var _name: Label = %CharacterName
 @onready var _fps: Label = %Fps
@@ -19,6 +22,19 @@ func _ready() -> void:
 	if _fps.visible:
 		_timer.timeout.connect(func() -> void: _fps.text = str(roundi(Engine.get_frames_per_second())))
 		_timer.start()
+		_create_tuner()
+
+
+func _create_tuner() -> void:
+	var tuner := SpringTuner.new()
+	tuner.visible = false
+	add_child(tuner)
+	tuner.setup(rig, springs, idle)
+	var button: Button = %Tune
+	button.visible = true
+	button.toggled.connect(func(on: bool) -> void:
+		tuner.visible = on
+		stage.bottom_inset = tuner.get_combined_minimum_size().y if on else 0.0)
 
 
 func _show_name() -> void:

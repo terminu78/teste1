@@ -1,0 +1,731 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/character/bone_data.gd" id="1_5ginn"]
+[ext_resource type="Resource" path="res://data/springs/fringe.tres" id="2_bsdim"]
+[ext_resource type="Resource" path="res://data/springs/thigh.tres" id="3_8upd1"]
+[ext_resource type="Resource" path="res://data/springs/tunic.tres" id="4_gmnqn"]
+[ext_resource type="Resource" path="res://data/springs/bust.tres" id="5_4d0fm"]
+[ext_resource type="Resource" path="res://data/springs/jacket.tres" id="6_oduhy"]
+[ext_resource type="Resource" path="res://data/springs/earring.tres" id="7_2nyqx"]
+[ext_resource type="Resource" path="res://data/springs/hair.tres" id="8_hb8fr"]
+[ext_resource type="Resource" path="res://data/springs/hair_tip.tres" id="9_tdiwe"]
+[ext_resource type="Script" path="res://scripts/character/idle_profile.gd" id="10_thee3"]
+[ext_resource type="Script" path="res://scripts/character/character_layer.gd" id="11_os0rr"]
+[ext_resource type="Script" path="res://scripts/character/bone_binding.gd" id="12_l5xgc"]
+[ext_resource type="Texture2D" path="res://art/leticia/thigh_l.png" id="13_n4vqo"]
+[ext_resource type="Texture2D" path="res://art/leticia/boot_l.png" id="14_hi2k2"]
+[ext_resource type="Texture2D" path="res://art/leticia/thigh_r.png" id="15_8k3v5"]
+[ext_resource type="Texture2D" path="res://art/leticia/boot_r.png" id="16_kfel8"]
+[ext_resource type="Texture2D" path="res://art/leticia/torso.png" id="17_fjihp"]
+[ext_resource type="Texture2D" path="res://art/leticia/tunic.png" id="18_5gcyk"]
+[ext_resource type="Texture2D" path="res://art/leticia/neck.png" id="19_w3gje"]
+[ext_resource type="Texture2D" path="res://art/leticia/waist.png" id="20_1db7v"]
+[ext_resource type="Texture2D" path="res://art/leticia/bust.png" id="21_qscym"]
+[ext_resource type="Texture2D" path="res://art/leticia/jacket_l.png" id="22_u88qu"]
+[ext_resource type="Texture2D" path="res://art/leticia/jacket_r.png" id="23_girn1"]
+[ext_resource type="Texture2D" path="res://art/leticia/arm_l.png" id="24_11q6k"]
+[ext_resource type="Texture2D" path="res://art/leticia/forearm_l.png" id="25_f25rd"]
+[ext_resource type="Texture2D" path="res://art/leticia/arm_r.png" id="26_xxoml"]
+[ext_resource type="Texture2D" path="res://art/leticia/forearm_r.png" id="27_g2f1o"]
+[ext_resource type="Texture2D" path="res://art/leticia/sleeve_l.png" id="28_txsg2"]
+[ext_resource type="Texture2D" path="res://art/leticia/sleeve_r.png" id="29_o42wj"]
+[ext_resource type="Texture2D" path="res://art/leticia/head.png" id="30_e0k5f"]
+[ext_resource type="Texture2D" path="res://art/leticia/hair_back.png" id="31_1yew8"]
+[ext_resource type="Texture2D" path="res://art/leticia/cheeks.png" id="32_y18bx"]
+[ext_resource type="Texture2D" path="res://art/leticia/mouth.png" id="33_y08en"]
+[ext_resource type="Texture2D" path="res://art/leticia/eye_l.png" id="34_hqbaa"]
+[ext_resource type="Texture2D" path="res://art/leticia/iris_l.png" id="35_5o4db"]
+[ext_resource type="Texture2D" path="res://art/leticia/eyelid_l.png" id="36_h7ue1"]
+[ext_resource type="Texture2D" path="res://art/leticia/brow_l.png" id="37_240kv"]
+[ext_resource type="Texture2D" path="res://art/leticia/earring_l.png" id="38_sw2cq"]
+[ext_resource type="Texture2D" path="res://art/leticia/strand_l.png" id="39_uluy0"]
+[ext_resource type="Texture2D" path="res://art/leticia/eye_r.png" id="40_2rekt"]
+[ext_resource type="Texture2D" path="res://art/leticia/iris_r.png" id="41_r1oid"]
+[ext_resource type="Texture2D" path="res://art/leticia/eyelid_r.png" id="42_6ixqc"]
+[ext_resource type="Texture2D" path="res://art/leticia/brow_r.png" id="43_iefh1"]
+[ext_resource type="Texture2D" path="res://art/leticia/earring_r.png" id="44_wuu0u"]
+[ext_resource type="Texture2D" path="res://art/leticia/strand_r.png" id="45_p5t4s"]
+[ext_resource type="Texture2D" path="res://art/leticia/hair_front.png" id="46_8r00f"]
+[ext_resource type="Script" path="res://scripts/character/character_data.gd" id="47_cfa1w"]
+
+[sub_resource type="Resource" id="Resource_7kuu0"]
+script = ExtResource("1_5ginn")
+id = &"body"
+pivot = Vector2(0, -700)
+
+[sub_resource type="Resource" id="Resource_a47t1"]
+script = ExtResource("1_5ginn")
+id = &"torso"
+parent_id = &"body"
+pivot = Vector2(0, -760)
+
+[sub_resource type="Resource" id="Resource_n0e0y"]
+script = ExtResource("1_5ginn")
+id = &"neck"
+parent_id = &"torso"
+pivot = Vector2(0, -1100)
+
+[sub_resource type="Resource" id="Resource_8153m"]
+script = ExtResource("1_5ginn")
+id = &"head"
+parent_id = &"neck"
+pivot = Vector2(0, -1200)
+
+[sub_resource type="Resource" id="Resource_u4wiw"]
+script = ExtResource("1_5ginn")
+id = &"mouth"
+parent_id = &"head"
+pivot = Vector2(0, -1225)
+
+[sub_resource type="Resource" id="Resource_5dqpi"]
+script = ExtResource("1_5ginn")
+id = &"fringe"
+parent_id = &"head"
+pivot = Vector2(0, -1440)
+tip = Vector2(0, 90)
+spring = ExtResource("2_bsdim")
+
+[sub_resource type="Resource" id="Resource_ke3xy"]
+script = ExtResource("1_5ginn")
+id = &"thigh_l"
+parent_id = &"body"
+pivot = Vector2(-150, -610)
+
+[sub_resource type="Resource" id="Resource_sk7vx"]
+script = ExtResource("1_5ginn")
+id = &"thigh_soft_l"
+parent_id = &"thigh_l"
+pivot = Vector2(-170, -470)
+spring = ExtResource("3_8upd1")
+
+[sub_resource type="Resource" id="Resource_0x8fk"]
+script = ExtResource("1_5ginn")
+id = &"shin_l"
+parent_id = &"thigh_l"
+pivot = Vector2(-155, -320)
+
+[sub_resource type="Resource" id="Resource_2ediv"]
+script = ExtResource("1_5ginn")
+id = &"tunic_l"
+parent_id = &"body"
+pivot = Vector2(-190, -520)
+spring = ExtResource("4_gmnqn")
+
+[sub_resource type="Resource" id="Resource_2pbaf"]
+script = ExtResource("1_5ginn")
+id = &"bust_l"
+parent_id = &"torso"
+pivot = Vector2(-118, -945)
+spring = ExtResource("5_4d0fm")
+
+[sub_resource type="Resource" id="Resource_0q04m"]
+script = ExtResource("1_5ginn")
+id = &"jacket_l"
+parent_id = &"torso"
+pivot = Vector2(-235, -1010)
+tip = Vector2(20, 200)
+spring = ExtResource("6_oduhy")
+
+[sub_resource type="Resource" id="Resource_axa8e"]
+script = ExtResource("1_5ginn")
+id = &"arm_l"
+parent_id = &"torso"
+pivot = Vector2(-205, -1055)
+
+[sub_resource type="Resource" id="Resource_1ymv5"]
+script = ExtResource("1_5ginn")
+id = &"forearm_l"
+parent_id = &"arm_l"
+pivot = Vector2(-365, -870)
+
+[sub_resource type="Resource" id="Resource_5w43d"]
+script = ExtResource("1_5ginn")
+id = &"eye_l"
+parent_id = &"head"
+pivot = Vector2(-50, -1305)
+
+[sub_resource type="Resource" id="Resource_3yhjw"]
+script = ExtResource("1_5ginn")
+id = &"iris_l"
+parent_id = &"eye_l"
+pivot = Vector2(-50, -1305)
+
+[sub_resource type="Resource" id="Resource_j14e5"]
+script = ExtResource("1_5ginn")
+id = &"eyelid_l"
+parent_id = &"eye_l"
+pivot = Vector2(-50, -1332)
+
+[sub_resource type="Resource" id="Resource_7f6f5"]
+script = ExtResource("1_5ginn")
+id = &"brow_l"
+parent_id = &"head"
+pivot = Vector2(-50, -1351)
+
+[sub_resource type="Resource" id="Resource_5bqt3"]
+script = ExtResource("1_5ginn")
+id = &"earring_l"
+parent_id = &"head"
+pivot = Vector2(-122, -1260)
+tip = Vector2(0, 38)
+spring = ExtResource("7_2nyqx")
+
+[sub_resource type="Resource" id="Resource_3udn1"]
+script = ExtResource("1_5ginn")
+id = &"hair_l"
+parent_id = &"head"
+pivot = Vector2(-170, -1330)
+tip = Vector2(-35, 120)
+spring = ExtResource("8_hb8fr")
+
+[sub_resource type="Resource" id="Resource_d2m6v"]
+script = ExtResource("1_5ginn")
+id = &"hair_tip_l"
+parent_id = &"hair_l"
+pivot = Vector2(-205, -1210)
+tip = Vector2(-20, 110)
+spring = ExtResource("9_tdiwe")
+
+[sub_resource type="Resource" id="Resource_j4rm3"]
+script = ExtResource("1_5ginn")
+id = &"strand_l"
+parent_id = &"head"
+pivot = Vector2(-140, -1385)
+tip = Vector2(-15, 130)
+spring = ExtResource("8_hb8fr")
+
+[sub_resource type="Resource" id="Resource_hd1uc"]
+script = ExtResource("1_5ginn")
+id = &"strand_tip_l"
+parent_id = &"strand_l"
+pivot = Vector2(-155, -1255)
+tip = Vector2(-25, 120)
+spring = ExtResource("9_tdiwe")
+
+[sub_resource type="Resource" id="Resource_h1hyg"]
+script = ExtResource("1_5ginn")
+id = &"thigh_r"
+parent_id = &"body"
+pivot = Vector2(150, -610)
+
+[sub_resource type="Resource" id="Resource_j48vc"]
+script = ExtResource("1_5ginn")
+id = &"thigh_soft_r"
+parent_id = &"thigh_r"
+pivot = Vector2(170, -470)
+spring = ExtResource("3_8upd1")
+
+[sub_resource type="Resource" id="Resource_vkdh2"]
+script = ExtResource("1_5ginn")
+id = &"shin_r"
+parent_id = &"thigh_r"
+pivot = Vector2(155, -320)
+
+[sub_resource type="Resource" id="Resource_ygty0"]
+script = ExtResource("1_5ginn")
+id = &"tunic_r"
+parent_id = &"body"
+pivot = Vector2(190, -520)
+spring = ExtResource("4_gmnqn")
+
+[sub_resource type="Resource" id="Resource_eujdt"]
+script = ExtResource("1_5ginn")
+id = &"bust_r"
+parent_id = &"torso"
+pivot = Vector2(118, -945)
+spring = ExtResource("5_4d0fm")
+
+[sub_resource type="Resource" id="Resource_a0lky"]
+script = ExtResource("1_5ginn")
+id = &"jacket_r"
+parent_id = &"torso"
+pivot = Vector2(235, -1010)
+tip = Vector2(-20, 200)
+spring = ExtResource("6_oduhy")
+
+[sub_resource type="Resource" id="Resource_hlmbb"]
+script = ExtResource("1_5ginn")
+id = &"arm_r"
+parent_id = &"torso"
+pivot = Vector2(205, -1055)
+
+[sub_resource type="Resource" id="Resource_h6ovf"]
+script = ExtResource("1_5ginn")
+id = &"forearm_r"
+parent_id = &"arm_r"
+pivot = Vector2(318, -840)
+
+[sub_resource type="Resource" id="Resource_fwnfy"]
+script = ExtResource("1_5ginn")
+id = &"eye_r"
+parent_id = &"head"
+pivot = Vector2(50, -1305)
+
+[sub_resource type="Resource" id="Resource_77r30"]
+script = ExtResource("1_5ginn")
+id = &"iris_r"
+parent_id = &"eye_r"
+pivot = Vector2(50, -1305)
+
+[sub_resource type="Resource" id="Resource_bslco"]
+script = ExtResource("1_5ginn")
+id = &"eyelid_r"
+parent_id = &"eye_r"
+pivot = Vector2(50, -1332)
+
+[sub_resource type="Resource" id="Resource_nbv4s"]
+script = ExtResource("1_5ginn")
+id = &"brow_r"
+parent_id = &"head"
+pivot = Vector2(50, -1351)
+
+[sub_resource type="Resource" id="Resource_kqepi"]
+script = ExtResource("1_5ginn")
+id = &"earring_r"
+parent_id = &"head"
+pivot = Vector2(122, -1260)
+tip = Vector2(0, 38)
+spring = ExtResource("7_2nyqx")
+
+[sub_resource type="Resource" id="Resource_0yot0"]
+script = ExtResource("1_5ginn")
+id = &"hair_r"
+parent_id = &"head"
+pivot = Vector2(170, -1330)
+tip = Vector2(35, 120)
+spring = ExtResource("8_hb8fr")
+
+[sub_resource type="Resource" id="Resource_wmf0k"]
+script = ExtResource("1_5ginn")
+id = &"hair_tip_r"
+parent_id = &"hair_r"
+pivot = Vector2(205, -1210)
+tip = Vector2(20, 110)
+spring = ExtResource("9_tdiwe")
+
+[sub_resource type="Resource" id="Resource_lyn4o"]
+script = ExtResource("1_5ginn")
+id = &"strand_r"
+parent_id = &"head"
+pivot = Vector2(140, -1385)
+tip = Vector2(15, 130)
+spring = ExtResource("8_hb8fr")
+
+[sub_resource type="Resource" id="Resource_y608v"]
+script = ExtResource("1_5ginn")
+id = &"strand_tip_r"
+parent_id = &"strand_r"
+pivot = Vector2(155, -1255)
+tip = Vector2(25, 120)
+spring = ExtResource("9_tdiwe")
+
+[sub_resource type="Resource" id="Resource_gc0og"]
+script = ExtResource("10_thee3")
+
+[sub_resource type="Resource" id="Resource_i6c1m"]
+script = ExtResource("12_l5xgc")
+bone_id = &"thigh_soft_l"
+center = Vector2(-165, -470)
+radius = Vector2(135, 150)
+
+[sub_resource type="Resource" id="Resource_ck6jt"]
+script = ExtResource("11_os0rr")
+id = &"thigh_l"
+texture = ExtResource("13_n4vqo")
+texture_origin = Vector2(-314, -687)
+draw_order = 2
+base_bone = &"thigh_l"
+grid = Vector2i(6, 8)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_i6c1m")])
+
+[sub_resource type="Resource" id="Resource_kgfxa"]
+script = ExtResource("11_os0rr")
+id = &"boot_l"
+texture = ExtResource("14_hi2k2")
+texture_origin = Vector2(-247, -361)
+draw_order = 3
+base_bone = &"shin_l"
+
+[sub_resource type="Resource" id="Resource_k2ohc"]
+script = ExtResource("12_l5xgc")
+bone_id = &"thigh_soft_r"
+center = Vector2(165, -470)
+radius = Vector2(135, 150)
+
+[sub_resource type="Resource" id="Resource_eswjh"]
+script = ExtResource("11_os0rr")
+id = &"thigh_r"
+texture = ExtResource("15_8k3v5")
+texture_origin = Vector2(-10, -687)
+draw_order = 2
+base_bone = &"thigh_r"
+grid = Vector2i(6, 8)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_k2ohc")])
+
+[sub_resource type="Resource" id="Resource_16fo8"]
+script = ExtResource("11_os0rr")
+id = &"boot_r"
+texture = ExtResource("16_kfel8")
+texture_origin = Vector2(63, -361)
+draw_order = 3
+base_bone = &"shin_r"
+
+[sub_resource type="Resource" id="Resource_yw80b"]
+script = ExtResource("11_os0rr")
+id = &"torso"
+texture = ExtResource("17_fjihp")
+texture_origin = Vector2(-217, -1133)
+draw_order = 5
+base_bone = &"torso"
+
+[sub_resource type="Resource" id="Resource_qhbwn"]
+script = ExtResource("12_l5xgc")
+bone_id = &"tunic_l"
+center = Vector2(-190, -490)
+radius = Vector2(260, 240)
+
+[sub_resource type="Resource" id="Resource_j16xs"]
+script = ExtResource("12_l5xgc")
+bone_id = &"tunic_r"
+center = Vector2(190, -490)
+radius = Vector2(260, 240)
+
+[sub_resource type="Resource" id="Resource_d135a"]
+script = ExtResource("11_os0rr")
+id = &"tunic"
+texture = ExtResource("18_5gcyk")
+texture_origin = Vector2(-321, -804)
+draw_order = 7
+base_bone = &"body"
+grid = Vector2i(10, 7)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_qhbwn"), SubResource("Resource_j16xs")])
+
+[sub_resource type="Resource" id="Resource_vbjet"]
+script = ExtResource("11_os0rr")
+id = &"neck"
+texture = ExtResource("19_w3gje")
+texture_origin = Vector2(-103, -1248)
+draw_order = 8
+base_bone = &"neck"
+
+[sub_resource type="Resource" id="Resource_rmami"]
+script = ExtResource("11_os0rr")
+id = &"waist"
+texture = ExtResource("20_1db7v")
+texture_origin = Vector2(-186, -892)
+draw_order = 9
+base_bone = &"torso"
+
+[sub_resource type="Resource" id="Resource_es7u5"]
+script = ExtResource("12_l5xgc")
+bone_id = &"bust_l"
+center = Vector2(-118, -945)
+radius = Vector2(118, 108)
+
+[sub_resource type="Resource" id="Resource_k503g"]
+script = ExtResource("12_l5xgc")
+bone_id = &"bust_r"
+center = Vector2(118, -945)
+radius = Vector2(118, 108)
+
+[sub_resource type="Resource" id="Resource_f71qr"]
+script = ExtResource("11_os0rr")
+id = &"bust"
+texture = ExtResource("21_qscym")
+texture_origin = Vector2(-246, -1081)
+draw_order = 10
+base_bone = &"torso"
+grid = Vector2i(12, 8)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_es7u5"), SubResource("Resource_k503g")])
+
+[sub_resource type="Resource" id="Resource_mtv6p"]
+script = ExtResource("12_l5xgc")
+bone_id = &"jacket_l"
+falloff = 1
+start = Vector2(0, -1010)
+end = Vector2(0, -800)
+
+[sub_resource type="Resource" id="Resource_v731d"]
+script = ExtResource("11_os0rr")
+id = &"jacket_l"
+texture = ExtResource("22_u88qu")
+texture_origin = Vector2(-272, -1130)
+draw_order = 11
+base_bone = &"torso"
+grid = Vector2i(4, 8)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_mtv6p")])
+
+[sub_resource type="Resource" id="Resource_xup25"]
+script = ExtResource("12_l5xgc")
+bone_id = &"jacket_r"
+falloff = 1
+start = Vector2(0, -1010)
+end = Vector2(0, -800)
+
+[sub_resource type="Resource" id="Resource_t0gfc"]
+script = ExtResource("11_os0rr")
+id = &"jacket_r"
+texture = ExtResource("23_girn1")
+texture_origin = Vector2(71, -1130)
+draw_order = 11
+base_bone = &"torso"
+grid = Vector2i(4, 8)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_xup25")])
+
+[sub_resource type="Resource" id="Resource_blakw"]
+script = ExtResource("11_os0rr")
+id = &"arm_l"
+texture = ExtResource("24_11q6k")
+texture_origin = Vector2(-412, -1092)
+draw_order = 6
+base_bone = &"arm_l"
+
+[sub_resource type="Resource" id="Resource_xovji"]
+script = ExtResource("11_os0rr")
+id = &"forearm_l"
+texture = ExtResource("25_f25rd")
+texture_origin = Vector2(-424, -947)
+draw_order = 15
+base_bone = &"forearm_l"
+
+[sub_resource type="Resource" id="Resource_8bbio"]
+script = ExtResource("11_os0rr")
+id = &"arm_r"
+texture = ExtResource("26_xxoml")
+texture_origin = Vector2(160, -1085)
+draw_order = 6
+base_bone = &"arm_r"
+
+[sub_resource type="Resource" id="Resource_w1lhd"]
+script = ExtResource("11_os0rr")
+id = &"forearm_r"
+texture = ExtResource("27_g2f1o")
+texture_origin = Vector2(252, -907)
+draw_order = 15
+base_bone = &"forearm_r"
+
+[sub_resource type="Resource" id="Resource_7eks6"]
+script = ExtResource("11_os0rr")
+id = &"sleeve_l"
+texture = ExtResource("28_txsg2")
+texture_origin = Vector2(-333, -1123)
+draw_order = 14
+base_bone = &"arm_l"
+
+[sub_resource type="Resource" id="Resource_m3y3r"]
+script = ExtResource("11_os0rr")
+id = &"sleeve_r"
+texture = ExtResource("29_o42wj")
+texture_origin = Vector2(156, -1123)
+draw_order = 14
+base_bone = &"arm_r"
+
+[sub_resource type="Resource" id="Resource_vxade"]
+script = ExtResource("11_os0rr")
+id = &"head"
+texture = ExtResource("30_e0k5f")
+texture_origin = Vector2(-129, -1458)
+draw_order = 20
+base_bone = &"head"
+
+[sub_resource type="Resource" id="Resource_ijnwf"]
+script = ExtResource("12_l5xgc")
+bone_id = &"hair_l"
+center = Vector2(-200, -1230)
+radius = Vector2(130, 150)
+
+[sub_resource type="Resource" id="Resource_1o8la"]
+script = ExtResource("12_l5xgc")
+bone_id = &"hair_r"
+center = Vector2(200, -1230)
+radius = Vector2(130, 150)
+
+[sub_resource type="Resource" id="Resource_tedd1"]
+script = ExtResource("12_l5xgc")
+bone_id = &"hair_tip_l"
+center = Vector2(-225, -1120)
+radius = Vector2(170, 140)
+
+[sub_resource type="Resource" id="Resource_eof2f"]
+script = ExtResource("12_l5xgc")
+bone_id = &"hair_tip_r"
+center = Vector2(225, -1120)
+radius = Vector2(170, 140)
+
+[sub_resource type="Resource" id="Resource_oxq4d"]
+script = ExtResource("11_os0rr")
+id = &"hair_back"
+texture = ExtResource("31_1yew8")
+texture_origin = Vector2(-269, -1501)
+draw_order = -5
+base_bone = &"head"
+grid = Vector2i(10, 8)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_ijnwf"), SubResource("Resource_1o8la"), SubResource("Resource_tedd1"), SubResource("Resource_eof2f")])
+
+[sub_resource type="Resource" id="Resource_sdiam"]
+script = ExtResource("11_os0rr")
+id = &"cheeks"
+texture = ExtResource("32_y18bx")
+texture_origin = Vector2(-99, -1268)
+draw_order = 21
+base_bone = &"head"
+
+[sub_resource type="Resource" id="Resource_o4r3v"]
+script = ExtResource("11_os0rr")
+id = &"mouth"
+texture = ExtResource("33_y08en")
+texture_origin = Vector2(-46, -1246)
+draw_order = 22
+base_bone = &"mouth"
+
+[sub_resource type="Resource" id="Resource_rnjqp"]
+script = ExtResource("11_os0rr")
+id = &"eye_l"
+texture = ExtResource("34_hqbaa")
+texture_origin = Vector2(-86, -1334)
+draw_order = 22
+base_bone = &"eye_l"
+
+[sub_resource type="Resource" id="Resource_glcxd"]
+script = ExtResource("11_os0rr")
+id = &"iris_l"
+texture = ExtResource("35_5o4db")
+texture_origin = Vector2(-69, -1324)
+draw_order = 23
+base_bone = &"iris_l"
+
+[sub_resource type="Resource" id="Resource_ifutr"]
+script = ExtResource("11_os0rr")
+id = &"eyelid_l"
+texture = ExtResource("36_h7ue1")
+texture_origin = Vector2(-101, -1335)
+draw_order = 24
+base_bone = &"eyelid_l"
+
+[sub_resource type="Resource" id="Resource_0mpla"]
+script = ExtResource("11_os0rr")
+id = &"brow_l"
+texture = ExtResource("37_240kv")
+texture_origin = Vector2(-98, -1365)
+draw_order = 25
+base_bone = &"brow_l"
+
+[sub_resource type="Resource" id="Resource_23ryw"]
+script = ExtResource("11_os0rr")
+id = &"earring_l"
+texture = ExtResource("38_sw2cq")
+texture_origin = Vector2(-140, -1264)
+draw_order = 26
+base_bone = &"earring_l"
+
+[sub_resource type="Resource" id="Resource_mtof6"]
+script = ExtResource("12_l5xgc")
+bone_id = &"strand_l"
+falloff = 1
+start = Vector2(0, -1370)
+end = Vector2(0, -1255)
+
+[sub_resource type="Resource" id="Resource_onggu"]
+script = ExtResource("12_l5xgc")
+bone_id = &"strand_tip_l"
+falloff = 1
+start = Vector2(0, -1265)
+end = Vector2(0, -1130)
+
+[sub_resource type="Resource" id="Resource_iqac7"]
+script = ExtResource("11_os0rr")
+id = &"strand_l"
+texture = ExtResource("39_uluy0")
+texture_origin = Vector2(-212, -1416)
+draw_order = 27
+base_bone = &"head"
+grid = Vector2i(2, 9)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_mtof6"), SubResource("Resource_onggu")])
+
+[sub_resource type="Resource" id="Resource_5fcxf"]
+script = ExtResource("11_os0rr")
+id = &"eye_r"
+texture = ExtResource("40_2rekt")
+texture_origin = Vector2(14, -1334)
+draw_order = 22
+base_bone = &"eye_r"
+
+[sub_resource type="Resource" id="Resource_xlm32"]
+script = ExtResource("11_os0rr")
+id = &"iris_r"
+texture = ExtResource("41_r1oid")
+texture_origin = Vector2(31, -1324)
+draw_order = 23
+base_bone = &"iris_r"
+
+[sub_resource type="Resource" id="Resource_sucys"]
+script = ExtResource("11_os0rr")
+id = &"eyelid_r"
+texture = ExtResource("42_6ixqc")
+texture_origin = Vector2(7, -1335)
+draw_order = 24
+base_bone = &"eyelid_r"
+
+[sub_resource type="Resource" id="Resource_w47e3"]
+script = ExtResource("11_os0rr")
+id = &"brow_r"
+texture = ExtResource("43_iefh1")
+texture_origin = Vector2(16, -1365)
+draw_order = 25
+base_bone = &"brow_r"
+
+[sub_resource type="Resource" id="Resource_6cjhj"]
+script = ExtResource("11_os0rr")
+id = &"earring_r"
+texture = ExtResource("44_wuu0u")
+texture_origin = Vector2(104, -1264)
+draw_order = 26
+base_bone = &"earring_r"
+
+[sub_resource type="Resource" id="Resource_oy1wu"]
+script = ExtResource("12_l5xgc")
+bone_id = &"strand_r"
+falloff = 1
+start = Vector2(0, -1370)
+end = Vector2(0, -1255)
+
+[sub_resource type="Resource" id="Resource_0lplt"]
+script = ExtResource("12_l5xgc")
+bone_id = &"strand_tip_r"
+falloff = 1
+start = Vector2(0, -1265)
+end = Vector2(0, -1130)
+
+[sub_resource type="Resource" id="Resource_f5xct"]
+script = ExtResource("11_os0rr")
+id = &"strand_r"
+texture = ExtResource("45_p5t4s")
+texture_origin = Vector2(105, -1416)
+draw_order = 27
+base_bone = &"head"
+grid = Vector2i(2, 9)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_oy1wu"), SubResource("Resource_0lplt")])
+
+[sub_resource type="Resource" id="Resource_ujjmt"]
+script = ExtResource("12_l5xgc")
+bone_id = &"fringe"
+falloff = 1
+start = Vector2(0, -1430)
+end = Vector2(0, -1330)
+
+[sub_resource type="Resource" id="Resource_o71yk"]
+script = ExtResource("11_os0rr")
+id = &"hair_front"
+texture = ExtResource("46_8r00f")
+texture_origin = Vector2(-180, -1507)
+draw_order = 28
+base_bone = &"head"
+grid = Vector2i(6, 5)
+bindings = Array[ExtResource("12_l5xgc")]([SubResource("Resource_ujjmt")])
+
+[resource]
+script = ExtResource("47_cfa1w")
+display_name = "Letícia"
+idle = SubResource("Resource_gc0og")
+bones = Array[ExtResource("1_5ginn")]([SubResource("Resource_7kuu0"), SubResource("Resource_a47t1"), SubResource("Resource_n0e0y"), SubResource("Resource_8153m"), SubResource("Resource_u4wiw"), SubResource("Resource_5dqpi"), SubResource("Resource_ke3xy"), SubResource("Resource_sk7vx"), SubResource("Resource_0x8fk"), SubResource("Resource_2ediv"), SubResource("Resource_2pbaf"), SubResource("Resource_0q04m"), SubResource("Resource_axa8e"), SubResource("Resource_1ymv5"), SubResource("Resource_5w43d"), SubResource("Resource_3yhjw"), SubResource("Resource_j14e5"), SubResource("Resource_7f6f5"), SubResource("Resource_5bqt3"), SubResource("Resource_3udn1"), SubResource("Resource_d2m6v"), SubResource("Resource_j4rm3"), SubResource("Resource_hd1uc"), SubResource("Resource_h1hyg"), SubResource("Resource_j48vc"), SubResource("Resource_vkdh2"), SubResource("Resource_ygty0"), SubResource("Resource_eujdt"), SubResource("Resource_a0lky"), SubResource("Resource_hlmbb"), SubResource("Resource_h6ovf"), SubResource("Resource_fwnfy"), SubResource("Resource_77r30"), SubResource("Resource_bslco"), SubResource("Resource_nbv4s"), SubResource("Resource_kqepi"), SubResource("Resource_0yot0"), SubResource("Resource_wmf0k"), SubResource("Resource_lyn4o"), SubResource("Resource_y608v")])
+layers = Array[ExtResource("11_os0rr")]([SubResource("Resource_ck6jt"), SubResource("Resource_kgfxa"), SubResource("Resource_eswjh"), SubResource("Resource_16fo8"), SubResource("Resource_yw80b"), SubResource("Resource_d135a"), SubResource("Resource_vbjet"), SubResource("Resource_rmami"), SubResource("Resource_f71qr"), SubResource("Resource_v731d"), SubResource("Resource_t0gfc"), SubResource("Resource_blakw"), SubResource("Resource_xovji"), SubResource("Resource_8bbio"), SubResource("Resource_w1lhd"), SubResource("Resource_7eks6"), SubResource("Resource_m3y3r"), SubResource("Resource_vxade"), SubResource("Resource_oxq4d"), SubResource("Resource_sdiam"), SubResource("Resource_o4r3v"), SubResource("Resource_rnjqp"), SubResource("Resource_glcxd"), SubResource("Resource_ifutr"), SubResource("Resource_0mpla"), SubResource("Resource_23ryw"), SubResource("Resource_iqac7"), SubResource("Resource_5fcxf"), SubResource("Resource_xlm32"), SubResource("Resource_sucys"), SubResource("Resource_w47e3"), SubResource("Resource_6cjhj"), SubResource("Resource_f5xct"), SubResource("Resource_o71yk")])

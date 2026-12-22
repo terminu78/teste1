@@ -1,7 +1,17 @@
+class_name StageLayout
 extends Node2D
 ## Mantém o cenário centralizado e o chão visível em qualquer proporção de tela.
 
 const BASE_SIZE := Vector2(1080, 1920)
+## Faixa vertical que precisa continuar visível quando um painel cobre a parte de baixo.
+const FOCUS_TOP := 210.0
+const FOCUS_BOTTOM := 1790.0
+
+## Altura coberta por um painel na parte de baixo; 0 mostra a cena normal.
+var bottom_inset := 0.0:
+	set(value):
+		bottom_inset = value
+		_layout()
 
 
 func _ready() -> void:
@@ -10,5 +20,13 @@ func _ready() -> void:
 
 
 func _layout() -> void:
+	if not is_inside_tree():
+		return
 	var view := get_viewport_rect().size
-	position = Vector2((view.x - BASE_SIZE.x) * 0.5, view.y - BASE_SIZE.y)
+	if bottom_inset <= 0.0:
+		scale = Vector2.ONE
+		position = Vector2((view.x - BASE_SIZE.x) * 0.5, view.y - BASE_SIZE.y)
+		return
+	var factor := clampf((view.y - bottom_inset - FOCUS_TOP) / (FOCUS_BOTTOM - FOCUS_TOP), 0.3, 1.0)
+	scale = Vector2.ONE * factor
+	position = Vector2((view.x - BASE_SIZE.x * factor) * 0.5, FOCUS_TOP - FOCUS_TOP * factor)

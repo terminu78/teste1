@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SpringProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/character/spring_profile.gd" id="1_66v7c"]
+
+[resource]
+script = ExtResource("1_66v7c")
+id = &"fringe"
+stiffness = 140.0
+max_offset = 4.0
+max_rotation = 3.0
+inertia = 0.6
+tilt = 0.5

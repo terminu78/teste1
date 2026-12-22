@@ -1,10 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/stage_layout.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/character/character_rig.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/character/idle_animator.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="4"]
-[ext_resource type="Resource" path="res://data/characters/luna.tres" id="5"]
+[ext_resource type="Resource" path="res://data/characters/leticia.tres" id="5"]
+[ext_resource type="Script" path="res://scripts/character/spring_system.gd" id="6"]
 
 [node name="Main" type="Node"]
 
@@ -55,9 +56,13 @@ data = ExtResource("5")
 script = ExtResource("3")
 rig = NodePath("..")
 
+[node name="SpringSystem" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig")]
+script = ExtResource("6")
+rig = NodePath("..")
+
 [node name="Interface" type="CanvasLayer" parent="."]
 
-[node name="HUD" type="Control" parent="Interface" node_paths=PackedStringArray("rig")]
+[node name="HUD" type="Control" parent="Interface" node_paths=PackedStringArray("rig", "springs", "idle", "stage")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -65,6 +70,9 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("4")
 rig = NodePath("../../Stage/Character")
+springs = NodePath("../../Stage/Character/SpringSystem")
+idle = NodePath("../../Stage/Character/IdleAnimator")
+stage = NodePath("../../Stage")
 
 [node name="Top" type="HBoxContainer" parent="Interface/HUD"]
 layout_mode = 1
@@ -88,6 +96,15 @@ unique_name_in_owner = true
 auto_translate_mode = 2
 layout_mode = 2
 theme_override_font_sizes/font_size = 36
+
+[node name="Tune" type="Button" parent="Interface/HUD/Top"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(170, 100)
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+toggle_mode = true
+text = "HUD_TUNE"
 
 [node name="FpsMode" type="Button" parent="Interface/HUD/Top"]
 unique_name_in_owner = true

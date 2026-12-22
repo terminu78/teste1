@@ -2,8 +2,8 @@ config_version=5
 
 [application]
 
-config/name="Luna"
-config/version="0.1.0"
+config/name="Letícia"
+config/version="0.2.0"
 run/main_scene="res://scenes/age_gate.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -27,6 +27,7 @@ window/handheld/orientation=1
 
 [input_devices]
 
+sensors/enable_gravity=true
 pointing/emulate_touch_from_mouse=true
 
 [internationalization]

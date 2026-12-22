@@ -1,49 +1,65 @@
 class_name IdleAnimator
 extends Node
-## Respiração, piscadas e balanço da cabeça. Não aloca memória por quadro.
+## Respiração, piscadas e balanço. Roda no passo fixo, junto com as molas.
+
+const TEST_SWAY_PIXELS := 45.0
+const TEST_SWAY_PERIOD := 1.1
 
 @export var rig: CharacterRig
 
+## Balanço exagerado, usado só na tela de ajuste.
+var test_sway := false:
+	set(value):
+		test_sway = value
+		_test_phase = 0.0
+		if _body:
+			_body.position = _body.rest.origin
 var _profile: IdleProfile
-var _torso: Node2D
-var _head: Node2D
-var _lid_left: Node2D
-var _lid_right: Node2D
+var _body: Bone2D
+var _torso: Bone2D
+var _head: Bone2D
+var _lid_left: Bone2D
+var _lid_right: Bone2D
 var _breath_phase := 0.0
 var _sway_phase := 0.0
+var _test_phase := 0.0
 var _until_blink := 1.0
 var _blink_time := -1.0
 
 
 func _ready() -> void:
 	rig.built.connect(_bind)
-	if rig.get_layer(&"torso"):
+	if rig.skeleton:
 		_bind()
 
 
 func _bind() -> void:
 	_profile = rig.data.idle
-	_torso = rig.get_layer(&"torso")
-	_head = rig.get_layer(&"head")
-	_lid_left = rig.get_layer(&"eyelid_l")
-	_lid_right = rig.get_layer(&"eyelid_r")
+	_body = rig.get_bone(&"body")
+	_torso = rig.get_bone(&"torso")
+	_head = rig.get_bone(&"head")
+	_lid_left = rig.get_bone(&"eyelid_l")
+	_lid_right = rig.get_bone(&"eyelid_r")
 	_blink_time = -1.0
 	_schedule_blink()
 	_set_lids(_profile.lid_open)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _profile == null:
 		return
-	# Após um engasgo, continua de onde parou em vez de saltar.
-	delta = minf(delta, 0.1)
 	_breath_phase = fposmod(_breath_phase + delta * TAU / _profile.breath_period, TAU)
 	_sway_phase = fposmod(_sway_phase + delta * TAU / _profile.sway_period, TAU)
 	var breath := sin(_breath_phase)
+	var sway := sin(_sway_phase)
 	if _torso:
 		_torso.scale = Vector2(1.0 + breath * _profile.breath_scale * 0.6, 1.0 + breath * _profile.breath_scale)
+		_torso.rotation_degrees = sway * _profile.torso_sway_degrees
 	if _head:
-		_head.rotation_degrees = sin(_sway_phase) * _profile.sway_degrees
+		_head.rotation_degrees = sin(_sway_phase + 0.8) * _profile.sway_degrees
+	if test_sway and _body:
+		_test_phase = fposmod(_test_phase + delta * TAU / TEST_SWAY_PERIOD, TAU)
+		_body.position.x = _body.rest.origin.x + sin(_test_phase) * TEST_SWAY_PIXELS
 	_update_blink(delta)
 
 
