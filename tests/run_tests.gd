@@ -600,7 +600,7 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	var screen := rig.get_global_transform_with_canvas()
 	var eaten: Array[StringName] = []
 	feed.eaten.connect(func(item: ItemData) -> void: eaten.append(item.id))
-	_check(tray.catalog.foods.size() == 6, "seis comidas")
+	_check(tray.catalog.foods.size() == 7, "sete comidas")
 	var needs: NeedsSystem = rig.get_node("NeedsSystem")
 	for food in tray.catalog.foods:
 		needs.set_value(NeedsSystem.Need.HUNGER, 30.0)
@@ -625,14 +625,14 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 		_check(is_equal_approx(rig.get_bone(&"mouth").scale.y, 1.0), "boca volta ao normal")
 	needs.set_value(NeedsSystem.Need.HUNGER, 100.0)
 	await _drag_item(tray, tray.catalog.foods[3], screen * feed.mouth_point())
-	_check(eaten.size() == 6 and feed.state == FeedController.State.IDLE, "satisfeita recusa comida")
+	_check(eaten.size() == 7 and feed.state == FeedController.State.IDLE, "satisfeita recusa comida")
 	needs.set_value(NeedsSystem.Need.HUNGER, 50.0)
 	# Soltar longe não alimenta; cancelar no meio também não trava.
 	var slot := _slot_center(tray, tray.catalog.foods[1])
 	_send_touch(slot, true)
 	_send_drag(screen * _art(800, 1000))
 	_send_touch(screen * _art(800, 1000), false)
-	_check(eaten.size() == 6 and feed.state == FeedController.State.IDLE, "longe da boca não come")
+	_check(eaten.size() == 7 and feed.state == FeedController.State.IDLE, "longe da boca não come")
 	_send_touch(slot, true)
 	_send_drag(screen * (feed.mouth_point() + Vector2(100, 20)) - ItemDrag.LIFT)
 	drag.cancel()
