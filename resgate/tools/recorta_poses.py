@@ -89,6 +89,7 @@ pose('joelhos', b, (800, 260, 1536, 945), .270, (1100, None))
 
 pose('golpe_dash', load('golpe_dash'), (0, 0, 1536, 1024), .232, (640, 958), whole=True)
 pose('espacate', load('espacate'), (0, 0, 1536, 1024), .225, (800, 905))
+pose('rastejar', load('rastejar'), (0, 0, 1536, 1024), .205, (760, 985))
 
 w = load('andar')
 # ordem do ciclo na folha enviada (1 a 12); a 10 repete a 4
@@ -109,4 +110,7 @@ for n in ['olhar', 'salto_1', 'salto_2', 'salto_3'] + [f'andar_{i:02d}' for i in
 m, corner = 1.25 + .05j, complex(590 - (625 - meta['olhar']['ax']), 158 - meta['olhar']['oy'])
 t = complex(893 - (800 - meta['espacate']['ax']), 268 - meta['espacate']['oy']) - m * corner
 meta['espacate']['face'] = [m.real, m.imag, t.real, t.imag]
+m = 1.56 + .03j # rastejando, idem
+t = complex(1126 - (760 - meta['rastejar']['ax']), 206 - meta['rastejar']['oy']) - m * corner
+meta['rastejar']['face'] = [m.real, m.imag, t.real, t.imag]
 (OUT / 'poses.json').write_text(json.dumps(meta, indent=1, default=float))

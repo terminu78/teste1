@@ -17,6 +17,8 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Dash, atravessa golpes sem dano | K, C, Shift | RB | DASH |
 | Golpe dourado (dano 2) | bolsada durante o dash | igual | DASH e BOLSA |
 | Agachar em espacate | segurar S ou seta para baixo | baixo | baixo |
+| Rastejar (túneis) | baixo + lado | igual | alavanca na diagonal para baixo |
+| Abraçar gatinho: cura 2 corações | botão do café perto dele | igual | botão amarelo |
 | Café: 3 acertos enchem um copo, 1 copo cura 1 coração | L, V | B | CAFÉ |
 | Descer de toldo | baixo + pular | igual | igual |
 | Pausa | Esc, P | Start | II |
@@ -31,7 +33,7 @@ cortada para economizar memória. As versões `_dor` aparecem com 2 corações o
 `oy`, `fw` e `fh`. Heroína: quadros de 420x414,
 até 6 por linha, virada para a direita, sola do pé em (210, 384), fundo transparente.
 Quadros: `idle` 8, `look_up` 6, `walk` 11, `run` 10, `jump` 3, `fall` 2, `land` 3, `dash` 2, `attack` 5, `attack_up` 5,
-`attack_down` 4, `dash_attack` 5, `crouch` 4, `hurt` 1, `heal` 6, `dead` 4. Se mudar a quantidade, ajuste `n` no JSON.
+`attack_down` 4, `dash_attack` 5, `crouch` 4, `crawl` 8, `hug` 8, `hurt` 1, `heal` 6, `dead` 4. Se mudar a quantidade, ajuste `n` no JSON.
 
 As folhas atuais são geradas (Node com Playwright, Python com numpy, ffmpeg):
 
@@ -56,7 +58,8 @@ Rodar `build_heroina.cjs` sobrescreve poses trocadas à mão.
 
 `R` é a base de uma ladeira (6 de largura por 3 de altura, sobe para a direita), `K` caçamba de
 pedras, `k` caixote, `b` gato cestinha, `O` bola de demolição, `H` piano pendurado.
-`1` a `9` são as placas de dica (`scripts/world/hint.gd`).
+`:` fundo de túnel, `%` teto baixo de túnel (só dá para passar rastejando), `g` gatinho,
+`T` e `A` placas do túnel e do gatinho. `1` a `9` são as placas de dica (`scripts/world/hint.gd`).
 O pulo alcança 3 blocos de altura e 4 de distância; com dash, cerca de 6.
 A sensação do movimento se ajusta nas constantes no topo de `scripts/actors/player.gd`.
 
@@ -100,4 +103,7 @@ Testes em paralelo: `tests/tudo.sh`.
 `tools/recorta_folha.py` corta `art_source/inimigos_grande.png` nos quadros do chefe, da lixeira,
 do namorado, do rastro, do vapor e da cidade ao fundo. Os golpes que não vieram na folha
 (parado, preparo, pancada e tonto) são montados a partir dos quadros dela.
-`tools/build_fisica.cjs` desenha o gato e as peças de física.
+`tools/recorta_fisica.py` faz o mesmo com `art_source/fisica_grande.png`: gato cestinha e peças de
+física. `tools/build_fisica.cjs` desenha a lasca, a corrente e os gatinhos de abraçar
+(`tools/gatinho.cjs`) e chama esse recorte no fim. `crawl` é o desenho enviado `rastejar.png`,
+cortado em braços, pernas e tronco em `tools/heroina.cjs`.

@@ -33,6 +33,11 @@ const DASH_GRACE := 0.4 ## proteção depois de acertar o golpe dourado, para sa
 const SLIDE := 1300.0 ## atrito ao entrar no espacate correndo
 const SLOPE_SLIDE := 1500.0 ## espacate ladeira abaixo ganha velocidade
 const MAX_SLIDE := 640.0
+const CRAWL := 125.0 ## rastejando
+const STAND := Vector2(38, 112)
+const LOW := Vector2(38, 84) ## agachada: cabe nos túneis
+const HUG_TIME := 0.95
+const HUG_HEAL := 2
 const WEAK_HP := 2 ## daqui para baixo, expressão de dor
 const POGO := 820.0
 const HEAL_TIME := 0.55
@@ -48,6 +53,7 @@ var locked := false ## diálogo ou cena
 var dead := false
 var level: Level
 var crouching := false
+var crawling := false
 var looking := 0.0 ## tempo olhando para cima
 var god := false ## só para os testes
 
@@ -68,6 +74,11 @@ var _drop := 0.0
 var _dash_hit := 0.0
 var _grace := 0.0
 var _pushing := 0.0 ## empurrando caixote
+var _box := RectangleShape2D.new()
+var _shape := CollisionShape2D.new()
+var _low := false ## teto baixo: não dá para levantar
+var _hug := 0.0
+var _kitten: Kitten
 var _land := 0.0
 var _fall_speed := 0.0
 var _safe := Vector2.ZERO
@@ -84,12 +95,9 @@ func _ready() -> void:
 	collision_mask = 1 | 2 | Prop.CRATE_LAYER # 1: sólido, 2: plataformas atravessáveis, 8: caixotes
 	floor_snap_length = 8.0
 	z_index = 5
-	var shape := CollisionShape2D.new()
-	var box := RectangleShape2D.new()
-	box.size = Vector2(38, 112)
-	shape.shape = box
-	shape.position.y = -56
-	add_child(shape)
+	_shape.shape = _box
+	add_child(_shape)
+	_fit(STAND)
 	_sprite = Sprites.make("heroina", "idle", Vector2(210, 384))
 	add_child(_sprite)
 	_slash = Sprites.make("fx", "slash", Vector2(120, 130), 0.72)
@@ -110,7 +118,20 @@ func _ready() -> void:
 	_safe = global_position
 
 
+func _fit(size: Vector2) -> void:
+	if _box.size != size:
+		_box.size = size
+		_shape.position.y = -size.y / 2.0
+
+
+## Há teto entre a altura agachada e a altura em pé?
+func _ceiling() -> bool:
+	return level.is_solid(global_position + Vector2(-18, -110)) or level.is_solid(global_position + Vector2(18, -110))
+
+
 func hurtbox() -> Rect2:
+	if crawling or (_low and not crouching):
+		return Rect2(global_position + Vector2(-30, -80), Vector2(60, 76))
 	if crouching:
 		return Rect2(global_position + Vector2(-26, -54), Vector2(52, 50))
 	return Rect2(global_position + Vector2(-17, -104), Vector2(34, 98))
@@ -131,16 +152,17 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 	_tick(delta)
-	var free := not locked and _hurt <= 0.0
+	_low = _ceiling()
+	var free := not locked and _hurt <= 0.0 and _hug <= 0.0
 	var axis := Vector2(Input.get_axis("left", "right"), Input.get_axis("up", "down")) if free else Vector2.ZERO
 	if free:
 		_read_actions(axis)
 	else:
 		_heal = 0.0
-	# no empate com a diagonal do teclado, correr tem preferência
-	crouching = is_on_floor() and axis.y > 0.5 and axis.y > absf(axis.x) and _dash <= 0.0 and _attack_cd <= 0.0 and _heal <= 0.0
-	if crouching:
-		axis.x = 0.0
+	# baixo + lado rasteja; debaixo de teto baixo ela continua agachada mesmo sem apertar
+	crouching = is_on_floor() and _dash <= 0.0 and (_low or (axis.y > 0.5 and axis.y >= absf(axis.x) * 0.7 and _attack_cd <= 0.0 and _heal <= 0.0 and _hug <= 0.0))
+	crawling = crouching and absf(axis.x) > 0.25
+	_fit(LOW if crouching or _low else STAND)
 	if _dash > 0.0:
 		velocity = Vector2(facing * DASH_SPEED, 0)
 		_trail(delta)
@@ -169,6 +191,10 @@ func _tick(delta: float) -> void:
 	_inv -= delta
 	_land -= delta
 	_pushing -= delta
+	if _hug > 0.0:
+		_hug -= delta
+		if _hug <= 0.0:
+			_end_hug(true)
 	_dash_hit -= delta
 	_grace -= delta
 	if is_on_floor():
@@ -188,6 +214,10 @@ func _tick(delta: float) -> void:
 
 
 func _read_actions(axis: Vector2) -> void:
+	if _low: # no túnel só dá para rastejar
+		_buffer = 0.0
+		_attack_buffer = 0.0
+		return
 	if Input.is_action_just_pressed("jump"):
 		_buffer = BUFFER
 	if Input.is_action_just_pressed("attack"):
@@ -220,6 +250,11 @@ func _read_actions(axis: Vector2) -> void:
 			Sfx.play("jump")
 	if Input.is_action_just_released("jump") and velocity.y < -JUMP * 0.4 and _coyote <= 0.0:
 		velocity.y *= 0.45 # soltar cedo dá um pulo baixo
+	if Input.is_action_just_pressed("heal") and is_on_floor() and _attack <= 0.0 and _dash <= 0.0:
+		var k := level.kitten_near(global_position)
+		if k != null:
+			_start_hug(k)
+			return
 	if Input.is_action_just_pressed("heal") and _heal <= 0.0 and is_on_floor() and coffee >= CUP and hp < MAX_HP and _attack <= 0.0:
 		_heal = HEAL_TIME
 
@@ -242,12 +277,43 @@ func _move(x: float, delta: float) -> void:
 		x = signf(x)
 		if _attack <= 0.0:
 			facing = x
-		velocity.x = move_toward(velocity.x, x * top, (ACCEL if is_on_floor() else AIR_ACCEL) * delta)
+		if crawling:
+			top = CRAWL
+		var sliding := crawling and velocity.x * x > CRAWL # entra deslizando e depois rasteja
+		velocity.x = move_toward(velocity.x, x * top, (SLIDE if sliding else ACCEL if is_on_floor() else AIR_ACCEL) * delta)
 	elif _hurt <= 0.0:
 		velocity.x = move_toward(velocity.x, 0.0, ((SLIDE if crouching else FRICTION) if is_on_floor() else AIR_ACCEL) * delta)
-	if crouching and absf(get_floor_normal().x) > 0.1:
+	if crouching and not crawling and absf(get_floor_normal().x) > 0.1:
 		velocity.x = clampf(velocity.x + get_floor_normal().x * (SLOPE_SLIDE + SLIDE / absf(get_floor_normal().x)) * delta, -MAX_SLIDE, MAX_SLIDE)
 	velocity.y = minf(velocity.y + (GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN) * delta, MAX_FALL)
+
+
+func _start_hug(k: Kitten) -> void:
+	_kitten = k
+	_hug = HUG_TIME
+	_heal = 0.0
+	velocity.x = 0.0
+	k.held(true)
+	_sprite.stop()
+	_sprite.play("hug")
+	Sfx.play("lamp", 1.4)
+
+
+## Interrompido por um golpe, o abraço não cura e o gatinho continua disponível.
+func _end_hug(done: bool) -> void:
+	_hug = 0.0
+	var k := _kitten
+	_kitten = null
+	if not is_instance_valid(k):
+		return
+	k.held(false)
+	if done and hp < MAX_HP:
+		hp = mini(hp + HUG_HEAL, MAX_HP)
+		k.used = true
+		changed.emit()
+	if done:
+		k.love()
+		Sfx.play("heal")
 
 
 func _start_attack(axis: Vector2) -> void:
@@ -408,6 +474,8 @@ func _damage(cause: String, force: bool) -> bool:
 		return false
 	_inv = INVULNERABLE
 	_heal = 0.0
+	if _hug > 0.0:
+		_end_hug(false)
 	_attack = 0.0
 	_dash_hit = 0.0
 	_slash.visible = false
@@ -452,9 +520,14 @@ func _animate(x: float) -> void:
 	var anim := "idle"
 	if dead:
 		return
-	if _dash_hit > 0.0:
+	_sprite.speed_scale = 1.0
+	if _hug > 0.0 or _dash_hit > 0.0:
 		return
-	if _dash > 0.0:
+	if crawling or _low:
+		anim = "crawl"
+		if not crawling:
+			_sprite.speed_scale = 0.0 # parada no túnel
+	elif _dash > 0.0:
 		anim = "dash"
 	elif _hurt > 0.0:
 		anim = "hurt"

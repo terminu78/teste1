@@ -4,6 +4,7 @@ const K = '#08070a', L = (w = 5) => `stroke="${K}" stroke-width="${w}" stroke-li
 const g = (x, y, r, s) => `<g transform="translate(${x} ${y}) rotate(${r})">${s}</g>`;
 const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i, n));
 
+const G = require('./gatinho.cjs');
 const bola = (r = 38) => `<g transform="scale(${r / 38})"><circle r="38" fill="#ff8a3d" ${L(6)}/><path d="M-26 -22A34 34 0 0 1 8 -33" fill="none" stroke="#ffd0a0" stroke-width="7" stroke-linecap="round"/><path d="M30 14A33 33 0 0 1 -14 31A40 40 0 0 0 30 14Z" fill="#c9571f"/><path d="M-37 4Q0 -8 37 4M2 -37Q-10 0 2 37M-25 -27Q-2 -4 -27 25M27 -26Q8 0 25 27" fill="none" ${L(4)}/></g>`;
 // facetas da rocha com luz vinda de cima, à esquerda
 const pedra = `<path d="M22 44L44 16L82 8L116 24L132 58L126 96L100 126L62 132L26 116L8 80Z" fill="#7d7596" ${L(7)}/><path d="M22 44L44 16L82 8L70 40L40 62Z" fill="#aaa2c4"/><path d="M82 8L116 24L104 52L70 40Z" fill="#958daf"/><path d="M132 58L126 96L100 126L62 132L84 98L104 52Z" fill="#5a5374"/><path d="M8 80L40 62L84 98L62 132L26 116Z" fill="#6d6588"/><path d="M40 62L70 40L104 52L84 98Z" fill="#8a82a6"/><path d="M52 60l12 14-4 12M96 70l-8 8M34 92l14 6" fill="none" ${L(4)}/><path d="M30 46L48 24L72 17" fill="none" stroke="#dcd6ee" stroke-width="5" stroke-linecap="round"/>`;
@@ -42,9 +43,16 @@ const gato = ({ y = 0, sq = 1, arm = 0, ball = null, tail = 0, mouth = 0, lean =
     idle: { ...await R.sheet('gato/idle', dr.map((d, i) => font + gato({ arm: -62 + d * 26, ball: [182, 158 + d * 42, i * 30], tail: Math.sin(i / 6 * 6.28) * 10, sq: 1 - d * .02 })), 220, 240, rim), fps: 11, loop: true },
     throw: { ...await R.sheet('gato/throw', [{ sq: .9, arm: 60, ball: [58, 150], lean: -6 }, { sq: .86, arm: 100, ball: [52, 110], lean: -10, mouth: 1 }, { sq: .97, arm: -120, lean: 8, mouth: 1 }, { arm: -80, lean: 4, mouth: 1 }].map(p => font + gato(p)), 220, 240, rim), fps: 9, loop: false },
   };
+  j.gatinho = {
+    idle: { ...await R.sheet('gatinho/idle', [0, 5, 9, 5, 0, -4].map((c, i) => G.sentado({ olhos: i === 4 ? 'pisca' : '', cauda: c, sq: 1 + (i % 3) * .012 })), 130, 130, { rimColor: '#c9fff6' }), fps: 6, loop: true },
+    feliz: { ...await R.sheet('gatinho/feliz', [0, 1, 2, 3].map(i => G.sentado({ olhos: 'feliz', cauda: [0, 8, 0, -6][i], y: [0, 7, 9, 3][i], sq: [.95, 1.03, 1.03, 1][i] })), 130, 130, { rimColor: '#c9fff6' }), fps: 8, loop: true },
+  };
+  await R.sheet('itens/amor', [G.coracao(24, 24, 1.1)], 48, 48, { rimColor: 'none' });
   const one = (n, s, w, h, c = '#ffc4d6') => R.sheet('itens/' + n, [s], w, h, { rimColor: c });
   await one('bola', g(42, 42, 0, bola()), 84, 84); await one('pedra', pedra, 140, 140); await one('lasca', lasca, 44, 44, 'none');
   await one('caixote', caixote, 144, 144, 'none'); await one('globo', globo, 110, 110); await one('demolicao', demolicao, 128, 128);
   await one('elo', elo, 32, 50, 'none'); await one('viga', viga, 320, 72, 'none'); await one('cacamba', cacamba, 160, 120, 'none'); await one('piano', piano, 310, 278);
   fs.writeFileSync(f, JSON.stringify(j, null, 1)); await R.close();
+  // a folha enviada substitui o gato cestinha e as peças
+  require('child_process').execFileSync('python3', [path.join(__dirname, 'recorta_fisica.py')], { stdio: 'inherit' });
 })();

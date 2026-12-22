@@ -193,6 +193,43 @@ func _physics() -> void:
 	var base := ramp.position
 	var chute: Node = lv.get_children().filter(func(n: Node) -> bool: return n is RockChute)[0]
 	chute.set_physics_process(false)
+	# --- túnel e gatinho
+	var kit := lv.kittens[0]
+	p.global_position = Vector2(157 * 64, base.y)
+	await frames(5)
+	Input.action_press("right")
+	await frames(60)
+	check(p.global_position.x < 159 * 64, "em pé, bate na entrada do túnel")
+	Input.action_press("down")
+	await frames(60)
+	Input.action_release("down")
+	await frames(5)
+	check(p._low and p.crawling and p._sprite.animation == &"crawl", "rasteja e não levanta dentro do túnel")
+	check(absf(p.velocity.x - Player.CRAWL) < 5.0, "velocidade de rastejar")
+	Input.action_press("jump")
+	await frames(3)
+	check(p.is_on_floor(), "não pula dentro do túnel")
+	Input.action_release("jump")
+	for i in 400:
+		await frames(1)
+		if not p._low:
+			break
+	await frames(4)
+	check(not p.crouching and p._box.size == Player.STAND, "levanta ao sair do túnel")
+	Input.action_release("right")
+	await frames(20)
+	p.global_position = kit.global_position + Vector2(-50, 0)
+	p.hp = 2
+	p.coffee = 3
+	await frames(3)
+	await tap("heal")
+	await frames(10)
+	check(p._sprite.animation == &"hug" and not kit._sprite.visible, "abraça o gatinho")
+	await frames(60)
+	check(p.hp == 4 and p.coffee == 3 and kit.used, "abraço cura 2 sem gastar café")
+	await tap("heal")
+	await frames(70)
+	check(p.hp == 5 and p.coffee == 0, "gatinho usado não cura de novo; vale o café")
 	# --- pedra na ladeira
 	p.global_position = base - Vector2(200, 0)
 	var rock := lv.spawn("pedra", base + Vector2(330, -215), Vector2(-60, 0))
@@ -425,6 +462,12 @@ func _playthrough() -> void:
 				Input.action_press("jump")
 				hold = 4
 				continue
+		# teto baixo à frente ou em cima: agacha e rasteja
+		if p._low or (p.is_on_floor() and lv.is_solid(f + Vector2(56, -110)) and not lv.is_solid(f + Vector2(56, -20))):
+			_axis(1)
+			Input.action_press("down")
+			continue
+		Input.action_release("down")
 		_axis(1)
 		if OS.has_environment("BOT") and t % 30 == 0:
 			print(t, " ", (f / 64).snappedf(0.1), " piso ", p.is_on_floor())
@@ -440,7 +483,8 @@ func _playthrough() -> void:
 	_axis(0)
 	print("      robô: x=%d de %d, golpes sofridos=%d, tempo=%s, postes=%d" % [far / 64, lv.width, _log.get(true, 0), Game.clock(Game.time), Game.checkpoint + 1])
 	check(not lv.boss.alive, "chefe derrotado")
-	check(_main._mode == "end", "namorado resgatado")
+	check(_main._mode == "end", "cena final termina no menu")
+	check(not lv.boss.visible and lv.boyfriend.get_parent() == lv.boss, "chefe leva o namorado embora")
 	check(Game.best_time > 0.0 and Game.checkpoint == -1, "final grava o melhor tempo")
 
 

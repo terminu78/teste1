@@ -209,6 +209,11 @@ func _on_boss_down() -> void:
 	hud.toast("Fim do set.", 2.2)
 
 
+## O jogador pode reiniciar ou sair no meio da cena.
+func _gone(current: Level) -> bool:
+	return level != current or not is_instance_valid(current)
+
+
 func _on_rescue() -> void:
 	var current := level
 	level.player.locked = true
@@ -218,12 +223,31 @@ func _on_rescue() -> void:
 	Sfx.play("win")
 	await _say([["NAMORADO", "Você veio!", TEAL], ["ELA", "Tinha um karaokê no caminho.", PINK],
 		["NAMORADO", "E o casaco?", TEAL], ["ELA", "Anda.", PINK]])
-	if level != current or not is_instance_valid(current):
+	if _gone(current):
+		return
+	# como toda princesa que se preze, ele está em outro castelo
+	current.player.locked = true
+	current.player.facing = -1.0
+	Sfx.music("chefe")
+	await current.kidnap()
+	if _gone(current):
+		return
+	await _say([["DJ GUAXINIM", "Achou que era só isso? O público pediu bis.", GOLD], ["NAMORADO", "Amor! Ele tem mãos geladas!", TEAL]])
+	if _gone(current):
+		return
+	current.player.locked = true
+	current.player.facing = 1.0
+	await current.carry_away()
+	if _gone(current):
+		return
+	Sfx.music("")
+	await _say([["NAMORADO", "NÃO ESQUECE O CASAAACO!", TEAL], ["ELA", "De novo, amor?", PINK]])
+	if _gone(current):
 		return
 	current.player.locked = true
 	_mode = "end"
 	Game.finish_run()
 	hud.show_status(false)
-	hud.open_menu("RESGATADO", "Tempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
+	hud.open_menu("QUASE RESGATADO", "Seu namorado está em outro telhado.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
 		[["start", "Resgatar de novo"], ["title", "Menu"]])
 	Sfx.music("fase")

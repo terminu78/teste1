@@ -11,10 +11,12 @@ const T := 64
 const VIEW := Vector2(1280, 720)
 const TILES := preload("res://art/blocos.png")
 const CHUNK := 16
+const LINTEL := 20.0 ## viga do teto dos túneis: sobram 108 px de vão
 
 var player: Player
 var targets: Array[Node2D] = [] ## tudo que a bolsa acerta
 var props: Array[Prop] = [] ## objetos com física
+var kittens: Array[Kitten] = []
 var ramps: Array[Ramp] = []
 var bottom := 0.0
 var width := 0
@@ -87,6 +89,9 @@ func build(text: String) -> void:
 				"D": _gate_x = foot.x
 				"B": boss = _enemy(Boss.new(), foot) as Boss
 				"N": _boyfriend(foot)
+				"g": _kitten(foot)
+				"T": _hint(10, foot)
+				"A": _hint(11, foot)
 				"b": _enemy(Cat.new(), foot)
 				"k": spawn("caixote", foot - Vector2(0, 36), Vector2.ZERO)
 				"O": _place(WreckingBall.new(), foot)
@@ -122,7 +127,21 @@ func cell(x: int, y: int) -> String:
 
 
 func is_solid(p: Vector2) -> bool:
-	return cell(floori(p.x / T), floori(p.y / T)) == "#" or _on_ramp(p)
+	var c := cell(floori(p.x / T), floori(p.y / T))
+	return c == "#" or (c == "%" and fposmod(p.y, T) < LINTEL) or _on_ramp(p)
+
+
+## Dentro de um prédio: túnel ou sala, com parede ao fundo.
+func is_inside(x: int, y: int) -> bool:
+	var c := cell(x, y)
+	return c in [":", "%"] or (c in ["g", "c"] and cell(x - 1, y) == ":")
+
+
+func kitten_near(p: Vector2) -> Kitten:
+	for k in kittens:
+		if k.near(p) and (not k.used or player.hp >= Player.MAX_HP):
+			return k
+	return null
 
 
 func _on_ramp(p: Vector2) -> bool:
@@ -281,6 +300,50 @@ func _physics_process(delta: float) -> void:
 		reached_boyfriend.emit()
 
 
+## O chefe acorda, agarra o namorado e some por cima dos prédios.
+func kidnap() -> void:
+	var b := boss
+	var s := b.sprite
+	b.global_position.y = boyfriend.global_position.y
+	b.global_position.x = maxf(b.global_position.x, player.global_position.x - 760.0)
+	b.reset_physics_interpolation()
+	b.z_index = 6
+	b.face(1.0)
+	s.play("windup")
+	Sfx.play("roar")
+	shake(8.0)
+	await get_tree().create_timer(0.7, false).timeout
+	s.play("jump")
+	Sfx.play("jump", 0.5)
+	await _leap(b, boyfriend.global_position + Vector2(-46, 0), 330.0, 0.75)
+	s.play("slam")
+	shake(16.0)
+	Sfx.play("slam")
+	effect("poof", boyfriend.global_position - Vector2(0, 60))
+	player.facing = 1.0
+	create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(player, "global_position:x", boyfriend.global_position.x - 215.0, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	boyfriend.play("preso")
+	boyfriend.reparent(b)
+	boyfriend.position = Vector2(66, -92) # debaixo do braço
+	boyfriend.rotation = 0.5
+	boyfriend.reset_physics_interpolation()
+
+
+func carry_away() -> void:
+	boss.sprite.play("jump")
+	Sfx.play("jump", 0.45)
+	shake(10.0)
+	await _leap(boss, boss.global_position + Vector2(620, -1000), 260.0, 1.3)
+	boss.visible = false
+
+
+func _leap(n: Node2D, to: Vector2, height: float, time: float) -> void:
+	var from := n.global_position
+	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_method(func(k: float) -> void: n.global_position = from.lerp(to, k) - Vector2(0, sin(k * PI) * height), 0.0, 1.0, time)
+	await tw.finished
+
+
 func _start_fight() -> void:
 	_fight = true
 	for x: float in [_gate_x, _gate_x + 20.0 * T]:
@@ -335,6 +398,13 @@ func _build_solids() -> void:
 					n += 1
 				var plat := _box(Rect2(x * T, y * T, (n - x) * T, 14), 2, true)
 				add_child(plat)
+				x = n
+				continue
+			if ch == "%":
+				var n := x
+				while cell(n, y) == "%":
+					n += 1
+				_add_shape(body, Rect2(x * T, y * T, (n - x) * T, LINTEL))
 				x = n
 				continue
 			if ch != "#" or used.has(Vector2i(x, y)):
@@ -399,6 +469,12 @@ func _mover(at: Vector2, travel: Vector2) -> void:
 	m.travel = travel
 	m.position = at
 	add_child(m)
+
+
+func _kitten(at: Vector2) -> void:
+	var k := Kitten.new()
+	_place(k, at)
+	kittens.append(k)
 
 
 func _checkpoint(at: Vector2) -> void:

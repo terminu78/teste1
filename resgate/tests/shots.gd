@@ -6,6 +6,10 @@ func _ready() -> void:
 	add_child(m)
 	Game.checkpoint = -1
 	await _snap("menu", 20)
+	if OS.has_environment("SO_TUNEIS"):
+		await _tuneis(m)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_FISICA"):
 		await _fisica(m)
 		get_tree().quit()
@@ -89,6 +93,43 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await _snap("fim", 20)
 	get_tree().quit()
+
+
+func _tuneis(m: Node) -> void:
+	m.start_level()
+	var lv: Level = m.level
+	var p := lv.player
+	p.god = true
+	var y := lv.ramps[0].position.y
+	var stops := {"t_entrada": 157, "t_dentro": 161, "t_ponte": 188, "t_sala": 271}
+	for n: String in stops:
+		p.global_position = Vector2(stops[n] * 64, y)
+		p.velocity = Vector2.ZERO
+		lv.snap_camera()
+		if n != "t_entrada":
+			Input.action_press("down")
+			Input.action_press("right")
+		await _snap(n, 30)
+		Input.action_release("down")
+		Input.action_release("right")
+	p.global_position = lv.kittens[0].global_position + Vector2(-46, 0)
+	p.hp = 2
+	lv.snap_camera()
+	await _snap("t_dica", 20)
+	Input.action_press("heal")
+	await _snap("t_abraco", 26)
+	Input.action_release("heal")
+	await _snap("t_amor", 48)
+	lv.boss.die()
+	lv.boss.position.x = lv._gate_x + 900
+	p.global_position = lv.boyfriend.position - Vector2(95, 0)
+	lv.snap_camera()
+	await _snap("s_0", 60)
+	for i in 14:
+		for k in (2 if i < 5 or i > 9 else 0):
+			m.hud.advanced.emit()
+			await get_tree().process_frame
+		await _snap("s_%d" % (i + 1), 24)
 
 
 func _fisica(m: Node) -> void:

@@ -22,7 +22,22 @@ func _draw() -> void:
 	for y in _level.height:
 		for x in range(_x0, _x1):
 			var r := Rect2(x * T, y * T, T, T)
+			if _level.is_inside(x, y): # parede do fundo, escura
+				draw_rect(r, Color("1d1540"))
+				for k in 4:
+					var off := 16.0 if k % 2 else 0.0
+					draw_rect(Rect2(r.position + Vector2(2 + off * 0.5, k * 16 + 2), Vector2(26, 12)), Color("261c50"))
+					draw_rect(Rect2(r.position + Vector2(34 + off * 0.5, k * 16 + 2), Vector2(22, 12)), Color("261c50"))
+				if (x * 7 + y * 3) % 5 == 0 and _level.cell(x, y) == ":": # luminária
+					draw_circle(r.get_center(), 24.0, Color(1.0, 0.83, 0.36, 0.13))
+					draw_circle(r.get_center(), 13.0, Color(1.0, 0.83, 0.36, 0.22))
+					draw_circle(r.get_center(), 5.0, Color("ffe9a3"))
 			match _level.cell(x, y):
+				"%":
+					draw_rect(Rect2(x * T, y * T, T, Level.LINTEL), Color("6b5cad"))
+					draw_rect(Rect2(x * T, y * T + Level.LINTEL - 5, T, 5), Color("08070a"))
+					for k in 2: # faixas de aviso
+						draw_colored_polygon(PackedVector2Array([Vector2(x * T + k * 32 + 4, y * T + 15), Vector2(x * T + k * 32 + 14, y * T), Vector2(x * T + k * 32 + 26, y * T), Vector2(x * T + k * 32 + 16, y * T + 15)]), Color("ffb13d"))
 				"#":
 					var id := 0
 					if _level.is_solid(Vector2((x + 0.5) * T, y * T - 2)): # bloco ou ladeira em cima

@@ -1,6 +1,7 @@
 // Esqueleto de recorte da heroína: cada parte usa os pixels da arte original
 // e completa em vetor só o que a pose de perfil esconde.
 const K = '#08070a', SKIN = '#fcbfac', TOP = '#242126', JEAN = '#3355a0', JDARK = '#294480', HAIR = '#fcd87f';
+const G = require('./gatinho.cjs');
 const P = { waist: [630, 565], neck: [634, 345], shN: [592, 395], shF: [640, 395], el: [609, 572], hipN: [600, 715], hipF: [648, 715], knee: [598, 932], ankle: [585, 1185] };
 const clips = {
   head: '380,0 815,0 815,350 750,353 700,353 650,356 633,360 625,349 610,342 590,339 572,341 556,350 548,364 535,369 500,366 460,358 420,345 385,330',
@@ -56,7 +57,8 @@ function body(p) {
   const { r = 0, t = 0, h = 0, aN = [0, 0], aF = [0, 0], lN = [0, 0], lF = [0, 0], y = 0, x = 0, air, hold, up = false, pain = false, armFront = true } = p;
   const drop = air ? 0 : 1284 - Math.max(sole(lN, r), sole(lF, r));
   const near = arm(aN, P.shN, false, hold === 'bag' ? bag : hold === 'cup' ? cup : '');
-  const top = rot(t, P.waist, arm(aF, P.shF, true) + torso + (armFront ? '' : near) + rot(h, P.neck, up ? headUp.replace('@DOR@', pain ? dorUp : '') : head + (pain ? dor : '')) + (armFront ? near : ''));
+  const pet = p.pet ? `<g transform="translate(766 ${436 - (p.petY || 0)}) scale(2.1) rotate(-10)">${G.colo('feliz')}</g>` : '';
+  const top = rot(t, P.waist, arm(aF, P.shF, true) + torso + pet + (armFront ? '' : near) + rot(h, P.neck, up ? headUp.replace('@DOR@', pain ? dorUp : '') : head + (pain ? dor : '')) + (armFront ? near : ''));
   return `<g transform="translate(${x} ${(drop - y).toFixed(1)})">` + rot(r, P.hipN,
     `<path d="${PEL}" fill="${JEAN}" ${line}/>` + leg(lF, P.hipF, true) + leg(lN, P.hipN, false) + pelvis + top) + '</g>';
 }
@@ -89,9 +91,32 @@ Object.assign(anims, {
 });
 anims.crouch = { fps: 16, loop: false, f: [D('pouso_1'), D('espacate', { sy: .94 }), D('espacate', { sy: 1.03 }), D('espacate')] };
 anims.dash_attack = { fps: 20, loop: false, f: [{ ...anims.dash.f[0], aN: [150, 40], hold: null }, D('golpe_dash', { r: -2 }), D('golpe_dash'), D('golpe_dash', { r: 1 }), D('golpe_dash', { r: 1 })] };
+// Rastejar: o desenho enviado cortado em partes. Coordenadas do desenho original.
+const RAST = {
+  armN: '1030,560 1170,575 1172,690 1168,900 1300,950 1300,1012 1050,1012 1050,700',
+  armF: '1165,690 1262,700 1300,880 1450,900 1450,955 1240,950 1168,770',
+  legN: '436,560 780,560 780,905 742,915 700,972 330,925 240,925 60,960 20,950 20,680 210,675 290,772 330,790 480,770 560,778 520,690 494,622 436,622',
+  body: '436,340 780,340 780,0 1400,0 1400,725 1165,725 1165,555 1050,535 1050,735 780,650 700,640 494,640 436,600',
+};
+const rastDefs = Object.entries(RAST).map(([k, v]) => `<clipPath id="r_${k}"><polygon points="${v}"/></clipPath>`).join('');
+// w: fase do passo, -1 a 1. Braço e perna opostos avançam juntos.
+const rasteja = (w, lift, dor) => {
+  const part = (k) => `<g clip-path="url(#r_${k})"><use href="#rast"/></g>`;
+  const turn = (a, x, y, s, dy = 0) => `<g transform="translate(0 ${dy}) rotate(${a} ${x} ${y})">${s}</g>`;
+  const L12 = `stroke="${K}" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"`;
+  const leg = `<circle cx="608" cy="560" r="150" fill="${JEAN}"/>` + part('legN');
+  const up = Math.max(0, lift) * -16, up2 = Math.max(0, -lift) * -16;
+  return `<g transform="translate(0 ${Math.abs(w) * 5})"><g filter="url(#far)">${turn(-w * 13, 1210, 690, `<path d="M1168 640H1262L1262 720H1172Z" fill="${SKIN}"/>` + part('armF'), up2)}${turn(w * 8 - 3, 640, 560, part('legN'), up)}</g>
+  ${turn(-w * 8, 608, 560, leg, up2)}
+  <path d="M1040 520L1175 540L1180 722L1060 728Z" fill="${TOP}"/>
+  ${turn(w * 13, 1110, 575, `<circle cx="1112" cy="580" r="50" fill="${SKIN}"/>` + part('armN'), up)}${part('body')}
+  <path d="M1052 552C1080 535 1140 536 1164 558" fill="none" ${L12}/>${dor}</g>`;
+};
+anims.crawl = { fps: 11, loop: true, f: seq(8, (i, n) => ({ rast: [S(i, n), Math.cos(i / n * Math.PI * 2)] })) };
+anims.hug = { fps: 9, loop: false, f: [[14, 50, 6, 0], [22, 66, 10, 14], [26, 78, 14, 26], [28, 82, 16, 32], [26, 78, 13, 26], [28, 82, 16, 32], [26, 78, 14, 26], [18, 62, 7, 10]].map(([u, f, h, petY]) => ({ t: -h * .25, h, aN: [u, f], aF: [u + 4, f + 4], lN: [-1, 0, 1], lF: [3, 1, -2], pet: 1, petY })) };
 for (const p of [...anims.hurt.f, ...anims.dead.f]) p.pain = true;
 anims.dead.f.splice(2, 2, D('joelhos', { sy: .97 }), D('joelhos'));
 // versões com pouca vida; o motor escolhe pelo sufixo _dor
-for (const k of ['idle', 'look_up', 'walk', 'run', 'jump', 'dash', 'attack', 'attack_up', 'attack_down', 'heal', 'crouch'])
+for (const k of ['idle', 'look_up', 'walk', 'run', 'jump', 'dash', 'attack', 'attack_up', 'attack_down', 'heal', 'crouch', 'crawl'])
   anims[k + '_dor'] = { ...anims[k], f: anims[k].f.map(p => ({ ...p, pain: true })) };
-module.exports = { dorUp, defs, body, anims };
+module.exports = { rasteja, rastDefs, dorUp, defs, body, anims };

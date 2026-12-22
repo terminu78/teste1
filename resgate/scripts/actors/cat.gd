@@ -13,7 +13,7 @@ func _ready() -> void:
 	hp = 3
 	cause = "gato"
 	body = Rect2(-32, -104, 64, 104)
-	sprite = Sprites.make("gato", "idle", Vector2(110, 226), 0.52)
+	sprite = Sprites.make("gato", "idle", Vector2(110, 236), 0.52)
 	sprite.animation_finished.connect(func() -> void: sprite.play("idle"))
 	add_child(sprite)
 	face(-1)

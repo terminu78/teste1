@@ -1,6 +1,6 @@
 class_name RockChute
 extends Node2D
-## Caçamba suspensa: treme e despeja uma pedra que rola telhado abaixo.
+## Cesto suspenso: treme e despeja uma pedra que rola telhado abaixo.
 
 const EVERY := 2.7
 const WARN := 0.55
@@ -18,7 +18,9 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	draw_line(Vector2(0, -40), Vector2(0, -900), Color("08070a"), 6.0)
+	draw_line(Vector2(0, -110), Vector2(0, -900), Color("08070a"), 6.0)
+	for x: float in [-52.0, 52.0]:
+		draw_line(Vector2(x, -22), Vector2(0, -110), Color("08070a"), 6.0)
 
 
 func _physics_process(delta: float) -> void:
