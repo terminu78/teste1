@@ -1,6 +1,17 @@
 class_name Guest
 extends Node2D
-## Amigo de visita: passeia, conversa e pede comida. Bolsada só faz pular.
+## Amigo de visita: passeia, conversa, pede comida, comenta o beijo do casal e aguenta pancada de desenho animado.
+
+const KNOCKOUT := 3 ## golpes seguidos até cair tonto
+const DIZZY_TIME := 3.0
+## Uma linha por amigo, na ordem de Pantry.FRIENDS.
+const OUCH := [
+	["Minha gravata!", "Bate no queijo, não em mim!"], ["PRU?!", "Minhas penas!"], ["Amassou a tampa!", "Isso é reciclável!"],
+	["Falta! Juiz!", "Dois lances livres!"], ["Surpresa pra mim.", "Quebrou a mola!"], ["Cuidado com o fone!", "Isso não tá no set!"],
+	["Miau?! Eu já pedi desculpa!", "Eu arranho, hein.", "Vai ter glitter no seu café."],
+	["Miau!", "Isso é hora extra!"], ["Miau!", "Eu tenho estilingue!"], ["PÉIM!", "Pra isso serve a panela."]]
+const KISS := ["Eca. Tem queijo?", "Pru... que lindo.", "Isso eu não reciclo.", "CESTA!", "Por essa eu não esperava.", "Vou tocar uma lenta!",
+	"Arrumem um quarto.", "Não tô vendo nada!", "Avisa quando acabar.", "Minha panela! Meus olhos!"]
 
 var level: Level
 var home: Home
@@ -16,6 +27,13 @@ var _vy := 0.0
 var _vx := 0.0
 var _purr := 0.0
 var _hop := 0.0
+var dizzy := 0.0 ## caído, vendo estrelas
+var _spin := 0.0
+var _turn := 0.0 ## giro do corpo no ar
+var _hits := 0
+var _combo := 0.0
+var _knock := 0.0 ## logo depois do golpe ainda derruba os outros
+var _stars: Array[Sprite2D] = []
 var _bubble := Sprite2D.new()
 var _food := Sprite2D.new()
 
@@ -34,6 +52,12 @@ func _ready() -> void:
 	_food.position.y = -11
 	_bubble.add_child(_food)
 	add_child(_bubble)
+	for i in 3:
+		var st := Sprite2D.new()
+		st.texture = Sprites.item("estrelinha")
+		st.visible = false
+		add_child(st)
+		_stars.append(st)
 	_goal = position.x
 	_ask = randf_range(4.0, 14.0)
 	level.targets.append(self)
@@ -50,20 +74,40 @@ func _physics_process(delta: float) -> void:
 		_ask -= delta
 		if _ask <= 0.0:
 			ask(_d.food if randf() < 0.65 else randi() % Pantry.FOODS.size())
+	_combo -= delta
+	_knock -= delta
+	if _combo <= 0.0:
+		_hits = 0
 	if lifted:
+		dizzy = 0.0
+		_turn = 0.0
+		_spin = 0.0
+		_twirl()
 		_sprite.position.y = _hop
 		_sprite.rotation = sin(Time.get_ticks_msec() * 0.02) * 0.2 # esperneia
 		return
-	_sprite.rotation = 0.0
 	if _hop < 0.0 or _vy != 0.0:
 		_vy += 1700.0 * delta
 		_hop = minf(0.0, _hop + _vy * delta)
 		position.x = clampf(position.x + _vx * delta, 1.6 * Level.T, (home.level.width - 1.6) * Level.T)
+		_turn = wrapf(_turn + _spin * delta, -PI, PI)
+		if _knock > 0.0:
+			_bump()
 		if _hop == 0.0:
+			_spin = 0.0
 			_vy = 0.0
 			_vx = 0.0
 			_goal = position.x
-	_sprite.position.y = _hop
+	_settle(delta)
+	_twirl()
+	if dizzy > 0.0:
+		dizzy -= delta
+		_sprite.play(_d.idle)
+		if dizzy <= 0.0:
+			jump(300.0)
+			_wait = 1.5
+			say(["Quem apagou a luz?", "Gostei da massagem.", "Estou ótimo. Qual é meu nome?"].pick_random())
+		return
 	var dx := _goal - position.x
 	if absf(dx) < 6.0:
 		_sprite.play(_d.idle)
@@ -74,11 +118,46 @@ func _physics_process(delta: float) -> void:
 				say(_d.says.pick_random())
 	elif _wait <= 0.0:
 		_sprite.play(_d.walk)
-		_sprite.flip_h = _faces_left() != (dx < 0.0)
-		var w: float = _sprite.sprite_frames.get_frame_texture(_d.idle, 0).get_width()
-		_sprite.offset.x = -_d.foot.x if not _sprite.flip_h else _d.foot.x - w
+		_face(dx < 0.0)
 		position.x += signf(dx) * minf(absf(dx), 70.0 * delta)
 	_bubble.position.y = -tall() - 46.0 + sin(Time.get_ticks_msec() * 0.005) * 3.0
+
+
+func _face(left: bool) -> void:
+	_sprite.flip_h = _faces_left() != left
+	_sprite.offset.x = -_d.foot.x if not _sprite.flip_h else _d.foot.x - _wide()
+
+
+func _wide() -> float:
+	return _sprite.sprite_frames.get_frame_texture(_d.idle, 0).get_width()
+
+
+## No chão o corpo volta a ficar em pé, ou deitado se está tonto.
+func _settle(delta: float) -> void:
+	if _hop < 0.0:
+		return
+	var rest := 0.0
+	if dizzy > 0.0: # quem é comprido (o rato) cai de barriga para cima
+		rest = PI if _wide() * _d.size > tall() * 1.2 else PI / 2.0 * (1.0 if _turn >= 0.0 else -1.0)
+	_turn = lerp_angle(_turn, rest, minf(1.0, 14.0 * delta))
+
+
+## Gira em torno do meio do corpo, sem afundar no chão, e põe as estrelas na cabeça.
+func _twirl() -> void:
+	var mid := Vector2(0, -tall() * 0.5)
+	# deitada, o que encosta no chão é o lado do corpo que ficou para baixo
+	var right: float = (_sprite.offset.x + _wide()) * _d.size
+	var under: float = right if _turn > 0.0 else -_sprite.offset.x * _d.size
+	var sink := (tall() * 0.5 - under * 0.92) * absf(sin(_turn))
+	_sprite.rotation = _turn
+	_sprite.position = mid - mid.rotated(_turn) + Vector2(0, _hop + (sink if _hop == 0.0 else 0.0))
+	_bubble.visible = wants >= 0 and dizzy <= 0.0
+	var head := _sprite.position + Vector2(0, -tall() * 0.85).rotated(_turn)
+	for i in _stars.size():
+		_stars[i].visible = dizzy > 0.0
+		if dizzy > 0.0:
+			var a := Time.get_ticks_msec() * 0.006 + i * TAU / 3.0
+			_stars[i].position = head + Vector2(cos(a) * 34.0, -30.0 + sin(a) * 10.0)
 
 
 ## Os inimigos foram desenhados olhando para a esquerda; os gatinhos e a bruxa, para a direita.
@@ -93,7 +172,7 @@ func ask(food: int) -> void:
 
 
 func say(text: String) -> void:
-	level.floating_text(text, global_position - Vector2(0, tall() + 30.0))
+	level.floating_text(text, global_position - Vector2(0, tall() + (96.0 if _bubble.visible else 30.0)))
 
 
 ## Recebe a comida e devolve a gorjeta em moedas.
@@ -119,7 +198,7 @@ func feed(food: int) -> int:
 
 ## Mão parada na cabeça: a bruxa e os gatinhos ronronam. Falso se não é cabeça de gato.
 func pet(at: Vector2) -> bool:
-	if who < Pantry.WITCH or lifted or at.y > global_position.y + _hop - tall() * 0.7:
+	if who < Pantry.WITCH or lifted or dizzy > 0.0 or at.y > global_position.y + _hop - tall() * 0.7:
 		return false
 	_goal = position.x
 	_wait = 1.2
@@ -148,6 +227,8 @@ func hang(y: float) -> void:
 func toss(vx: float) -> void:
 	_vx = vx
 	_vy = -200.0
+	if absf(vx) > 200.0: # arremessada, também derruba
+		_knock = 0.7
 	if _hop == 0.0:
 		_vy = 0.0
 
@@ -158,12 +239,65 @@ func jump(v: float) -> void:
 
 
 func hit_rect() -> Rect2:
-	return Rect2(global_position + Vector2(-34, -tall()), Vector2(68, tall()))
+	if dizzy > 0.0 and _hop == 0.0:
+		return Rect2(global_position + Vector2(-tall() * 0.5, -64), Vector2(tall(), 64))
+	return Rect2(global_position + Vector2(-34, _hop - tall()), Vector2(68, tall()))
 
 
-func take_hit(_from: Vector2, _power := 1) -> void:
-	jump(420.0)
-	say((["Miau?! Eu já pedi desculpa!", "Eu arranho, hein.", "Vai ter glitter no seu café."] if who == Pantry.WITCH else ["Ei! Sou visita!", "É assim que recebe?", "Ui."]).pick_random())
+## Golpe empurra e faz girar; três seguidos derrubam. Ninguém se machuca: é visita de desenho animado.
+func take_hit(from: Vector2, power := 1) -> void:
+	var way := signf(from.x) if from.x != 0.0 else (1.0 if randf() < 0.5 else -1.0)
+	shove(way * (170.0 + 70.0 * mini(power, 3)))
+	_combo = 1.6
+	_hits += 1
+	if dizzy > 0.0:
+		return
+	if _hits >= KNOCKOUT:
+		_hits = 0
+		dizzy = DIZZY_TIME
+		Sfx.play("land", 0.7)
+		say(["Tô vendo três sofás...", "Chamem um táxi.", "Vou deitar aqui um pouquinho."].pick_random())
+	else:
+		say(OUCH[who].pick_random())
+
+
+## Sai voando e girando. Quem só foi esbarrado não conta golpe.
+func shove(vx: float) -> void:
+	_vx = vx
+	_spin = signf(vx) * 9.0
+	_knock = 0.7
+	if _hop > -160.0: # no ar ainda dá para rebater, até certa altura
+		_vy = -420.0
+
+
+## Quem voa derruba quem está no caminho.
+func _bump() -> void:
+	for g in home.guests:
+		if g != self and not g.lifted and g._hop == 0.0 and g.dizzy <= 0.0 and g.hit_rect().intersects(hit_rect()):
+			level.effect("hit", g.global_position - Vector2(0, g.tall() * 0.6))
+			Sfx.play("hit", 1.2)
+			g.shove(signf(_vx) * 220.0)
+			g.say(OUCH[g.who].pick_random())
+			_vx *= 0.5
+			return
+
+
+## O casal se beijou: cada visita olha e comenta; os gatinhos viram de costas.
+func react(at: Vector2, delay: float) -> void:
+	if lifted or dizzy > 0.0:
+		return
+	_goal = position.x
+	_wait = delay + 2.4
+	_sprite.play(_d.idle)
+	await get_tree().create_timer(delay, false, true).timeout
+	if lifted or dizzy > 0.0:
+		return
+	var left := at.x < global_position.x
+	if who > Pantry.WITCH:
+		left = not left
+	_face(left)
+	jump(260.0)
+	say(KISS[who])
 
 
 func leave() -> void:

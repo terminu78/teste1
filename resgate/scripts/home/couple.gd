@@ -4,6 +4,7 @@ extends Node2D
 ## Enquanto dura, esta cena desenha os dois no lugar dos personagens.
 
 signal finished
+signal kissed
 
 const COME := 0.3
 const HUG := 1.0
@@ -65,6 +66,7 @@ func _physics_process(delta: float) -> void:
 		"beijo":
 			if _t > 0.35 and not _word:
 				_word = true
+				kissed.emit()
 				level.floating_text("SMACK!", global_position - Vector2(0, 200))
 				Sfx.play("click", 0.7)
 				_him.dent(Puppet.TOP, _him.pos[Puppet.TOP] + Vector2(-130, 150), Vector2(1, 0), 0.5, 150.0)

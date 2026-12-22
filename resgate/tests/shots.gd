@@ -238,6 +238,27 @@ func _casa(m: Node) -> void:
 	for i in 6:
 		await _snap("a_4%d" % i, 7)
 	await _snap("a_5", 120)
+	h.boyfriend.position = Vector2(14, 14) * 64
+	lv.player.global_position = Vector2(12.8, 14) * 64
+	for i in h.guests.size():
+		h.guests[i].position.x = [9.5, 11.2, 16.0, 17.8, 19.4][i] * 64
+		h.guests[i]._goal = h.guests[i].position.x
+		h.guests[i]._wait = 99.0
+	await frames(30)
+	h._embrace()
+	await _snap("v_1", 140)
+	await _snap("v_2", 45)
+	h._part()
+	await frames(60)
+	h.guests[2].take_hit(Vector2.RIGHT, 2)
+	await _snap("v_3", 14)
+	for g in h.guests:
+		g._wait = 99.0
+		for i in 3:
+			g.take_hit(Vector2.LEFT if i % 2 else Vector2.RIGHT)
+	await _snap("v_4", 75)
+	await frames(200)
+	h.boyfriend.position = Vector2(8.6, 8) * 64
 	h.cook(5)
 	lv.player.global_position = Vector2(15, 12) * 64
 	await _snap("c_vao", 90)

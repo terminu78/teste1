@@ -1414,6 +1414,52 @@ func _house() -> void:
 	h.boyfriend.position = Vector2(8.6, 8) * 64
 	await frames(5)
 	check(h.couple == null and _main.hud.touch.off["amor"], "longe, sem abraço")
+	# visitas: comentam o beijo, voam com a bolsada, derrubam as outras e caem tontas
+	check(Guest.OUCH.size() == Pantry.FRIENDS.size() and Guest.KISS.size() == Pantry.FRIENDS.size() and h.guests.size() > 1, "toda visita tem fala de tapa e de beijo")
+	h.boyfriend.position = Vector2(12, 14) * 64
+	p.global_position = h.boyfriend.position - Vector2(100, 0)
+	await frames(20)
+	await _press("amor")
+	var jumped := {}
+	for i in 330:
+		await frames(1)
+		for o in h.guests:
+			if o._hop < 0.0:
+				jumped[o] = true
+	check(jumped.size() == h.guests.size(), "todas reagem ao beijo (%d de %d)" % [jumped.size(), h.guests.size()])
+	h.boyfriend.position = Vector2(8.6, 8) * 64
+	var g0 := h.guests[0]
+	var g1 := h.guests[1]
+	for o in h.guests:
+		o.position.x = 26.0 * 64
+		o._goal = o.position.x
+		o._wait = 99.0
+	g0.position.x = 12.0 * 64
+	g1.position.x = 13.6 * 64
+	g0._goal = g0.position.x
+	g1._goal = g1.position.x
+	p.global_position = Vector2(12.0 * 64 - 70.0, 14 * 64)
+	p.facing = 1.0
+	await frames(10)
+	await _press("attack")
+	var flew := false
+	var domino := false
+	for i in 60:
+		await frames(1)
+		flew = flew or (g0._hop < -20.0 and absf(g0._turn) > 0.3)
+		domino = domino or g1._hop < 0.0
+	check(flew and g0.position.x > 12.5 * 64, "bolsada faz a visita voar girando")
+	check(domino and g1._hits == 0, "e ela derruba quem está perto")
+	await frames(120)
+	for i in Guest.KNOCKOUT:
+		g0.take_hit(Vector2.RIGHT)
+		await frames(12)
+	await frames(70)
+	check(g0.dizzy > 0.0 and g0._stars[0].visible and absf(absf(g0._turn) - PI / 2.0) < 0.1, "três seguidas: cai tonta, com estrelas")
+	await frames(200)
+	check(g0.dizzy <= 0.0 and absf(g0._turn) < 0.05 and g0._hop == 0.0 and not g0._stars[0].visible, "e levanta sozinha")
+	for o in h.guests:
+		check(o.position.x > 64.0 and o.position.x < (lv.width - 1) * 64.0, "visita dentro da casa")
 	# mãos dela na bruxa: tapa, cafuné, levantar; no mouse e no dedo
 	var w := h.guests[0]
 	for o in h.guests:
@@ -1508,6 +1554,11 @@ func _house() -> void:
 	await frames(8)
 	check(v._vy != 0.0 or v._hop < 0.0, "tapa dele faz a visita pular (mão em %s)" % b.hand(1))
 	await frames(60)
+	check(v.global_position.x > b.global_position.x + 90.0, "e o tapa empurra a visita")
+	v.position.x = b.global_position.x + 70.0
+	v._goal = v.position.x
+	v._wait = 99.0
+	await frames(5)
 	b.aim_override = v.global_position - Vector2(0, 40)
 	Input.action_press("hand_l")
 	await frames(25)

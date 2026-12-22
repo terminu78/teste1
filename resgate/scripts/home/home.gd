@@ -175,6 +175,11 @@ func _embrace() -> void:
 	couple.far = clampf(absf(d), Couple.GAP, HUG_REACH)
 	couple.position = Vector2(clampf((him().global_position.x + her.global_position.x) / 2.0, 2.2 * Level.T, (level.width - 2.2) * Level.T), her.global_position.y)
 	couple.finished.connect(_part)
+	couple.kissed.connect(func() -> void:
+		var order := guests.duplicate()
+		order.shuffle()
+		for i in order.size(): # um de cada vez, para dar tempo de ler
+			order[i].react(couple.global_position, 0.25 + i * 0.4))
 	her.velocity = Vector2.ZERO
 	her.hands.stop()
 	her.locked = true

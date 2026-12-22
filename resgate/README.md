@@ -83,6 +83,7 @@ Fase `data/casa.txt`, tema `casa`, lógica em `scripts/home/`. Tabelas de comida
 a cozinha serve o que elas pedem em troca de gorjeta, e a porta volta a qualquer fase. As moedas que sobram da fase 3 vão para casa.
 
 Em casa dá para jogar com o namorado (Tab ou "Jogar com ele" na pausa): `Buddy` (`scripts/home/buddy.gd`) é o boneco com ossos dele, que anda, pula, fica mole (R) e usa as mãos como ela: botão esquerdo e direito do mouse (no toque e no controle, o botão da bolsa). Clique rápido é tapa; segurar agarra uma visita e soltar arremessa; segurar nela é cafuné.
+As visitas (`scripts/home/guest.gd`) comentam o beijo do casal e apanham de bolsa, dash ou mão: voam girando, derrubam umas às outras e, com três golpes seguidos, caem tontas por 3 segundos.
 As mãos dela também pegam as visitas. Segurar na cabeça da bruxa ou dos gatinhos (`Guest.pet`) faz ronronar; no corpo, levanta.
 A bruxa caída da fase 3 também pode ser puxada pela cabeça, pelos braços e pelas pernas (`Fallen.pull`).
 
