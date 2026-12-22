@@ -1458,6 +1458,102 @@ func _house() -> void:
 	check(g0.dizzy > 0.0 and g0._stars[0].visible and absf(absf(g0._turn) - PI / 2.0) < 0.1, "três seguidas: cai tonta, com estrelas")
 	await frames(200)
 	check(g0.dizzy <= 0.0 and absf(g0._turn) < 0.05 and g0._hop == 0.0 and not g0._stars[0].visible, "e levanta sozinha")
+	# revide: cada tipo acerta, empurra e não tira vida; o dash e a distância salvam
+	var hp0 := p.hp
+	var real := g0.who
+	for o in h.guests:
+		o.position.x = 26.0 * 64
+		o._goal = o.position.x
+		o._wait = 999.0
+		o._foe = null
+	for as_him: bool in [false, true]:
+		if as_him:
+			h.boyfriend.position = Vector2(12, 14) * 64
+			await _press("trocar")
+			p.global_position = Vector2(4, 14) * 64
+		for kind in Pantry.FRIENDS.size():
+			var foe := h.actor()
+			var o := Guest.new()
+			o.level = lv
+			o.home = h
+			o.who = kind
+			o.position = Vector2(14.5, 14) * 64
+			h.add_child(o)
+			foe.global_position = Vector2(12, 14) * 64
+			foe.velocity = Vector2.ZERO
+			p._inv = 0.0
+			if as_him:
+				h.buddy._safe = 0.0
+				if h.buddy.limp:
+					h.buddy._go_limp(false)
+			elif p.rag.active:
+				p._stand_up()
+			await frames(2)
+			o.take_hit(Vector2.RIGHT)
+			var pushed := false
+			var facing_foe := true
+			for i in 260:
+				await frames(1)
+				if o._act > 0.0:
+					facing_foe = o._sprite.flip_h == (foe.global_position.x < o.global_position.x)
+				if foe.global_position.x < 11.8 * 64:
+					pushed = true
+					break
+			check(pushed and facing_foe, "%s revida %s" % [Pantry.FRIENDS[kind].name, "nele" if as_him else "nela"])
+			o.leave()
+			await frames(50)
+		if as_him:
+			await _press("trocar")
+			h.boyfriend.position = Vector2(8.6, 8) * 64
+	if p.rag.active:
+		p._stand_up()
+	p._inv = 0.0
+	p.global_position = Vector2(12, 14) * 64
+	p.facing = 1.0
+	await frames(40)
+	p._inv = 0.0
+	await _press("dash")
+	check(not h.struck(Rect2(p.global_position - Vector2(60, 120), Vector2(120, 120)), p.global_position, false), "dash desvia do revide")
+	await frames(40)
+	g0.position.x = p.global_position.x + 260.0
+	g0._goal = g0.position.x
+	g0._foe = null
+	var bruise := g0._bruise
+	lv.shoot(p.global_position + Vector2(70, -60), Vector2.ZERO, "glitter")
+	for t in lv.targets.duplicate():
+		if t is Projectile:
+			t.take_hit(Vector2.RIGHT)
+	await frames(50)
+	check(g0._bruise > bruise, "glitter rebatido volta na visita")
+	await frames(60)
+	g0._foe = null
+	check(p.hp == hp0 and not p.dead, "revide não tira vida")
+	if p.rag.active:
+		p._stand_up()
+	# apanhou demais: desmaia; comida ou sacudida acorda
+	g0.position.x = 14.0 * 64
+	g0._goal = g0.position.x
+	p.global_position = Vector2(20, 14) * 64
+	for cure: String in ["comida", "sacudida", "tempo"]:
+		for i in int(Guest.FAINT) + 1:
+			g0.take_hit(Vector2.RIGHT if i % 2 else Vector2.LEFT)
+			await frames(6)
+		await frames(60)
+		check(g0.out and g0.dizzy > 5.0 and g0._foe == null and not g0._stars[0].visible, "apanhou muito: desmaia")
+		await frames(200)
+		check(g0.out, "e continua apagada depois do tempo de tonta")
+		match cure:
+			"comida":
+				g0.feed(0)
+			"sacudida":
+				g0.lift()
+				await frames(100)
+				g0.lifted = false
+			"tempo":
+				await frames(700)
+		await frames(60)
+		check(not g0.out and g0.dizzy <= 0.0 and g0._hop == 0.0, "acorda com " + cure)
+	check(g0.who == real, "a visita é a mesma")
 	for o in h.guests:
 		check(o.position.x > 64.0 and o.position.x < (lv.width - 1) * 64.0, "visita dentro da casa")
 	# mãos dela na bruxa: tapa, cafuné, levantar; no mouse e no dedo
@@ -1478,6 +1574,8 @@ func _house() -> void:
 		await frames(1)
 		hopped = hopped or w._hop < 0.0
 	check(hopped, "tapa dela faz a bruxa pular")
+	check(w._foe == p, "e ela promete troco")
+	w._foe = null
 	await frames(60)
 	for by_finger: bool in [false, true]:
 		w.position.x = 15.0 * 64
@@ -1555,6 +1653,7 @@ func _house() -> void:
 	check(v._vy != 0.0 or v._hop < 0.0, "tapa dele faz a visita pular (mão em %s)" % b.hand(1))
 	await frames(60)
 	check(v.global_position.x > b.global_position.x + 90.0, "e o tapa empurra a visita")
+	v._foe = null
 	v.position.x = b.global_position.x + 70.0
 	v._goal = v.position.x
 	v._wait = 99.0

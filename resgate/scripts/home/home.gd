@@ -205,6 +205,14 @@ func _part() -> void:
 	couple = null
 
 
+## Visita revidando: empurra quem se joga, sem tirar vida. Falso se errou.
+func struck(area: Rect2, from: Vector2, heavy: bool) -> bool:
+	var push := 1.0 if actor().global_position.x >= from.x else -1.0
+	if buddy != null:
+		return area.intersects(Rect2(buddy.global_position + Vector2(-26, -140), Vector2(52, 140))) and buddy.shove(push, heavy)
+	return area.intersects(level.player.hurtbox()) and level.player.shove(push, heavy)
+
+
 ## Quem está sendo jogado agora.
 func actor() -> CharacterBody2D:
 	return buddy if buddy != null else level.player
@@ -265,7 +273,7 @@ func _find(at: Vector2) -> Dictionary:
 			var d := absf(g.global_position.x - at.x)
 			if d < best and absf(g.global_position.y - at.y) < 50.0:
 				best = d
-				out = {"id": "servir", "guest": g, "at": g.global_position, "text": "SERVIR"}
+				out = {"id": "servir", "guest": g, "at": g.global_position, "text": "ACORDAR" if g.out else "SERVIR"}
 		if not out.is_empty():
 			return out
 	for q in _points:

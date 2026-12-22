@@ -258,6 +258,37 @@ func _casa(m: Node) -> void:
 			g.take_hit(Vector2.LEFT if i % 2 else Vector2.RIGHT)
 	await _snap("v_4", 75)
 	await frames(200)
+	var act := [["r_bruxa", 6, 24], ["r_dj", 5, 12], ["r_caixa", 4, 8], ["r_rato", 0, 8], ["r_gato", 3, 24]]
+	for o in h.guests:
+		o.position.x = 27.0 * 64
+		o._foe = null
+	for a: Array in act:
+		var o := Guest.new()
+		o.level = lv
+		o.home = h
+		o.who = a[1]
+		o.position = Vector2(16, 14) * 64
+		h.add_child(o)
+		lv.player.global_position = Vector2(13, 14) * 64
+		lv.player._inv = 0.0
+		await frames(30)
+		o.take_hit(Vector2.RIGHT)
+		for i in 300:
+			await frames(1)
+			if o._act > 0.0:
+				break
+		await _snap(a[0], a[2])
+		await frames(60)
+		o.leave()
+	h.guests[0].position.x = 15 * 64
+	for i in 8:
+		h.guests[0].take_hit(Vector2.RIGHT if i % 2 else Vector2.LEFT)
+	lv.player.global_position = Vector2(13.5, 14) * 64
+	h.cook(5)
+	await _snap("r_out", 100)
+	h.guests[0]._come_to()
+	h.carrying = -1
+	await frames(60)
 	h.boyfriend.position = Vector2(8.6, 8) * 64
 	h.cook(5)
 	lv.player.global_position = Vector2(15, 12) * 64

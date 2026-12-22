@@ -22,7 +22,7 @@ func _ready() -> void:
 
 func launch(at: Vector2, v: Vector2, what: String) -> void:
 	kind = what
-	friendly = kind == "tampinha"
+	friendly = kind == "tampinha" and level.home == null
 	_bounces = 2 if kind == "glitter" else 0
 	modulate = Color.WHITE
 	wave = kind == "onda"
@@ -80,14 +80,25 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("lamp", 2.2)
 	if not active:
 		return
-	if not friendly and hit_rect().grow(-7).intersects(level.player.hurtbox()) and not level.player.is_dashing():
+	if level.home != null: # em casa é só travessura
+		if not friendly and level.home.struck(hit_rect().grow(-7), global_position - vel, wave or kind == "glitter"):
+			_break()
+			return
+	elif not friendly and hit_rect().grow(-7).intersects(level.player.hurtbox()) and not level.player.is_dashing():
 		level.player.hurt(global_position, "onda" if wave else ("glitter" if kind == "glitter" else "lixeira"))
 		_break()
-	elif _life <= 0.0 or level.is_solid(global_position) or global_position.y > level.bottom:
+		return
+	if _life <= 0.0 or level.is_solid(global_position) or global_position.y > level.bottom:
 		_break()
 
 
 func _seek_enemy() -> void:
+	if level.home != null:
+		for g in level.home.guests:
+			if g.hit_rect().intersects(hit_rect()):
+				g.take_hit(Vector2(signf(vel.x), 0), 2)
+				_break()
+				return
 	for t in level.targets:
 		var e := t as Enemy
 		if e == null or not e.alive or not e.hit_rect().intersects(hit_rect()):

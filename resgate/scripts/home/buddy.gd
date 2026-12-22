@@ -33,6 +33,8 @@ var _front: Array[bool] = [false, false] ## golpe pelo botão da bolsa: vai para
 var _held: Array = [null, null] ## visita agarrada
 var _pet := 0.0
 var _drop := 0.0
+var _safe := 0.0 ## logo depois de um empurrão
+var _daze := 0.0
 var _was_floor := true
 var _fall := 0.0
 
@@ -73,6 +75,11 @@ func hand(i: int) -> Vector2:
 func _physics_process(delta: float) -> void:
 	locked = level.player.locked # menu, conversa ou abraço
 	var free := not locked and not limp
+	_safe -= delta
+	if _daze > 0.0:
+		_daze -= delta
+		if _daze <= 0.0 and limp:
+			_go_limp(false)
 	var axis := Input.get_axis("left", "right") if free else 0.0
 	if not locked and Input.is_action_just_pressed("ragdoll"):
 		_go_limp(not limp)
@@ -108,6 +115,24 @@ func _physics_process(delta: float) -> void:
 	doll.squash = Game.squash
 	doll.sway = Game.sway
 	doll.step(delta)
+
+
+## Visita revidou: voa para trás, e o golpe pesado derruba por um instante.
+func shove(way: float, heavy: bool) -> bool:
+	if locked or _safe > 0.0:
+		return false
+	_safe = 1.2
+	for i in 2:
+		_let_go(i)
+	velocity = Vector2(way * 420.0, -380.0)
+	if heavy and not limp:
+		_go_limp(true)
+		_daze = 0.9
+	doll.kick_all(Vector2(way * facing * 16.0, -10.0), 5.0)
+	Sfx.play("hurt", 0.8)
+	level.effect("hit", center())
+	level.shake(5.0)
+	return true
 
 
 func _go_limp(on: bool) -> void:

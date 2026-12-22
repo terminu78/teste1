@@ -4,6 +4,14 @@ extends Node2D
 
 const KNOCKOUT := 3 ## golpes seguidos até cair tonto
 const DIZZY_TIME := 3.0
+const FAINT := 7.0 ## pancadas acumuladas até desmaiar
+const FAINT_TIME := 14.0
+const HEAL_RATE := 0.33 ## pancadas esquecidas por segundo
+const ANGER_TIME := 7.0
+## Como cada um revida: [animação, arremesso ou "" se vai para cima, fala]. Ordem de Pantry.FRIENDS.
+const REVENGE := [["charge", "", "Isso é por ela, a gravata!"], ["dive", "", "PRU DE GUERRA!"], ["throw", "garrafa", "Devolvo reciclado!"], ["throw", "bola", "Contra-ataque!"],
+	["punch", "", "Surpresa!"], ["slam", "onda", "Aumenta o GRAVE!"], ["throw", "glitter", "Glitter não sai na lavagem!"],
+	["hit", "", "Greve!"], ["hit", "tampinha", "Mirei no orgulho!"], ["hit", "", "PÉIM em você!"]]
 ## Uma linha por amigo, na ordem de Pantry.FRIENDS.
 const OUCH := [
 	["Minha gravata!", "Bate no queijo, não em mim!"], ["PRU?!", "Minhas penas!"], ["Amassou a tampa!", "Isso é reciclável!"],
@@ -28,6 +36,13 @@ var _vx := 0.0
 var _purr := 0.0
 var _hop := 0.0
 var dizzy := 0.0 ## caído, vendo estrelas
+var out := false ## desmaiado: comida ou uma sacudida acorda
+var _bruise := 0.0
+var _snore := 0.0
+var _foe: Node2D ## em quem vai revidar
+var _anger := 0.0
+var _delay := 0.0
+var _act := 0.0
 var _spin := 0.0
 var _turn := 0.0 ## giro do corpo no ar
 var _hits := 0
@@ -76,15 +91,21 @@ func _physics_process(delta: float) -> void:
 			ask(_d.food if randf() < 0.65 else randi() % Pantry.FOODS.size())
 	_combo -= delta
 	_knock -= delta
+	_bruise = maxf(0.0, _bruise - HEAL_RATE * delta)
 	if _combo <= 0.0:
 		_hits = 0
 	if lifted:
-		dizzy = 0.0
+		if out: # sacudir acorda depressa
+			dizzy -= delta * FAINT_TIME / 1.4
+			if dizzy <= 0.0:
+				_come_to()
+		else:
+			dizzy = 0.0
 		_turn = 0.0
 		_spin = 0.0
 		_twirl()
 		_sprite.position.y = _hop
-		_sprite.rotation = sin(Time.get_ticks_msec() * 0.02) * 0.2 # esperneia
+		_sprite.rotation = 0.4 if out else sin(Time.get_ticks_msec() * 0.02) * 0.2 # mole, ou esperneando
 		return
 	if _hop < 0.0 or _vy != 0.0:
 		_vy += 1700.0 * delta
@@ -103,10 +124,21 @@ func _physics_process(delta: float) -> void:
 	if dizzy > 0.0:
 		dizzy -= delta
 		_sprite.play(_d.idle)
-		if dizzy <= 0.0:
+		_snore -= delta
+		if out and _snore <= 0.0 and dizzy > 1.0:
+			_snore = 1.8
+			level.floating_text("Zzz...", global_position - Vector2(0, 90))
+		if dizzy <= 0.0 and out:
+			_come_to()
+		elif dizzy <= 0.0:
 			jump(300.0)
 			_wait = 1.5
 			say(["Quem apagou a luz?", "Gostei da massagem.", "Estou ótimo. Qual é meu nome?"].pick_random())
+		return
+	if _act > 0.0: # no meio do golpe
+		_act -= delta
+		return
+	if _foe != null and _hop == 0.0 and _get_even(delta):
 		return
 	var dx := _goal - position.x
 	if absf(dx) < 6.0:
@@ -123,8 +155,61 @@ func _physics_process(delta: float) -> void:
 	_bubble.position.y = -tall() - 46.0 + sin(Time.get_ticks_msec() * 0.005) * 3.0
 
 
+## Vai tirar satisfação com quem bateu. Falso quando não dá: aí segue passeando.
+func _get_even(delta: float) -> bool:
+	_anger -= delta
+	if _anger <= 0.0 or not is_instance_valid(_foe) or _foe != home.actor():
+		_foe = null
+		return false
+	var d := _foe.global_position - global_position
+	if absf(d.y) > 90.0 or level.player.locked:
+		return false
+	_goal = position.x
+	_wait = 1.0
+	_face(d.x < 0.0)
+	_delay -= delta
+	if _delay > 0.0:
+		_sprite.play(_d.idle)
+		return true
+	var way := REVENGE[who] as Array
+	if absf(d.x) > (64.0 if way[1] == "" else 460.0):
+		_sprite.play(_d.walk)
+		position.x += signf(d.x) * 230.0 * delta
+		return true
+	_foe = null
+	_act = 0.55
+	_sprite.stop()
+	_sprite.play(way[0])
+	say(way[2])
+	var side := signf(d.x + 0.01)
+	if way[1] == "":
+		home.struck(Rect2(global_position + Vector2(-90, -110), Vector2(180, 110)), global_position, false)
+	elif way[1] == "onda":
+		Sfx.play("slam")
+		level.shoot(global_position + Vector2(side * 70.0, -34), Vector2(side * 460.0, 0), "onda")
+	else:
+		Sfx.play("throw")
+		var from := global_position + Vector2(side * 30.0, -tall() * 0.6)
+		var to := _foe_center(d)
+		level.shoot(from, Vector2((to.x - from.x) / 0.55, (to.y - from.y) / 0.55 - 0.5 * Projectile.GRAVITY * 0.55), way[1])
+	return true
+
+
+func _foe_center(d: Vector2) -> Vector2:
+	return global_position + d - Vector2(0, 60)
+
+
+func _come_to() -> void:
+	out = false
+	dizzy = 0.0
+	_bruise = 0.0
+	_wait = 1.5
+	jump(300.0)
+	say(["Sonhei que era um tapete.", "Que ano é hoje?", "Eu tava só descansando os olhos."].pick_random())
+
+
 func _face(left: bool) -> void:
-	_sprite.flip_h = _faces_left() != left
+	_sprite.flip_h = left # todos foram desenhados olhando para a direita
 	_sprite.offset.x = -_d.foot.x if not _sprite.flip_h else _d.foot.x - _wide()
 
 
@@ -154,15 +239,10 @@ func _twirl() -> void:
 	_bubble.visible = wants >= 0 and dizzy <= 0.0
 	var head := _sprite.position + Vector2(0, -tall() * 0.85).rotated(_turn)
 	for i in _stars.size():
-		_stars[i].visible = dizzy > 0.0
+		_stars[i].visible = dizzy > 0.0 and not out
 		if dizzy > 0.0:
 			var a := Time.get_ticks_msec() * 0.006 + i * TAU / 3.0
 			_stars[i].position = head + Vector2(cos(a) * 34.0, -30.0 + sin(a) * 10.0)
-
-
-## Os inimigos foram desenhados olhando para a esquerda; os gatinhos e a bruxa, para a direita.
-func _faces_left() -> bool:
-	return who < Pantry.DJ
 
 
 func ask(food: int) -> void:
@@ -179,6 +259,10 @@ func say(text: String) -> void:
 func feed(food: int) -> int:
 	var right := food == wants
 	var loved: bool = food == _d.food
+	if out:
+		_come_to()
+		Sfx.play("heal", 1.2)
+		return 0
 	jump(360.0)
 	if wants < 0:
 		say("Nem pedi, mas aceito.")
@@ -250,6 +334,25 @@ func take_hit(from: Vector2, power := 1) -> void:
 	shove(way * (170.0 + 70.0 * mini(power, 3)))
 	_combo = 1.6
 	_hits += 1
+	if out:
+		return
+	_bruise += 1.0
+	if _bruise >= FAINT:
+		out = true
+		dizzy = FAINT_TIME
+		_foe = null
+		_hits = 0
+		_snore = 1.2
+		Sfx.play("slam", 0.8)
+		say(["Diz pra mamãe... que eu fui à festa...", "Apagaram... a luz...", "Tchau, mundo cruel. Volto já."].pick_random())
+		for g in home.guests:
+			if g != self and not g.out:
+				g.say(["Tem algum médico na sala?", "Dá comida que passa!", "Sacode que acorda!"].pick_random())
+				break
+		return
+	_foe = home.actor()
+	_anger = ANGER_TIME
+	_delay = 0.45
 	if dizzy > 0.0:
 		return
 	if _hits >= KNOCKOUT:

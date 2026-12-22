@@ -713,6 +713,26 @@ func hurt(from: Vector2, cause: String, momentum := Vector2.ZERO) -> void:
 		level.hit_stop(0.09)
 
 
+## Empurrão de brincadeira em casa: joga longe, mas não tira vida.
+func shove(way: float, heavy: bool) -> bool:
+	if locked or _dash > 0.0 or _inv > 0.0 or _grace > 0.0 or dead:
+		return false
+	wake()
+	if _hug > 0.0:
+		_end_hug(false)
+	_inv = INVULNERABLE
+	_hurt = 0.22
+	velocity = Vector2(way * 380.0, -380.0)
+	if heavy:
+		go_limp(0.6)
+	if rag.active:
+		rag.kick(velocity)
+	Sfx.play("hurt")
+	level.effect("hit", center())
+	level.shake(5.0)
+	return true
+
+
 func _damage(cause: String, force: bool) -> bool:
 	if dead or locked or (_inv > 0.0 and not force):
 		return false

@@ -84,6 +84,8 @@ a cozinha serve o que elas pedem em troca de gorjeta, e a porta volta a qualquer
 
 Em casa dá para jogar com o namorado (Tab ou "Jogar com ele" na pausa): `Buddy` (`scripts/home/buddy.gd`) é o boneco com ossos dele, que anda, pula, fica mole (R) e usa as mãos como ela: botão esquerdo e direito do mouse (no toque e no controle, o botão da bolsa). Clique rápido é tapa; segurar agarra uma visita e soltar arremessa; segurar nela é cafuné.
 As visitas (`scripts/home/guest.gd`) comentam o beijo do casal e apanham de bolsa, dash ou mão: voam girando, derrubam umas às outras e, com três golpes seguidos, caem tontas por 3 segundos.
+Elas revidam (`Guest.REVENGE`): umas vão para cima, outras arremessam. O golpe empurra, sem tirar vida; o dash desvia e a bolsa rebate.
+Quem apanha muito (7 golpes, com alívio de 1 a cada 3 segundos) desmaia por 14 segundos; comida ou uma sacudida com a mão acorda antes.
 As mãos dela também pegam as visitas. Segurar na cabeça da bruxa ou dos gatinhos (`Guest.pet`) faz ronronar; no corpo, levanta.
 A bruxa caída da fase 3 também pode ser puxada pela cabeça, pelos braços e pelas pernas (`Fallen.pull`).
 
