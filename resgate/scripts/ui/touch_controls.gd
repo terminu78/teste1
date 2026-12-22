@@ -37,7 +37,13 @@ func _input(event: InputEvent) -> void:
 		_steer(event.position)
 
 
+## Quem trata o toque antes dos botões (cartas dos gatinhos). Botões do motor só ouvem o primeiro dedo.
+var grab := Callable()
+
+
 func _press(finger: int, at: Vector2) -> void:
+	if grab.is_valid() and grab.call(at):
+		return
 	for action: String in BUTTONS:
 		var b: Array = BUTTONS[action]
 		if at.distance_to(size + b[0]) < b[1] * 1.25:

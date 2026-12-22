@@ -9,4 +9,4 @@ const sentado = ({ olhos, cauda = 0, sq = 1, y = 0 }) => `<g transform="translat
   <path d="M22 -8C50 -4 56 -30 ${44 + cauda} -46" fill="none" ${L(16)}/><path d="M22 -8C50 -4 56 -30 ${44 + cauda} -46" fill="none" stroke="#f3eee6" stroke-width="7" stroke-linecap="round"/>
   <path d="M-26 0C-34 -26 -18 -50 0 -50S34 -26 26 0Z" fill="#fffaf0" ${L()}/><path d="M-10 0V-16M10 0V-16" ${L(4)}/><path d="M-20 -46Q0 -34 20 -46" fill="none" stroke="#e8347e" stroke-width="7"/><circle cy="-38" r="5" fill="#ffd35c" ${L(3)}/><g transform="translate(0 -72)">${cabeca(olhos)}</g></g>`;
 const colo = (olhos) => `<path d="M-26 14C-34 50 -20 84 4 84S36 54 28 14Z" fill="#fffaf0" ${L()}/><path d="M-22 70l-10 14M14 80l4 14" ${L(14)}/><path d="M-22 70l-10 14M14 80l4 14" stroke="#fffaf0" stroke-width="6" stroke-linecap="round"/><path d="M-22 26Q0 38 24 26" fill="none" stroke="#e8347e" stroke-width="7"/>${cabeca(olhos)}`;
-module.exports = { sentado, colo, coracao };
+module.exports = { cabeca, sentado, colo, coracao };

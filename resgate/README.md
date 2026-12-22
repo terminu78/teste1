@@ -25,6 +25,7 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Boneca de pano (liga e desliga). Rolando rápido, atropela | R | Y | MOLE |
 | Dormir em qualquer chão. Na cama, vai ao mundo dos sonhos | F | Back | SONO |
 | Descer de toldo | baixo + pular | igual | igual |
+| Chamar gatinho de armadura (fase 3) | 1, 2 e 3 | LB chama, LT troca | tocar na carta |
 | Pausa | Esc, P | Start | II |
 
 ## Vidas
@@ -39,16 +40,34 @@ Se não, final ruim. O save já é gravado como fuga nova antes da cena: fechar 
 O recorte e os ossos vêm de `tools/recorta_desmaio.py`.
 
 ## Refrigerantes e finais
-São 5: D e M na fase 1, N, B e ? na fase 2. No mapa: `d`, `m`, `q`, `u` e `?`. Ficam guardados entre fugas
+São 5 em cada fase (D, M, N, B e ?), 15 no total. No mapa: `d`, `m`, `q`, `u` e `?`. Ficam guardados entre fugas
 e só se perdem no game over sem acordar ou depois do final bom.
 
 | Final | Como | Imagem |
 |---|---|---|
-| Bom | terminar a fase 2 com os 5 | `art/cenas/final_bom.jpg` |
-| Quase | terminar sem os 5: ele vai embora com o chefe | cena do jogo |
+| Bom | terminar a fase 3 com os 15 | `art/cenas/final_bom.jpg` |
+| Quase | terminar sem os 15: ele vai embora com o guaxinim | cena do jogo |
 | Ruim | game over sem acordar | `art/cenas/final_ruim.jpg` |
 
+Os sabores (`FLAVORS` em `scripts/main.gd`: Dengo, Namoro, Beijo, Mistério) só aparecem depois do primeiro
+final bom. O M ainda não tem nome. Saves antigos são convertidos: cada refri achado vai para a fase certa.
+
 As duas imagens são **provisórias** (`tools/build_finais.py`). Para trocar, substitua os arquivos.
+
+## Fase 3: ondas
+`data/fase_03.txt`, tema `lixao`. Tudo em `scripts/world/arena.gd`: `WAVES` (inimigos de cada onda), `PAY`
+(moedas por inimigo), `CROWD` e `TEAM` (limites na tela). Morrer volta à mesma onda, com algumas moedas.
+
+| Gatinho | Moedas | Papel |
+|---|---|---|
+| Garfo, lata de sardinha | 3 | rápido, bate de perto |
+| Estilingue, capacete de tampa | 4 | atira tampinhas de longe |
+| Panela e tampa de lixeira | 5 | aguenta mais e empurra |
+
+Os números ficam em `KINDS` (`scripts/actors/ally.gd`). A bruxa (`witch.gd`) tem barreira de frente: só apanha de
+costas, enquanto recarrega, ou com o próprio glitter devolvido pela bolsada. Na metade da vida ela chama capangas.
+Os desenhos vêm de `tools/recorta_bruxa.py`; rabo, chapéu e respiração se mexem em `witch.gdshader`. O resto da
+arte vem de `tools/build_lixao.cjs`.
 
 ## Mundo dos sonhos
 Dormir numa cama (`Z` no mapa) abre `data/sonho_01.txt`: gravidade leve, ovelhas-trampolim (`o`), nuvens
@@ -106,7 +125,7 @@ A arte vem de `tools/build_parque.cjs`. Uma fase nova entra na lista `PHASES` de
 
     godot --headless --path . --fixed-fps 60 res://tests/tests.tscn
 
-Cobrem save, combate e um robô que joga as duas fases até o fim (sem perder vida: prova que
+Cobrem save, combate e um robô que joga as três fases até o fim (sem perder vida: prova que
 dá para terminar, não que a dificuldade está boa). `tests/shots.tscn` fotografa a fase.
 
 ## Gerar

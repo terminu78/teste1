@@ -3,6 +3,7 @@ extends Node
 
 const PINK := Color("ff8fb8")
 const TEAL := Color("4de3dc")
+const LILAC := Color("d9a6ff")
 const GOLD := Color("ffe24d")
 const DEATHS := {
 	"queda": ["Ótimo. Sujei o tênis.", "Achei o térreo."],
@@ -18,6 +19,8 @@ const DEATHS := {
 	"globo": ["Os anos 70 me atingiram.", "Pior balada da minha vida."],
 	"demolicao": ["Demolida. Literalmente.", "Eu vi que ela ia voltar. Eu vi."],
 	"piano": ["Um piano. Sério?", "Dó. Ré. Mi. Ai."],
+	"glitter": ["Glitter não sai nunca. Nunca.", "Virei globo de discoteca."],
+	"bruxa": ["Gata de chapéu. Que original.", "Ela nem descruzou as pernas."],
 	"surpresa": ["Levei um soco de uma caixa.", "Surpresa. Que delícia."],
 	"onda": ["Esse grave estava alto demais.", "Pior balada da minha vida."],
 }
@@ -25,9 +28,10 @@ const DEATHS := {
 const PHASES := [
 	{"file": "res://data/fase_01.txt", "theme": "", "music": "fase"},
 	{"file": "res://data/fase_02.txt", "theme": "parque", "music": "parque"},
+	{"file": "res://data/fase_03.txt", "theme": "lixao", "music": "lixao"},
 ]
-## Refrigerantes do final bom, na ordem de Game.SODAS.
-const SODAS := ["Refri D, de Dengo", "Refri M, de Manha", "Refri N, de Namoro", "Refri B, de Beijo", "Refri ?. O rótulo só diz \"confia\""]
+## Sabores revelados só depois do final bom.
+const FLAVORS := {"D": "Dengo", "N": "Namoro", "B": "Beijo", "?": "Mistério"}
 
 var level: Level
 var _awake: Level ## fase guardada, fora da árvore, enquanto ela sonha
@@ -45,7 +49,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_backdrop)
 	add_child(hud)
-	hud.choice.connect(_on_choice)
+	_wire_hud()
 	_fit()
 	get_window().size_changed.connect(_fit)
 	title()
@@ -76,6 +80,13 @@ func _notification(what: int) -> void:
 			_on_choice("pause")
 
 
+func _wire_hud() -> void:
+	hud.choice.connect(_on_choice)
+	hud.summon.connect(func(i: int) -> void:
+		if _mode == "play" and level != null and level.arena != null:
+			level.arena.summon(i))
+
+
 func title() -> void:
 	_clear_level()
 	_backdrop.set_theme("")
@@ -96,7 +107,7 @@ func _title_menu() -> void:
 	options.append_array(_sound_options())
 	var note := "O namorado foi sequestrado. Outra vez."
 	if Game.sodas > 0:
-		note += "\nRefrigerantes: %d de %d" % [Game.soda_count(), Game.SODAS.size()]
+		note += "\nRefrigerantes: %d de %d" % [Game.soda_count(), Game.SODA_TOTAL]
 	if Game.best_time > 0.0:
 		note += "\nMelhor tempo: " + Game.clock(Game.best_time)
 	hud.open_menu("DE NOVO, AMOR?", note, options, Rect2(0.36, 0, 0.62, 1) if get_window().size.x > get_window().size.y else Rect2(0, 0, 1, 0.66), 0.25)
@@ -112,7 +123,7 @@ func _exit_tree() -> void:
 
 
 func _pause_menu() -> void:
-	var options := [["resume", "Continuar"], ["wake", "Acordar"] if level.dream else ["retry", "Voltar ao último poste"]]
+	var options := [["resume", "Continuar"], ["wake", "Acordar"] if level.dream else ["retry", "Recomeçar a onda" if level.arena != null else "Voltar ao último poste"]]
 	options.append_array(_sound_options())
 	options.append(["title", "Desistir dele"])
 	hud.open_menu("PAUSA", "%s   |   %d derrotas" % [Game.clock(Game.time), Game.deaths], options)
@@ -192,7 +203,7 @@ func start_level(intro := false) -> void:
 		hud.queue_free()
 		hud = Hud.new()
 		add_child(hud)
-		hud.choice.connect(_on_choice)
+		_wire_hud()
 	_clear_level()
 	_mode = "play"
 	_open(PHASES[Game.phase].file, PHASES[Game.phase].theme)
@@ -203,14 +214,27 @@ func start_level(intro := false) -> void:
 	level.fell_asleep.connect(_on_dream)
 	level.life_found.connect(func() -> void: hud.toast("Vida extra! Ela vai precisar.", 1.6))
 	level.soda_found.connect(func(i: int) -> void:
-		var left := Game.SODAS.size() - Game.soda_count()
-		hud.toast("%s!\n%s" % [SODAS[i], "Os cinco! Ele vai chorar." if left == 0 else "Falta%s %d." % ["" if left == 1 else "m", left]], 2.4))
-	if intro and Game.phase == 1:
+		var letter: String = Game.SODAS[i]
+		var taste: String = ", de " + FLAVORS[letter] if Game.finished and FLAVORS.has(letter) else ""
+		var here := 0
+		for k in Game.SODAS.size():
+			here += 1 if Game.has_soda(k) else 0
+		hud.toast("Refri %s%s!\n%s" % [letter, taste, "Os cinco desta fase!" if here == Game.SODAS.size() else "%d de %d nesta fase" % [here, Game.SODAS.size()]], 2.2))
+	if level.arena != null:
+		var a := level.arena
+		a.purse_changed.connect(func() -> void: hud.shop(a.coins, a.picked))
+		a.wave_changed.connect(hud.wave)
+		a.announce()
+		Game.touch_changed.connect(a.announce)
+	if intro and Game.phase == 2:
+		_say([["BRUXA GATA", "Miau, querida. Ele está na gaiola. Combina com ele.", LILAC], ["NAMORADO", "Amor! Ela disse que eu sou petisco!", TEAL],
+			["ELA", "Gatinhos, tenho moedas. Quem quer trabalhar?", PINK]])
+	elif intro and Game.phase == 1:
 		_say([["ELA", "Um parque de diversões. À noite. Claro.", PINK], ["NAMORADO (AO LONGE)", "AMOOOR! Tem montanha-russa! E eu tô com sede!", TEAL],
 			["ELA", "Sequestrado e exigente.", PINK]])
 	elif intro:
 		_say([["TELEFONE", "Amor? Um guaxinim DJ me sequestrou. Tô num telhado, do outro lado da cidade.", TEAL],
-			["ELA", "De novo?", PINK], ["TELEFONE", "Traz um casaquinho? E meus cinco refris. Só bebo aqueles.", TEAL], ["ELA", "...", PINK]])
+			["ELA", "De novo?", PINK], ["TELEFONE", "Traz um casaquinho? E meus refris. São cinco em cada canto.", TEAL], ["ELA", "...", PINK]])
 
 
 func _open(path: String, theme: String) -> void:
@@ -403,7 +427,7 @@ func _ending(good: bool) -> void:
 	if _scene != cut:
 		return
 	if good:
-		_scene_menu("FINAL BOM", "Cinco refris, um namorado\ne nenhum casaco.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
+		_scene_menu("FINAL BOM", "Quinze refris, um namorado\ne nenhum casaco.\nAgora cada sabor tem nome.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
 			[["start", "Resgatar de novo"], ["title", "Menu"]])
 	else:
 		_scene_menu("FINAL RUIM", "Ela dormiu. Ele foi ao set\nde seis horas. Inteiro.\nOs refris esquentaram.", [["start", "Tentar de novo"], ["title", "Menu"]])
@@ -412,14 +436,18 @@ func _ending(good: bool) -> void:
 func _on_boss(boss: Boss) -> void:
 	Sfx.music("")
 	Sfx.play("roar")
-	if Game.phase == 1:
+	hud.boss_name("BRUXA GATA" if boss is Witch else "DJ GUAXINIM")
+	if boss is Witch:
+		await _say([["BRUXA GATA", "Cinco ondas e o cabelo intacto. Que irritante.", LILAC], ["ELA", "Devolve o meu namorado, gata de telhado.", PINK],
+			["BRUXA GATA", "Vou te cobrir de glitter. Isso não sai. NUNCA.", LILAC]])
+	elif Game.phase == 1:
 		await _say([["DJ GUAXINIM", "Bem-vinda ao bis! Trouxe até paletó novo.", GOLD], ["ELA", "Está escrito \"garçom\" nas costas.", PINK]])
 	else:
 		await _say([["DJ GUAXINIM", "Ele disse que eu toco mal. Agora vai ouvir o set inteiro. Seis horas.", GOLD],
 			["ELA", "Eu aguentei três anos de violão dele. Sai da frente.", PINK]])
 	if not is_instance_valid(boss):
 		return
-	Sfx.music("chefe")
+	Sfx.music("bruxa" if boss is Witch else "chefe")
 	boss.hp_changed.connect(hud.boss_bar)
 	hud.boss_bar(1.0)
 	boss.begin()
@@ -428,7 +456,7 @@ func _on_boss(boss: Boss) -> void:
 func _on_boss_down() -> void:
 	hud.boss_bar(0.0)
 	Sfx.music("")
-	hud.toast("Fim do set.", 2.2)
+	hud.toast("Bruxa varrida." if level.boss is Witch else "Fim do set.", 2.2)
 
 
 ## O jogador pode reiniciar ou sair no meio da cena.
@@ -444,6 +472,9 @@ func _on_rescue() -> void:
 	level.effect("poof", level.boyfriend.position - Vector2(0, 80))
 	Sfx.play("win")
 	if Game.phase == 1:
+		_witch_steals(current)
+		return
+	if Game.phase == 2:
 		_last_rescue(current)
 		return
 	await _say([["NAMORADO", "Você veio!", TEAL], ["ELA", "Tinha um karaokê no caminho.", PINK],
@@ -454,7 +485,7 @@ func _on_rescue() -> void:
 	current.player.locked = true
 	current.player.facing = -1.0
 	Sfx.music("chefe")
-	await current.kidnap()
+	await current.kidnap(current.boss)
 	if _gone(current):
 		return
 	await _say([["DJ GUAXINIM", "Achou que era só isso? O público pediu bis.", GOLD], ["NAMORADO", "Amor! Ele tem mãos geladas!", TEAL]])
@@ -462,7 +493,7 @@ func _on_rescue() -> void:
 		return
 	current.player.locked = true
 	current.player.facing = 1.0
-	await current.carry_away()
+	await current.carry_away(current.boss)
 	if _gone(current):
 		return
 	Sfx.music("")
@@ -478,11 +509,39 @@ func _on_rescue() -> void:
 	hud.toast("FASE 2: PARQUE DO GUAXINIM", 2.6)
 
 
-## Fim da fase 2: com os cinco refrigerantes, final bom. Sem eles, o namorado vai atrás de bebida.
+## Fim da fase 2: a bruxa leva o namorado.
+func _witch_steals(current: Level) -> void:
+	await _say([["NAMORADO", "Você veio! De novo!", TEAL], ["ELA", "Vamos para casa. Agora.", PINK], ["???", "Miau.", LILAC]])
+	if _gone(current):
+		return
+	current.player.locked = true
+	current.player.facing = -1.0
+	Sfx.music("bruxa")
+	var witch := current.thief(Witch.new())
+	await current.kidnap(witch)
+	if _gone(current):
+		return
+	await _say([["BRUXA GATA", "Um humano que pede refrigerante o dia todo? Vou criar.", LILAC], ["NAMORADO", "Amor, ela tem um caldeirão!", TEAL], ["ELA", "Eu tenho uma bolsa.", PINK]])
+	if _gone(current):
+		return
+	current.player.locked = true
+	current.player.facing = 1.0
+	await current.carry_away(witch)
+	if _gone(current):
+		return
+	await _dim(0.5)
+	if _gone(current):
+		return
+	Game.next_phase()
+	start_level(true)
+	hud.toast("FASE 3: FERRO-VELHO DA BRUXA", 2.6)
+
+
+## Fim da fase 3: com todos os refrigerantes, final bom. Sem eles, o namorado vai atrás de bebida.
 func _last_rescue(current: Level) -> void:
-	if Game.soda_count() == Game.SODAS.size():
-		await _say([["NAMORADO", "Você veio! De novo!", TEAL], ["ELA", "Trouxe seus refris.", PINK],
-			["NAMORADO", "Os CINCO?! ...Casa comigo.", TEAL], ["DJ GUAXINIM", "Eu... eu toco na festa.", GOLD], ["ELA", "Não.", PINK]])
+	if Game.soda_count() == Game.SODA_TOTAL:
+		await _say([["NAMORADO", "Você veio! De novo! De novo!", TEAL], ["ELA", "Trouxe seus refris.", PINK],
+			["NAMORADO", "Os QUINZE?! ...Casa comigo.", TEAL], ["GATINHOS", "Miau. (A gente quer hora extra.)", GOLD], ["ELA", "Anda.", PINK]])
 		if _gone(current):
 			return
 		current.player.locked = true
@@ -490,23 +549,22 @@ func _last_rescue(current: Level) -> void:
 		if _gone(current):
 			return
 		Game.sodas = 0
+		Game.finished = true
 		Game.finish_run()
 		_ending(true)
 		return
-	var missing := PackedStringArray()
-	for i in Game.SODAS.size():
-		if Game.sodas >> i & 1 == 0:
-			missing.append(Game.SODAS[i])
-	await _say([["NAMORADO", "Você veio! Cadê meus refris?", TEAL], ["ELA", "Faltou: %s." % ", ".join(missing), PINK],
+	var missing := "\n".join(Game.missing_sodas())
+	await _say([["NAMORADO", "Você veio! Cadê meus refris?", TEAL], ["ELA", "Tenho %d de %d." % [Game.soda_count(), Game.SODA_TOTAL], PINK],
 		["DJ GUAXINIM", "Lá em casa tem open bar.", GOLD], ["NAMORADO", "...Amor, é só um copinho.", TEAL]])
 	if _gone(current):
 		return
 	current.player.locked = true
 	Sfx.music("chefe")
-	await current.kidnap()
+	var dj := current.thief(Boss.new())
+	await current.kidnap(dj)
 	if _gone(current):
 		return
-	await current.carry_away()
+	await current.carry_away(dj)
 	if _gone(current):
 		return
 	await _say([["ELA", "Da próxima vez eu trago um canudo e uma coleira.", PINK]])
@@ -516,6 +574,6 @@ func _last_rescue(current: Level) -> void:
 	_mode = "end"
 	Game.finish_run()
 	hud.show_status(false)
-	hud.open_menu("QUASE RESGATADO", "Faltou refrigerante: %s\nOs que você achou continuam guardados.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [", ".join(missing), Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
+	hud.open_menu("QUASE RESGATADO", "Faltou refrigerante.\n%s\nOs que você achou continuam guardados.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [missing, Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
 		[["start", "Buscar os que faltam"], ["title", "Menu"]])
 	Sfx.music("fase")

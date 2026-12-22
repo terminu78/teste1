@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal advanced
 signal choice(id: String)
+signal summon(index: int)
 
 const CUPS := Player.MAX_COFFEE / Player.CUP
 
@@ -14,6 +15,11 @@ var _hearts: Array[TextureRect] = []
 var _gold: Array[TextureRect] = [] ## por cima dos vermelhos
 var _lives := Label.new()
 var _sodas: Array[TextureRect] = []
+var _boss_name: Label
+var _wave: Label
+var _coins: Label
+var _shop := HBoxContainer.new() ## cartas dos gatinhos, só na arena
+var _cards: Array[Button] = []
 var _cups: Array[TextureRect] = []
 var _status := Control.new()
 var _bar := ProgressBar.new()
@@ -59,13 +65,14 @@ func _ready() -> void:
 	_bar_box.offset_left = -250
 	_bar_box.offset_right = 250
 	_bar_box.offset_top = 22
-	var boss_name := _label("DJ GUAXINIM", 24)
-	_bar_box.add_child(boss_name)
+	_boss_name = _label("", 24)
+	_bar_box.add_child(_boss_name)
 	_bar.custom_minimum_size = Vector2(500, 20)
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
 	_bar_box.add_child(_bar)
 	_status.add_child(_bar_box)
+	_make_shop()
 	_pause.text = "II"
 	_pause.focus_mode = Control.FOCUS_NONE
 	_pause.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -105,6 +112,13 @@ func _fit() -> void:
 	_toast.offset_left = -w / 2.0
 	_toast.offset_right = w / 2.0
 	_bar_box.offset_top = 22.0 if w > 1000.0 else 118.0
+	_wave.offset_top = 20.0 if w > 1000.0 else 84.0
+	# deitada: embaixo, entre a alavanca e os botões; em pé: em cima
+	_shop.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM if w > 1000.0 else Control.PRESET_CENTER_TOP)
+	_shop.offset_left = -205
+	_shop.offset_right = 205
+	_shop.offset_top = -106.0 if w > 1000.0 else 214.0
+	_shop.offset_bottom = _shop.offset_top + 94.0
 
 
 func _full(c: Control) -> void:
@@ -183,12 +197,14 @@ func show_status(on: bool) -> void:
 	_status.visible = on
 	touch.visible = on and Game.touch
 	_bar_box.visible = false
+	_shop.visible = false
+	_wave.visible = false
 
 
 func refresh(p: Player) -> void:
 	_lives.text = "x %d" % Game.lives
 	for i in _sodas.size():
-		_sodas[i].modulate = Color.WHITE if Game.sodas >> i & 1 else Color(0.32, 0.28, 0.5, 0.85)
+		_sodas[i].modulate = Color.WHITE if Game.has_soda(i) else Color(0.32, 0.28, 0.5, 0.85)
 	for i in _hearts.size():
 		_hearts[i].texture = _tex["coracao" if i < p.hp else "coracao_vazio"]
 	for i in _gold.size():
@@ -200,6 +216,88 @@ func refresh(p: Player) -> void:
 		# copo em andamento clareia a cada acerto
 		_cups[i].modulate = Color.WHITE * (1.0 if full else 1.0 + 0.7 * clampf(p.coffee - i * Player.CUP, 0, 2))
 		_cups[i].modulate.a = 1.0
+
+
+func _make_shop() -> void:
+	_wave = _label("", 30, Color("b9ecb4"))
+	_wave.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_wave.offset_left = -200
+	_wave.offset_right = 200
+	_wave.visible = false
+	_status.add_child(_wave)
+	touch.grab = _touch_card
+	_shop.visible = false
+	_shop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shop.add_theme_constant_override("separation", 10)
+	_status.add_child(_shop)
+	var purse := VBoxContainer.new()
+	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	purse.custom_minimum_size.x = 64
+	var coin := TextureRect.new()
+	coin.texture = Sprites.item("moeda")
+	coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	coin.custom_minimum_size = Vector2(46, 46)
+	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	purse.add_child(coin)
+	_coins = _label("0", 28, Color("ffe48a"))
+	purse.add_child(_coins)
+	_shop.add_child(purse)
+	for i in Ally.ORDER.size():
+		var kind: String = Ally.ORDER[i]
+		var b := Button.new()
+		b.theme = _theme
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(104, 94)
+		var face := AtlasTexture.new()
+		face.atlas = load("res://art/gato_%s/idle.png" % kind)
+		face.region = Rect2(14, 6, 132, 160)
+		b.icon = face
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.text = str(Ally.KINDS[kind].cost)
+		b.add_theme_font_size_override("font_size", 20)
+		b.add_theme_constant_override("outline_size", 8)
+		b.add_theme_color_override("font_outline_color", Color("08070a"))
+		b.add_theme_stylebox_override("normal", _style(Color("33245e"), Color("b9ecb4"), 3, 4))
+		b.add_theme_stylebox_override("hover", _style(Color("4a3580"), Color("b9ecb4"), 3, 4))
+		b.add_theme_stylebox_override("pressed", _style(Color("241a45"), Color("ffe24d"), 3, 4))
+		b.button_down.connect(func() -> void:
+			if not touch.is_visible_in_tree(): # no toque quem responde é _touch_card
+				summon.emit(i))
+		_shop.add_child(b)
+		_cards.append(b)
+
+
+func _touch_card(at: Vector2) -> bool:
+	if not _shop.is_visible_in_tree():
+		return false
+	for i in _cards.size():
+		if _cards[i].get_global_rect().grow(4).has_point(at):
+			summon.emit(i)
+			return true
+	return false
+
+
+## Moedas, cartas que cabem no bolso e, no controle, a carta escolhida.
+func shop(coins: int, picked: int) -> void:
+	_shop.visible = true
+	_coins.text = str(coins)
+	for i in _cards.size():
+		var cost: int = Ally.KINDS[Ally.ORDER[i]].cost
+		_cards[i].text = "%s%d" % ["" if Game.touch or picked >= 0 else "[%d]  " % (i + 1), cost]
+		_cards[i].modulate = Color.WHITE if coins >= cost else Color(0.55, 0.55, 0.65)
+		_cards[i].scale = Vector2.ONE * (1.08 if picked == i else 1.0)
+
+
+func wave(text: String) -> void:
+	_wave.text = text
+	_wave.visible = text != ""
+
+
+func boss_name(text: String) -> void:
+	_boss_name.text = text
 
 
 func boss_bar(ratio: float) -> void:
@@ -235,6 +333,7 @@ func clear_toast() -> void:
 func talk(lines: Array) -> void:
 	talking = true
 	touch.visible = false
+	_shop.modulate.a = 0.0
 	_talk.visible = true
 	for l: Array in lines:
 		_name.text = l[0]
@@ -247,6 +346,7 @@ func talk(lines: Array) -> void:
 		_typing.tween_property(_line, "visible_ratio", 1.0, l[1].length() * 0.022)
 		await advanced
 	_talk.visible = false
+	_shop.modulate.a = 1.0
 	talking = false
 	touch.visible = _status.visible and Game.touch
 

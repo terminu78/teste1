@@ -35,6 +35,8 @@ func think(delta: float) -> void:
 	var to := level.player.center() - global_position
 	match _state:
 		HOVER:
+			if hunter and absf(level.player.global_position.x - _home.x) > 300.0:
+				_home.x = move_toward(_home.x, level.player.global_position.x, 170.0 * delta)
 			position = _home + Vector2(sin(_clock * 0.9) * 70.0, sin(_clock * 2.6) * 14.0)
 			face(to.x)
 			if _t <= 0.0 and absf(to.x) < 390.0 and to.y > -20.0 and to.y < 460.0:

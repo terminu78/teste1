@@ -6,7 +6,9 @@ signal touch_changed
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
-const SODAS := ["D", "M", "N", "B", "?"] ## os 5 refrigerantes do final bom
+const SODAS := ["D", "M", "N", "B", "?"] ## 5 refrigerantes em cada fase; todos levam ao final bom
+const PHASES := 3
+const SODA_TOTAL := 15
 const LIVES := 3
 const MAX_LIVES := 9
 const MAX_BYTES := 4096
@@ -14,13 +16,14 @@ const KEYS := {
 	"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN],
 	"jump": [KEY_SPACE, KEY_Z], "attack": [KEY_J, KEY_X], "dash": [KEY_K, KEY_C, KEY_SHIFT],
 	"walk": [KEY_Q],
-	"heal": [KEY_L, KEY_E], "look": [KEY_V], "ragdoll": [KEY_R], "sleep": [KEY_F], "pause": [KEY_ESCAPE, KEY_P],
+	"heal": [KEY_L, KEY_E], "look": [KEY_V], "ragdoll": [KEY_R], "sleep": [KEY_F],
+	"call_0": [KEY_1, KEY_KP_1], "call_1": [KEY_2, KEY_KP_2], "call_2": [KEY_3, KEY_KP_3], "call": [], "call_next": [], "pause": [KEY_ESCAPE, KEY_P],
 }
 const PAD := {
 	"left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "up": JOY_BUTTON_DPAD_UP, "down": JOY_BUTTON_DPAD_DOWN,
-	"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_RIGHT_SHOULDER, "heal": JOY_BUTTON_B, "ragdoll": JOY_BUTTON_Y, "sleep": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START,
+	"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_RIGHT_SHOULDER, "heal": JOY_BUTTON_B, "ragdoll": JOY_BUTTON_Y, "sleep": JOY_BUTTON_BACK, "call": JOY_BUTTON_LEFT_SHOULDER, "pause": JOY_BUTTON_START,
 }
-const AXES := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0]}
+const AXES := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0], "call_next": [JOY_AXIS_TRIGGER_LEFT, 1.0]}
 
 const MOUSE := {"hand_l": MOUSE_BUTTON_LEFT, "hand_r": MOUSE_BUTTON_RIGHT}
 
@@ -34,7 +37,8 @@ var dreams := 0 ## sonhos vencidos, um bit cada; vale para sempre, até em fuga 
 var lives := LIVES ## acabou, é fim de jogo
 var balloons := 0 ## balões de vida já pegos nesta fuga, um bit cada
 var phase := 0 ## fase atual, a partir de 0
-var sodas := 0 ## refrigerantes achados, um bit cada; só o game over ou o final bom esvaziam
+var finished := false ## já viu o final bom: os sabores revelam o nome
+var sodas := 0 ## refrigerantes achados, um bit cada (5 por fase); só o game over ou o final bom esvaziam
 var touch := false
 
 
@@ -86,9 +90,26 @@ func gold() -> int:
 
 func soda_count() -> int:
 	var n := 0
-	for i in SODAS.size():
+	for i in SODA_TOTAL:
 		n += (sodas >> i) & 1
 	return n
+
+
+func has_soda(i: int, at_phase := phase) -> bool:
+	return sodas >> (at_phase * SODAS.size() + i) & 1 == 1
+
+
+## "Fase 1: M, ?" para cada fase com refrigerante faltando.
+func missing_sodas() -> PackedStringArray:
+	var out := PackedStringArray()
+	for f in PHASES:
+		var miss := PackedStringArray()
+		for i in SODAS.size():
+			if not has_soda(i, f):
+				miss.append(SODAS[i])
+		if not miss.is_empty():
+			out.append("Fase %d: %s" % [f + 1, ", ".join(miss)])
+	return out
 
 
 func next_phase() -> void:
@@ -160,11 +181,12 @@ func load_save() -> void:
 	balloons = data.balloons
 	phase = data.phase
 	sodas = data.sodas
+	finished = data.finished
 
 
 func encode() -> String:
 	var body := JSON.stringify({"music": music_on, "sfx": sfx_on, "checkpoint": checkpoint,
-		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01), "dreams": dreams, "lives": lives, "balloons": balloons, "phase": phase, "sodas": sodas})
+		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01), "dreams": dreams, "lives": lives, "balloons": balloons, "phase": phase, "cans": sodas, "finished": 1 if finished else 0})
 	return JSON.stringify({"version": SAVE_VERSION, "body": body, "sha256": body.sha256_text()})
 
 
@@ -187,15 +209,18 @@ func decode(text: String) -> Dictionary:
 		if not d.get(key) is float or not is_finite(d[key]):
 			return {}
 	# campos novos: um save antigo não os tem
-	var extra := {"dreams": 0.0, "lives": float(LIVES), "balloons": 0.0, "phase": 0.0, "sodas": 0.0}
-	if not d.has("phase"): # recorde de quando o jogo só tinha uma fase
+	var extra := {"dreams": 0.0, "lives": float(LIVES), "balloons": 0.0, "phase": 0.0, "cans": 0.0, "sodas": 0.0, "finished": 0.0}
+	if not d.has("cans"): # recorde de quando o jogo tinha menos fases
 		d.best = 0.0
 	for key: String in extra:
 		var v: Variant = d.get(key, extra[key])
 		if not v is float or not is_finite(v):
 			return {}
 		extra[key] = v
-	return {"phase": clampi(int(extra.phase), 0, 1), "sodas": clampi(int(extra.sodas), 0, 31), "dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 255), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
+	if not d.has("cans"): # antes eram 5 no jogo todo: D e M na fase 1, N, B e ? na fase 2
+		var before := clampi(int(extra.sodas), 0, 31)
+		extra.cans = float((before & 3) | (before >> 2) << 7)
+	return {"phase": clampi(int(extra.phase), 0, PHASES - 1), "sodas": clampi(int(extra.cans), 0, (1 << SODA_TOTAL) - 1), "finished": extra.finished > 0.0, "dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 4095), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
 		"deaths": clampi(int(d.deaths), 0, 99999), "time": clampf(d.time, 0.0, 359999.0), "best": clampf(d.best, 0.0, 359999.0)}
 
 

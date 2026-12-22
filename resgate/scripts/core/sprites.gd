@@ -15,7 +15,7 @@ static func frames(set_name: String) -> SpriteFrames:
 	sf.remove_animation(&"default")
 	for anim: String in _data[set_name]:
 		var d: Dictionary = _data[set_name][anim]
-		var sheet: Texture2D = load("res://art/%s/%s.png" % [set_name, anim])
+		var sheet: Texture2D = load("res://art/%s/%s.png" % [set_name, d.get("file", anim)])
 		sf.add_animation(anim)
 		sf.set_animation_speed(anim, d.fps)
 		sf.set_animation_loop(anim, d.loop)

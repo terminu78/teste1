@@ -13,7 +13,7 @@ signal soda_found(index: int)
 
 const T := 64
 const VIEW := Vector2(1280, 720)
-const TILES := {"": preload("res://art/blocos.png"), "sonho": preload("res://art/blocos_sonho.png"), "parque": preload("res://art/blocos_parque.png")}
+const TILES := {"": preload("res://art/blocos.png"), "sonho": preload("res://art/blocos_sonho.png"), "parque": preload("res://art/blocos_parque.png"), "lixao": preload("res://art/blocos_lixao.png")}
 const SODA := "dmqu?" ## caracteres dos refrigerantes, na ordem de Game.SODAS
 const DREAM_AIR := 0.55 ## gravidade no sonho
 const CHUNK := 16
@@ -21,6 +21,8 @@ const LINTEL := 20.0 ## viga do teto dos túneis: sobram 108 px de vão
 
 var player: Player
 var targets: Array[Node2D] = [] ## tudo que a bolsa acerta
+var allies: Array[Ally] = [] ## gatinhos de armadura
+var arena: Arena ## só na fase de ondas
 var props: Array[Prop] = [] ## objetos com física
 var kittens: Array[Kitten] = []
 var ramps: Array[Ramp] = []
@@ -30,7 +32,7 @@ var height := 0
 var checkpoints: Array[Vector2] = []
 var boss: Boss
 var boyfriend: AnimatedSprite2D
-var theme := "" ## definir antes de build(): "", sonho ou parque
+var theme := "" ## definir antes de build(): "", sonho, parque ou lixao (arena)
 var dream: bool:
 	get: return theme == "sonho"
 var beds: Array[Node2D] = []
@@ -129,6 +131,8 @@ func build(text: String) -> void:
 				"x": _hint(19, foot)
 				"v": _hint(20, foot)
 				"s": _hint(21, foot)
+				"U": _hint(22, foot)
+				"I": _hint(23, foot)
 				"w": _hint(14, foot)
 				"n": _hint(15, foot)
 				"~":
@@ -146,6 +150,10 @@ func build(text: String) -> void:
 	add_child(player)
 	for i in mini(Game.checkpoint + 1, checkpoints.size()):
 		_lamps[i].texture = Sprites.item("poste_on")
+	if theme == "lixao":
+		arena = Arena.new()
+		arena.level = self
+		add_child(arena)
 	camera.limit_left = 0
 	camera.limit_right = width * T
 	_fit_view()
@@ -176,7 +184,7 @@ func is_solid(p: Vector2) -> bool:
 ## Dentro de um prédio: túnel ou sala, com parede ao fundo.
 func is_inside(x: int, y: int) -> bool:
 	var c := cell(x, y)
-	return c in [":", "%"] or (c in ["g", "c"] and cell(x - 1, y) == ":")
+	return c in [":", "%"] or ((c != "" and c in "gc" + SODA) and cell(x - 1, y) == ":")
 
 
 func kitten_near(p: Vector2) -> Kitten:
@@ -318,6 +326,7 @@ func _fit_view() -> void:
 func snap_camera() -> void:
 	camera.position = _camera_goal()
 	camera.reset_physics_interpolation()
+	camera.force_update_scroll() # sem isto o primeiro quadro mostra o canto do mapa
 
 
 func _camera_goal() -> Vector2:
@@ -371,7 +380,7 @@ func _physics_process(delta: float) -> void:
 		var can: Sprite2D = _sodas[i]
 		if can.visible and player.center().distance_to(can.global_position) < 66.0 and not player.dead:
 			can.visible = false
-			Game.sodas |= 1 << i
+			Game.sodas |= 1 << (Game.phase * Game.SODAS.size() + i)
 			Game.save()
 			effect("poof", can.global_position)
 			Sfx.play("heal", 1.4)
@@ -386,14 +395,13 @@ func _physics_process(delta: float) -> void:
 		dream_won.emit()
 	if boss != null and not _fight and boss.alive and _gate_x > 0.0 and p.x > _gate_x + 90:
 		_start_fight()
-	if boyfriend != null and not _met and boss != null and not boss.alive and p.x > boyfriend.position.x - 110:
+	if boyfriend != null and not _met and boss != null and not boss.alive and (p.x > boyfriend.position.x - 110 if arena == null else arena.freed and absf(p.x - boyfriend.position.x) < 120.0 and player.is_on_floor()):
 		_met = true
 		reached_boyfriend.emit()
 
 
 ## O chefe acorda, agarra o namorado e some por cima dos prédios.
-func kidnap() -> void:
-	var b := boss
+func kidnap(b: Boss) -> void:
 	var s := b.sprite
 	b.global_position.y = boyfriend.global_position.y
 	b.global_position.x = maxf(b.global_position.x, player.global_position.x - 760.0)
@@ -415,17 +423,26 @@ func kidnap() -> void:
 	create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(player, "global_position:x", boyfriend.global_position.x - 215.0, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	boyfriend.play("preso")
 	boyfriend.reparent(b)
-	boyfriend.position = Vector2(66, -92) # debaixo do braço
+	boyfriend.position = Vector2(66, -92) if not b is Witch else Vector2(80, -115) # debaixo do braço
 	boyfriend.rotation = 0.5
 	boyfriend.reset_physics_interpolation()
 
 
-func carry_away() -> void:
-	boss.sprite.play("jump")
+## Ladrão novo, que surge de fora da tela só para a cena.
+func thief(b: Boss) -> Boss:
+	b.level = self
+	b.position = Vector2(player.global_position.x - 760.0, boyfriend.global_position.y)
+	add_child(b)
+	b.alive = false
+	return b
+
+
+func carry_away(b: Boss) -> void:
+	b.sprite.play("jump")
 	Sfx.play("jump", 0.45)
 	shake(10.0)
-	await _leap(boss, boss.global_position + Vector2(620, -1000), 260.0, 1.3)
-	boss.visible = false
+	await _leap(b, b.global_position + Vector2(620, -1000), 260.0, 1.3)
+	b.visible = false
 
 
 func _leap(n: Node2D, to: Vector2, height: float, time: float) -> void:
@@ -587,7 +604,7 @@ func _soda(i: int, at: Vector2) -> void:
 	s.texture = Sprites.item("refri_%d" % i)
 	s.scale = Vector2(0.55, 0.55)
 	s.z_index = 4
-	s.visible = Game.sodas >> i & 1 == 0
+	s.visible = not Game.has_soda(i)
 	_place(s, at - Vector2(0, 38))
 	_sodas[i] = s
 	var tw := s.create_tween().set_loops()

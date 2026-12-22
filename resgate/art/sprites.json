@@ -706,5 +706,166 @@
    "fps": 14,
    "loop": false
   }
+ },
+ "bruxa": {
+  "idle": {
+   "cw": 385,
+   "ch": 638,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true,
+   "file": "lado"
+  },
+  "run": {
+   "cw": 385,
+   "ch": 638,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true,
+   "file": "lado"
+  },
+  "charm": {
+   "cw": 385,
+   "ch": 638,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true,
+   "file": "frente"
+  },
+  "throw": {
+   "cw": 385,
+   "ch": 638,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true,
+   "file": "frente"
+  },
+  "slam": {
+   "cw": 385,
+   "ch": 638,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true,
+   "file": "frente"
+  },
+  "stun": {
+   "cw": 385,
+   "ch": 638,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true,
+   "file": "costas"
+  },
+  "back": {
+   "cw": 385,
+   "ch": 638,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true,
+   "file": "costas"
+  },
+  "windup": {
+   "cw": 385,
+   "ch": 638,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true,
+   "file": "lanca"
+  },
+  "jump": {
+   "cw": 385,
+   "ch": 638,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true,
+   "file": "lanca"
+  }
+ },
+ "gato_garfo": {
+  "idle": {
+   "cw": 220,
+   "ch": 170,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true
+  },
+  "walk": {
+   "cw": 220,
+   "ch": 170,
+   "cols": 6,
+   "n": 6,
+   "fps": 12,
+   "loop": true
+  },
+  "hit": {
+   "cw": 220,
+   "ch": 170,
+   "cols": 4,
+   "n": 4,
+   "fps": 11,
+   "loop": false
+  }
+ },
+ "gato_tampinha": {
+  "idle": {
+   "cw": 220,
+   "ch": 170,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true
+  },
+  "walk": {
+   "cw": 220,
+   "ch": 170,
+   "cols": 6,
+   "n": 6,
+   "fps": 12,
+   "loop": true
+  },
+  "hit": {
+   "cw": 220,
+   "ch": 170,
+   "cols": 4,
+   "n": 4,
+   "fps": 11,
+   "loop": false
+  }
+ },
+ "gato_panela": {
+  "idle": {
+   "cw": 220,
+   "ch": 170,
+   "cols": 1,
+   "n": 1,
+   "fps": 1,
+   "loop": true
+  },
+  "walk": {
+   "cw": 220,
+   "ch": 170,
+   "cols": 6,
+   "n": 6,
+   "fps": 12,
+   "loop": true
+  },
+  "hit": {
+   "cw": 220,
+   "ch": 170,
+   "cols": 4,
+   "n": 4,
+   "fps": 11,
+   "loop": false
+  }
  }
 }

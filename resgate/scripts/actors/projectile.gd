@@ -8,6 +8,9 @@ var level: Level
 var active := false
 var vel := Vector2.ZERO
 var wave := false
+var kind := ""
+var friendly := false ## fere inimigos, não a heroína
+var _bounces := 0
 var _life := 0.0
 
 
@@ -17,7 +20,11 @@ func _ready() -> void:
 	set_physics_process(false)
 
 
-func launch(at: Vector2, v: Vector2, kind: String) -> void:
+func launch(at: Vector2, v: Vector2, what: String) -> void:
+	kind = what
+	friendly = kind == "tampinha"
+	_bounces = 2 if kind == "glitter" else 0
+	modulate = Color.WHITE
 	wave = kind == "onda"
 	texture = load("res://art/fx/onda.png") if wave else Sprites.item(kind)
 	region_enabled = wave
@@ -32,7 +39,7 @@ func launch(at: Vector2, v: Vector2, kind: String) -> void:
 	visible = true
 	reset_physics_interpolation()
 	set_physics_process(true)
-	if not wave:
+	if not wave and not friendly:
 		level.targets.append(self)
 
 
@@ -40,8 +47,19 @@ func hit_rect() -> Rect2:
 	return Rect2(global_position - Vector2(20, 24), Vector2(40, 48))
 
 
-func take_hit(_from: Vector2, _power := 1) -> void:
-	_break()
+func take_hit(from: Vector2, _power := 1) -> void:
+	if kind != "glitter":
+		_break()
+		return
+	# bolsada devolve o glitter para a dona
+	level.targets.erase(self)
+	friendly = true
+	modulate = Color(1.0, 1.0, 0.55)
+	_bounces = 0
+	_life = 3.0
+	var goal: Vector2 = level.boss.hit_rect().get_center() if level.boss != null and level.boss.alive else global_position + from * 500.0
+	vel = (goal - global_position) / 0.55 - Vector2(0, 0.5 * GRAVITY * 0.55)
+	Sfx.play("hit", 1.4)
 
 
 func _physics_process(delta: float) -> void:
@@ -52,11 +70,44 @@ func _physics_process(delta: float) -> void:
 		vel.y += GRAVITY * delta
 		rotation += vel.x * delta * 0.02
 	global_position += vel * delta
-	if hit_rect().grow(-7).intersects(level.player.hurtbox()) and not level.player.is_dashing():
-		level.player.hurt(global_position, "onda" if wave else "lixeira")
+	if friendly:
+		_seek_enemy()
+	elif not level.allies.is_empty() and _hit_ally():
+		return
+	elif kind == "glitter" and _bounces > 0 and vel.y > 0.0 and level.is_solid(global_position + Vector2(0, 26)):
+		_bounces -= 1
+		vel.y *= -0.72
+		Sfx.play("lamp", 2.2)
+	if not active:
+		return
+	if not friendly and hit_rect().grow(-7).intersects(level.player.hurtbox()) and not level.player.is_dashing():
+		level.player.hurt(global_position, "onda" if wave else ("glitter" if kind == "glitter" else "lixeira"))
 		_break()
 	elif _life <= 0.0 or level.is_solid(global_position) or global_position.y > level.bottom:
 		_break()
+
+
+func _seek_enemy() -> void:
+	for t in level.targets:
+		var e := t as Enemy
+		if e == null or not e.alive or not e.hit_rect().intersects(hit_rect()):
+			continue
+		if kind == "glitter" and e is Witch:
+			(e as Witch).backfire(Vector2(signf(vel.x), 0))
+		else:
+			e.take_hit(Vector2(signf(vel.x), 0), 2 if kind == "glitter" else 1)
+		_break()
+		return
+
+
+func _hit_ally() -> bool:
+	for a in level.allies:
+		if a.hit_rect().intersects(hit_rect()):
+			a.hurt(1, signf(vel.x))
+			if not wave:
+				_break()
+			return true
+	return false
 
 
 func stop() -> void:

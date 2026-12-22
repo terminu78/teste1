@@ -12,6 +12,7 @@ var level: Level
 var sprite: AnimatedSprite2D
 var dir := -1.0
 var alive := true
+var hunter := false ## na arena: persegue a heroína de qualquer distância
 var limp := false ## na mão da heroína ou voando pelos ares
 var _held := false
 var _dizzy := 0.0
@@ -26,7 +27,7 @@ func hit_rect() -> Rect2:
 
 
 func _physics_process(delta: float) -> void:
-	if not alive or absf(global_position.x - level.player.global_position.x) > WAKE:
+	if not alive or (not hunter and absf(global_position.x - level.player.global_position.x) > WAKE):
 		return
 	if _flash > 0.0:
 		_flash -= delta
@@ -43,8 +44,13 @@ func _physics_process(delta: float) -> void:
 			sprite.rotation = 0.0
 		return # tonto não anda nem fere
 	think(delta)
-	if alive and hit_rect().grow(-5).intersects(level.player.hurtbox()):
+	if alive and not harmless() and hit_rect().grow(-5).intersects(level.player.hurtbox()):
 		level.player.hurt(global_position, cause)
+
+
+## Encostar nele não machuca agora?
+func harmless() -> bool:
+	return limp or _dizzy > 0.0
 
 
 func think(_delta: float) -> void:
@@ -171,6 +177,8 @@ func knock(_from: Vector2) -> void:
 func die() -> void:
 	alive = false
 	level.targets.erase(self)
+	if level.arena != null:
+		level.arena.fell(self)
 	level.effect("poof", hit_rect().get_center())
 	level.shake(4.0)
 	Sfx.play("kill")

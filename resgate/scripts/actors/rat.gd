@@ -29,7 +29,9 @@ func think(delta: float) -> void:
 	match _state:
 		WALK:
 			_turn -= delta
-			if not _step(dir * 85.0 * delta) and _turn <= 0.0:
+			if hunter and absf(to.x) > 250.0:
+				face(to.x)
+			if not _step(dir * (190.0 if hunter else 85.0) * delta) and _turn <= 0.0:
 				face(-dir)
 				_turn = 0.4 # largado num canto apertado, não fica tremendo
 			if _t <= 0.0 and absf(to.y) < 90.0 and absf(to.x) < 360.0:

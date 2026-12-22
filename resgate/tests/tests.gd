@@ -34,6 +34,10 @@ func _ready() -> void:
 		await _playthrough(0)
 	if part in ["", "robo2"]:
 		await _playthrough(1)
+	if part in ["", "robo3"]:
+		await _survive()
+	if part in ["", "ondas"]:
+		await _waves()
 	if part in ["", "finais"]:
 		await _endings()
 	print("\n%d falha(s)" % _fails)
@@ -48,7 +52,7 @@ func _save_tests() -> void:
 	check(Game.decode(good.replace("deaths\\\":3", "deaths\\\":0")).is_empty(), "save editado é recusado")
 	for bad in ["", "{", "[]", "null", "{\"version\":1}", good.left(40), "{\"version\":1,\"body\":7,\"sha256\":\"x\"}"]:
 		check(Game.decode(bad).is_empty(), "save inválido recusado: " + bad.left(22))
-	var odd := "{\"music\":true,\"sfx\":true,\"checkpoint\":9e9,\"deaths\":-5,\"time\":-1,\"best\":1e300,\"phase\":0}"
+	var odd := "{\"music\":true,\"sfx\":true,\"checkpoint\":9e9,\"deaths\":-5,\"time\":-1,\"best\":1e300,\"phase\":0,\"cans\":0}"
 	var d := Game.decode(JSON.stringify({"version": 1, "body": odd, "sha256": odd.sha256_text()}))
 	check(d.checkpoint == 99 and d.deaths == 0 and d.time == 0.0 and d.best == 359999.0, "valores fora do limite são contidos")
 	Game.save()
@@ -817,10 +821,7 @@ func _playthrough(phase: int) -> void:
 		check(Game.phase == 1 and Game.checkpoint == -1 and _main.level != null and _main.level.theme == "parque", "fim da fase 1 abre a fase 2")
 		check(Game.decode(Game._read(Game.SAVE_PATH)).get("phase") == 1, "a fase 2 fica no save")
 		return
-	check(not lv.boss.alive, "chefe derrotado")
-	check(_main._mode == "end", "cena final termina no menu")
-	check(not lv.boss.visible and lv.boyfriend.get_parent() == lv.boss, "sem os refris, ele vai embora com o chefe")
-	check(Game.best_time > 0.0 and Game.checkpoint == -1 and Game.phase == 0, "final grava o melhor tempo")
+	check(Game.phase == 2 and _main.level != null and _main.level.arena != null, "a bruxa leva o namorado e abre a fase 3")
 
 
 ## Refrigerantes alcançáveis, final bom, desmaio interativo, segunda chance e final ruim.
@@ -829,9 +830,10 @@ func _endings() -> void:
 	Game.new_run()
 	_main.start_level()
 	var lv: Level = _main.level
-	check(lv._sodas.keys() == [0, 1] or lv._sodas.keys() == [1, 0], "fase 1 tem D e M")
+	check(lv._sodas.size() == 5, "fase 1 tem 5 refris")
 	var p := lv.player
 	p.god = true
+	_clear_foes(lv)
 	# D: pulo do toldo do café
 	p.global_position = Vector2(50.5 * 64, 9 * 64 - 4)
 	await _leap_for(p, 0)
@@ -849,17 +851,41 @@ func _endings() -> void:
 			break
 	await _leap_for(p, 1)
 	check(Game.sodas & 2 == 2, "M: um pulo do alto do andaime alcança")
+	p.global_position = Vector2(228.7 * 64, 7 * 64 - 4)
+	await _leap_for(p, 2)
+	check(Game.has_soda(2), "fase 1, N: um pulo da placa alcança")
+	p.global_position = Vector2(162.5 * 64, 14 * 64)
+	p.velocity = Vector2.ZERO
+	Input.action_press("down")
+	_axis(1)
+	await frames(70)
+	_axis(0)
+	Input.action_release("down")
+	check(Game.has_soda(3), "fase 1, B: no caminho do túnel")
+	p.global_position = Vector2(246.5 * 64, 12 * 64 - 2)
+	p.velocity = Vector2.ZERO
+	await _leap_for(p, 4)
+	check(Game.has_soda(4), "fase 1, ?: um pulo do bloco alcança")
+	check(Game.sodas == 31 and Game.soda_count() == 5, "cinco da fase 1")
 	Game.phase = 1
 	Game.checkpoint = -1
 	_main.start_level()
 	lv = _main.level
 	p = lv.player
 	p.god = true
-	check(lv._sodas.size() == 3, "fase 2 tem N, B e ?")
+	_clear_foes(lv)
+	check(lv._sodas.size() == 5 and lv._sodas[0].visible, "fase 2 tem outros 5")
+	p.global_position = Vector2(175.5 * 64, 11 * 64 - 2)
+	await _leap_for(p, 1)
+	check(Game.has_soda(1), "fase 2, M: um pulo do terraço alcança")
+	p.global_position = Vector2(223.5 * 64, 12 * 64 - 2)
+	p.velocity = Vector2.ZERO
+	await _leap_for(p, 0)
+	check(Game.has_soda(0), "fase 2, D: um pulo do bloco alcança")
 	# N: cama elástica
 	p.global_position = Vector2(38.5 * 64, 11 * 64)
 	await frames(90)
-	check(Game.sodas & 4 == 4, "N: a cama elástica alcança")
+	check(Game.has_soda(2), "N: a cama elástica alcança")
 	# B: roda-gigante, uma volta de carona
 	var wheel: FerrisWheel
 	var cart: Coaster
@@ -885,7 +911,7 @@ func _endings() -> void:
 			break
 	_axis(0)
 	check(top < 7.2 * 64, "roda-gigante leva ao alto")
-	check(Game.sodas & 8 == 8, "B: um pulo do alto da roda alcança")
+	check(Game.has_soda(3), "B: um pulo do alto da roda alcança")
 	# ?: pulo no meio da montanha-russa
 	await frames(100)
 	p.global_position = cart.position - Vector2(0, 4)
@@ -902,21 +928,42 @@ func _endings() -> void:
 	Input.action_release("jump")
 	_axis(0)
 	await frames(30)
-	check(Game.sodas & 16 == 16, "?: um pulo do carrinho alcança")
+	check(Game.has_soda(4), "?: um pulo do carrinho alcança")
 	check(p.is_on_floor() and p.global_position.x > 149 * 64, "e ela cai de volta no carrinho")
-	check(Game.soda_count() == 5 and _main.hud._sodas[4].modulate == Color.WHITE, "os cinco aparecem na barra")
+	check(Game.soda_count() == 10 and _main.hud._sodas[4].modulate == Color.WHITE, "os cinco aparecem na barra")
 	# final bom
 	Game.save()
 	Game.load_save()
-	check(Game.sodas == 31 and Game.phase == 1, "refris e fase ficam no save")
-	lv.boss.alive = false
-	lv.boss._state = Boss.WAIT
+	check(Game.sodas == 1023 and Game.phase == 1, "refris e fase ficam no save")
+	Game.phase = 2
+	Game.checkpoint = -1
+	_main.start_level()
+	lv = _main.level
+	p = lv.player
+	p.god = true
+	# fase 3: cama elástica nos cantos, pulo das placas no resto
+	for spot: Array in [[0, Vector2(3.5, 11)], [1, Vector2(32.5, 11)], [2, Vector2(10.5, 8)], [3, Vector2(25.5, 8)], [4, Vector2(18.5, 5)]]:
+		lv.arena._t = 99.0
+		p.global_position = (spot[1] as Vector2) * 64 - Vector2(0, 4)
+		p.velocity = Vector2.ZERO
+		if spot[0] < 2:
+			await frames(80)
+		else:
+			await _leap_for(p, 0)
+		check(Game.has_soda(spot[0]), "fase 3, %s: alcançável" % Game.SODAS[spot[0]])
+	check(Game.soda_count() == 15 and Game.missing_sodas().is_empty(), "quinze no total")
+	lv.arena._enter_witch()
+	await _skip_talk()
+	lv.boss.begin()
+	lv.boss.die()
+	await frames(160)
+	check(lv.arena.freed and absf(lv.boyfriend.position.y - 14 * 64) < 2.0, "a gaiola desce e abre")
 	p.global_position = lv.boyfriend.position - Vector2(80, 0)
 	await frames(10)
 	await _skip_talk()
 	await frames(240)
-	check(_main._mode == "end" and _main._scene is Cutscene and _main.hud._menu.get_child_count() > 0, "cinco refris levam ao final bom")
-	check(Game.sodas == 0 and Game.phase == 0 and Game.best_time > 0.0, "final bom recomeça a coleção")
+	check(_main._mode == "end" and _main._scene is Cutscene and _main.hud._menu.get_child_count() > 0, "os quinze levam ao final bom")
+	check(Game.sodas == 0 and Game.phase == 0 and Game.best_time > 0.0 and Game.finished, "final bom recomeça a coleção")
 	# desmaio
 	Game.new_run()
 	Game.phase = 1
@@ -990,6 +1037,215 @@ func _endings() -> void:
 	check(won > 1300 and won < 1900, "chance por clique perto de 8%")
 	Game.sodas = 0
 	Game.new_run()
+
+
+## Ondas, moedas, gatinhos e as regras da bruxa.
+func _waves() -> void:
+	Game.sodas = 0
+	Game.new_run()
+	Game.phase = 2
+	_main.start_level()
+	var lv: Level = _main.level
+	var a := lv.arena
+	var p := lv.player
+	await frames(5)
+	check(a.coins == Arena.START and _main.hud._shop.visible and _main.hud._coins.text == str(Arena.START), "começa com moedas e cartas na tela")
+	await tap("call_2")
+	check(lv.allies.is_empty() and a.coins == Arena.START, "sem moeda, sem gatinho")
+	await tap("call_0")
+	check(lv.allies.size() == 1 and a.coins == 0, "tecla 1 chama o do garfo e cobra")
+	a.release("rato")
+	var rat := a.foes[0] as Rat
+	rat.global_position = p.global_position + Vector2(420, 0)
+	for i in 60 * 12:
+		await frames(1)
+		p._inv = 1.0
+		if not is_instance_valid(rat) or not rat.alive:
+			break
+	check(not is_instance_valid(rat) or not rat.alive, "gatinho derrota o rato sozinho")
+	var coin: Array = a._pool.filter(func(c: Node2D) -> bool: return c.visible)
+	check(coin.size() == 1 or a.coins == 1, "rato derrotado solta moeda")
+	if coin.size() == 1:
+		p.global_position.x = (coin[0] as Node2D).global_position.x
+	await frames(90)
+	check(a.coins == 1, "moeda corre para o bolso")
+	a.earn(60)
+	for i in 9:
+		a.summon(i % 3)
+	check(lv.allies.size() == Arena.TEAM, "time tem limite")
+	# toque: segundo dedo na carta, com o primeiro na alavanca
+	for x in lv.allies.duplicate():
+		x.nap()
+	_main.hud.touch.visible = true
+	await frames(2)
+	var purse := a.coins
+	_finger(0, Vector2(150, 560), true)
+	await frames(2)
+	_finger(1, _main.hud._cards[0].get_global_rect().get_center(), true)
+	await frames(2)
+	check(lv.allies.size() == 1 and a.coins == purse - 3 and _main.hud.touch._stick == 0, "segundo dedo na carta chama um gatinho só")
+	_finger(1, Vector2.ZERO, false)
+	_finger(0, Vector2(150, 560), false)
+	_main.hud.touch.visible = false
+	for k in 6:
+		a.summon(k % 3)
+	# pombo e lixeira só com os gatinhos
+	p.god = true
+	a.release("lixeira")
+	a.release("pombo")
+	await frames(60 * 16)
+	check(a.foes.filter(func(e: Variant) -> bool: return is_instance_valid(e) and e is Trashcan and e.alive).is_empty(), "time derrota a lixeira")
+	# morrer recomeça na mesma onda
+	Game.checkpoint = 2
+	p.god = false
+	p.hp = 1
+	p._inv = 0.0
+	p.locked = false
+	p.hurt(p.global_position + Vector2(40, 0), "rato")
+	await frames(190)
+	check(_main.level != lv and _main.level.arena.wave == 3 and _main.level.arena.coins == Arena.START + 12, "morrer volta à mesma onda, com moedas")
+	# bruxa
+	Game.checkpoint = 4
+	_main.start_level()
+	lv = _main.level
+	p = lv.player
+	p.god = true
+	for i in 60 * 6:
+		await frames(1)
+		if lv.boss != null:
+			break
+	check(lv.boss is Witch and _main.hud.talking, "depois das ondas, a bruxa")
+	await _skip_talk()
+	var w := lv.boss as Witch
+	await frames(3)
+	var hp := w.hp
+	w.take_hit(Vector2.RIGHT, 2)
+	check(w.hp == hp and w.guarded(), "de frente, a barreira segura")
+	for i in 60 * 8:
+		await frames(1)
+		if lv._pool.any(func(q: Projectile) -> bool: return q.active and q.kind == "glitter"):
+			break
+	var ball: Projectile = lv._pool.filter(func(q: Projectile) -> bool: return q.active and q.kind == "glitter")[0]
+	ball.take_hit(Vector2.RIGHT)
+	await frames(60)
+	check(w.hp == hp - 3, "glitter devolvido fura a barreira")
+	w._ammo = 0
+	for i in 60 * 6:
+		await frames(1)
+		if w._s == "back":
+			break
+	check(w._s == "back" and w.sprite.animation == &"back" and w.harmless(), "sem munição, vira de costas")
+	hp = w.hp
+	w.take_hit(Vector2.RIGHT, 2)
+	check(w.hp == hp - 2, "de costas, apanha")
+	var x := w.global_position.x
+	await frames(320)
+	check(w._ammo > 0 and absf(w.global_position.x - x) > 100.0, "recarrega e reaparece em outro lugar")
+	a = lv.arena
+	a.earn(20)
+	a.summon(0)
+	a.summon(1)
+	w._charm_cd = 0.0
+	w._ammo = 4
+	for i in 60 * 6:
+		await frames(1)
+		if lv.allies.any(func(c: Ally) -> bool: return c._charm > 0.0):
+			break
+	check(lv.allies.any(func(c: Ally) -> bool: return c._charm > 0.0), "feitiço distrai os gatinhos")
+	w._s = "back"
+	w.take_hit(Vector2.RIGHT, 99)
+	check(not w.alive, "bruxa derrotada")
+	Game.sodas = 5
+	var old := "{\"music\":true,\"sfx\":true,\"checkpoint\":1,\"deaths\":2,\"time\":3,\"best\":4,\"phase\":1,\"sodas\":21}"
+	var d := Game.decode(JSON.stringify({"version": 1, "body": old, "sha256": old.sha256_text()}))
+	check(d.sodas == (1 | 1 << 7 | 1 << 9) and d.phase == 1 and d.best == 0.0, "save anterior leva os refris para as fases certas")
+	Game.sodas = 0
+	Game.new_run()
+
+
+## Robô joga a fase 3 inteira, chamando gatinhos.
+func _survive() -> void:
+	Game.sodas = 0
+	Game.new_run()
+	Game.phase = 2
+	_main.start_level(true)
+	await _skip_talk()
+	var lv: Level = _main.level
+	var a := lv.arena
+	var p := lv.player
+	p.god = true
+	var hits := [0]
+	p.changed.connect(func() -> void: hits[0] += 1 if p._inv > 1.19 else 0)
+	var called := 0
+	var log := []
+	var last := -1
+	var t := 0
+	while t < 60 * 170 and _main._mode != "end":
+		t += 1
+		await frames(1)
+		if _main.hud.talking:
+			_main.hud.advanced.emit()
+			continue
+		if _main.level != lv:
+			break
+		if a.wave != last:
+			last = a.wave
+			log.append("%d:%ds" % [last, t / 60])
+		if OS.get_environment("BOT") != "" and t % 60 == 0 and lv.boss != null:
+			prints(t / 60, (lv.boss as Witch)._s, lv.boss.hp, (lv.boss as Witch)._ammo, lv.boss.global_position / 64, p.global_position / 64, lv.allies.size(), a.coins, a.foes.size())
+		if p.locked:
+			_axis(0)
+			continue
+		for i in [2, 1, 0]:
+			if a.coins >= 6 and lv.allies.size() < 5:
+				var n := lv.allies.size()
+				a.summon((called + i) % 3)
+				called += lv.allies.size() - n
+		var f := p.global_position
+		var goal: Node2D = null
+		var near := INF
+		for e in lv.targets:
+			if e is Enemy and e.alive and not (e is Witch and e.guarded()):
+				var d := absf(e.global_position.x - f.x)
+				if d < near:
+					near = d
+					goal = e
+		if goal == null and a.freed:
+			goal = lv.boyfriend
+			near = absf(goal.global_position.x - f.x)
+		for act in ["attack", "jump"]:
+			Input.action_release(act)
+		if goal == null: # bruxa protegida: devolve glitter
+			_axis(0)
+			for q in lv._pool:
+				if q.active and q.kind == "glitter" and not q.friendly and q.global_position.distance_to(p.center()) < 130.0 and t % 6 == 0:
+					Input.action_press("attack")
+			continue
+		var dx := goal.global_position.x - f.x
+		var reach := 135.0 if goal is Witch else 100.0
+		_axis(signf(dx) if near > reach or signf(dx) != p.facing else 0.0)
+		if near < reach + 20.0 and t % 21 == 0 and goal is Enemy:
+			Input.action_press("attack")
+		if goal is Pigeon and near < 150.0 and t % 50 == 0:
+			Input.action_press("jump")
+	_axis(0)
+	print("      robô 3: %d s, golpes sofridos=%d, gatinhos=%d, ondas=%s" % [t / 60, hits[0], called, " ".join(log)])
+	check(lv.boss != null and not lv.boss.alive, "bruxa derrotada")
+	check(_main._mode == "end" and Game.best_time > 0.0 and Game.phase == 0, "sem os quinze, ele vai embora com o guaxinim")
+
+
+func _finger(i: int, at: Vector2, down: bool) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = i
+	ev.position = at
+	ev.pressed = down
+	get_viewport().push_input(ev, true)
+
+
+func _clear_foes(lv: Level) -> void:
+	for t in lv.targets.duplicate():
+		if t is Enemy and not t is Boss:
+			(t as Enemy).die()
 
 
 func _leap_for(p: Player, _soda: int) -> void:

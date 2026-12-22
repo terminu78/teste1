@@ -14,6 +14,10 @@ func _ready() -> void:
 		await _fim(m)
 		get_tree().quit()
 		return
+	if OS.has_environment("SO_FASE3"):
+		await _fase3(m)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_FASE2"):
 		await _fase2(m)
 		get_tree().quit()
@@ -150,6 +154,77 @@ func _sonho(m: Node) -> void:
 	Game.dreams = 0
 	Game.save()
 
+
+func _fase3(m: Node) -> void:
+	Game.new_run()
+	Game.phase = 2
+	m.start_level()
+	var lv: Level = m.level
+	var p: Player = lv.player
+	p.god = true
+	await _snap("o_a", 30)
+	lv.arena.earn(30)
+	for i in 5:
+		lv.arena.summon(i % 3)
+		await _snap("o_b", 12)
+	for k in ["rato", "rato", "pombo", "lixeira", "gato"]:
+		lv.arena.release(k)
+	await _snap("o_c", 130)
+	await _snap("o_d", 90)
+	Game.checkpoint = 4
+	m.start_level()
+	lv = m.level
+	p = lv.player
+	p.god = true
+	lv.arena._t = 0.1
+	await _snap("o_e", 40)
+	while m.hud.talking:
+		m.hud.advanced.emit()
+		await get_tree().process_frame
+	lv.arena.earn(20)
+	for i in 3:
+		lv.arena.summon(i)
+	var w := lv.boss as Witch
+	for i in 400:
+		await get_tree().physics_frame
+		if w._s == "windup":
+			break
+	await _snap("o_f", 25)
+	await _snap("o_g", 26)
+	w._charm_cd = 0.0
+	w._to("idle", 0.0)
+	await _snap("o_h", 25)
+	w._ammo = 0
+	w._to("idle", 0.0)
+	await _snap("o_i", 60)
+	w.take_hit(Vector2.ZERO, 99)
+	await _snap("o_j", 200)
+	Game.touch = true
+	Game.touch_changed.emit()
+	Game.checkpoint = 1
+	m.start_level()
+	m.level.arena._t = 0.1
+	await _snap("o_tq", 200)
+	get_window().size = Vector2i(540, 960)
+	await _snap("o_pe", 60)
+	get_window().size = Vector2i(1280, 720)
+	Game.touch = false
+	Game.touch_changed.emit()
+	Game.phase = 1
+	Game.checkpoint = -1
+	m.start_level()
+	lv = m.level
+	lv.player.god = true
+	lv.boss.alive = false
+	lv.boss.visible = false
+	lv.boss._state = Boss.WAIT
+	lv.player.global_position = lv.boyfriend.position - Vector2(80, 0)
+	for k in 9:
+		for i in 45:
+			await get_tree().physics_frame
+			if m.hud.talking and i % 15 == 0:
+				m.hud.advanced.emit()
+		await _snap("o_r%d" % k, 1)
 
 func _fase2(m: Node) -> void:
 	Game.new_run()

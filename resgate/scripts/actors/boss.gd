@@ -176,4 +176,8 @@ func die() -> void:
 	level.shake(20.0)
 	for i in 6:
 		level.effect("poof", hit_rect().get_center() + Vector2(randf_range(-80, 80), randf_range(-80, 80)))
+	fallen()
+
+
+func fallen() -> void:
 	defeated.emit()
