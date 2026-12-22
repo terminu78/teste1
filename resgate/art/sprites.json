@@ -562,15 +562,15 @@
    "cw": 240,
    "ch": 340,
    "cols": 4,
-   "n": 4,
-   "fps": 6,
+   "n": 8,
+   "fps": 12,
    "loop": true
   },
   "livre": {
    "cw": 240,
    "ch": 340,
    "cols": 4,
-   "n": 4,
+   "n": 8,
    "fps": 9,
    "loop": true
   }

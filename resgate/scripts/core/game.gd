@@ -49,6 +49,9 @@ var friends := 0 ## quem está de visita, um bit por amigo de Pantry.FRIENDS
 var owned := 0 ## decoração comprada, um bit por item de Pantry.DECOR
 var decor: Array[int] = [] ## item em cada lugar de Pantry.SPOTS
 var wall := 0
+var squash := 0.5 ## barras dos minigames: amassado e balanço, 0 a 1
+var sway := 0.5
+var _save_soon := false
 var touch := false
 
 
@@ -132,6 +135,16 @@ func can_bit(i: int) -> int:
 func give_can(i: int) -> void:
 	given |= 1 << can_bit(i)
 	bond |= 1 << i
+	save()
+
+
+## Guarda daqui a pouco, uma vez só: para barras arrastadas.
+func save_soon() -> void:
+	if _save_soon:
+		return
+	_save_soon = true
+	await get_tree().create_timer(0.6, true).timeout
+	_save_soon = false
 	save()
 
 
@@ -247,12 +260,14 @@ func load_save() -> void:
 	owned = data.owned
 	wall = data.wall
 	decor.assign(data.decor)
+	squash = data.squash
+	sway = data.sway
 
 
 func encode() -> String:
 	var body := JSON.stringify({"music": music_on, "sfx": sfx_on, "checkpoint": checkpoint,
 		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01), "dreams": dreams, "lives": lives, "balloons": balloons, "phase": phase, "cans": sodas, "finished": 1 if finished else 0,
-		"given": given, "bond": bond, "love": love, "purse": purse, "home": 1 if home else 0, "witch": 1 if witch_sorry else 0, "friends": friends, "owned": owned, "wall": wall, "decor": decor})
+		"given": given, "bond": bond, "love": love, "purse": purse, "home": 1 if home else 0, "witch": 1 if witch_sorry else 0, "friends": friends, "owned": owned, "wall": wall, "decor": decor, "squash": snappedf(squash, 0.01), "sway": snappedf(sway, 0.01)})
 	return JSON.stringify({"version": SAVE_VERSION, "body": body, "sha256": body.sha256_text()})
 
 
@@ -276,7 +291,7 @@ func decode(text: String) -> Dictionary:
 			return {}
 	# campos novos: um save antigo não os tem
 	var extra := {"dreams": 0.0, "lives": float(LIVES), "balloons": 0.0, "phase": 0.0, "cans": 0.0, "sodas": 0.0, "finished": 0.0,
-		"given": 0.0, "bond": 0.0, "love": 0.0, "purse": 0.0, "home": 0.0, "witch": 0.0, "friends": 0.0, "owned": 0.0, "wall": 0.0}
+		"given": 0.0, "bond": 0.0, "love": 0.0, "purse": 0.0, "home": 0.0, "witch": 0.0, "friends": 0.0, "owned": 0.0, "wall": 0.0, "squash": 0.5, "sway": 0.5}
 	if not d.has("cans"): # recorde de quando o jogo tinha menos fases
 		d.best = 0.0
 	for key: String in extra:
@@ -308,7 +323,7 @@ func decode(text: String) -> Dictionary:
 			party |= 1 << i
 			seats -= 1
 	return {"given": clampi(int(extra.given), 0, cans) & clampi(int(extra.cans), 0, cans), "bond": clampi(int(extra.bond), 0, 31), "love": clampi(int(extra.love), 0, 999), "purse": clampi(int(extra.purse), 0, 9999),
-		"home": extra.home > 0.0, "witch": extra.witch > 0.0, "friends": party, "owned": own, "wall": clampi(int(extra.wall), 0, Pantry.WALLS.size() - 1), "decor": room,
+		"home": extra.home > 0.0, "witch": extra.witch > 0.0, "friends": party, "owned": own, "wall": clampi(int(extra.wall), 0, Pantry.WALLS.size() - 1), "decor": room, "squash": clampf(extra.squash, 0.0, 1.0), "sway": clampf(extra.sway, 0.0, 1.0),
 		"phase": clampi(int(extra.phase), 0, PHASES - 1), "sodas": clampi(int(extra.cans), 0, (1 << SODA_TOTAL) - 1), "finished": extra.finished > 0.0, "dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 4095), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
 		"deaths": clampi(int(d.deaths), 0, 99999), "time": clampf(d.time, 0.0, 359999.0), "best": clampf(d.best, 0.0, 359999.0)}
 

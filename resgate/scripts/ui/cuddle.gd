@@ -1,8 +1,8 @@
 class_name Cuddle
 extends Toy
 ## Quarto: o namorado cuida da namorada. Ela pede, ele atende: dengo, "toca aqui", comida e bagunça.
-## Os refris coletados abrem brincadeiras novas. Carinho é na cabeça, nas mãos e nos pés;
-## em qualquer outro lugar ela desvia.
+## Os refris coletados abrem brincadeiras novas. Ela pode virar de costas (outro desenho, mesmos ossos).
+## Carinho e tapa valem na cabeça, nas mãos e nos pés; em qualquer outro lugar ela desvia.
 
 signal menu_changed ## abriu brincadeira nova
 signal loved ## encheu a barra
@@ -20,6 +20,9 @@ const ACTS := [
 ]
 const GRABS := [Puppet.TOP, Puppet.ELB_L, Puppet.HAND_L, Puppet.ELB_R, Puppet.HAND_R, Puppet.FOOT_L, Puppet.FOOT_R, Puppet.EXTRA, Puppet.EXTRA + 1]
 const MOUTH := Vector2(582, 305)
+const FACE := ["comida", "abraco", "beijo"] ## precisam dela de frente
+const HIS_FOOT := Vector2(415, 1100) ## pés do namorado no desenho dele
+const HIS_SIZE := 0.97
 const PATIENCE := 14.0
 
 var love := 0.0 ## 0 a 100
@@ -33,24 +36,64 @@ var _dance := 0.0
 var _limp := 0.0
 var _chew := 0.0
 var _blush := 0.0
-var _him: AnimatedSprite2D
+var back_on := false
+var _front: Puppet
+var _back: Puppet
+var _him: Puppet
+var _reach := 0.0
 var _him_hop := 0.0
 var _hug := 0.0
 
 
 func _ready() -> void:
-	doll = Puppet.new()
-	doll.setup("ela")
-	doll.mode = Puppet.SPRING
-	doll.bounds = Rect2(-250, -200, 1700, 1690)
-	frame = Rect2(-260, -110, 1420, 1590)
+	_front = _her("ela")
+	_back = _her("ela_costas")
+	doll = _front
+	frame = Rect2(-500, -110, 1660, 1590)
 	back = load("res://art/cenas/quarto.jpg")
 	say_top = 0.2
 	super()
-	_him = Sprites.make("namorado", "livre", Vector2(120, 326), 1.0)
+	_back.visible = false
+	add_child(_back)
+	move_child(_back, doll.get_index())
+	_him = Puppet.new()
+	_him.setup("ele")
+	_him.mode = Puppet.SPRING
 	add_child(_him)
 	move_child(_him, 0)
 	_new_wish()
+
+
+func _her(file: String) -> Puppet:
+	var p := Puppet.new()
+	p.setup(file)
+	p.mode = Puppet.SPRING
+	p.bounds = Rect2(-250, -200, 1700, 1690)
+	return p
+
+
+## Vira de costas ou de frente: achata, troca o desenho e abre de novo.
+func turn() -> void:
+	if _busy > 0.0 or closed or _limp > 0.0:
+		return
+	_busy = 0.4
+	back_on = not back_on
+	Sfx.play("swing", 1.2)
+	var tw := create_tween()
+	tw.tween_property(self, "squeeze", 0.04, 0.14).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		var to := _back if back_on else _front
+		to.place(to.rest)
+		to.lean = doll.lean
+		doll.visible = false
+		doll.grab = -1
+		to.visible = true
+		doll = to
+		doll.kick_all(Vector2(0, -6)))
+	tw.tween_property(self, "squeeze", 1.0, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	if back_on and randf() < 0.6:
+		speak(["Repara no cabelo. Escovei.", "Tô de costas, não de mal.", "Pose de foto, amor."].pick_random())
+	menu_changed.emit()
 
 
 static func open(act: Dictionary) -> bool:
@@ -119,7 +162,14 @@ func do(id: String) -> void:
 	if not open(act):
 		speak("Isso só com o refri %s." % Game.SODAS[act.can])
 		return
+	if back_on and id in FACE: # vira de frente primeiro
+		turn()
+		await get_tree().create_timer(0.42).timeout
+		if closed:
+			return
+		_busy = 0.0
 	_busy = 0.55
+	_reach = 0.4
 	_same = _same + 1 if id == _last else 0
 	_last = id
 	_him_hop = 1.0
@@ -148,6 +198,7 @@ func _gain(n: float) -> void:
 func _do_carinho() -> void:
 	var at := to_screen(doll.pos[Puppet.TOP])
 	doll.kick(Puppet.TOP, Vector2(12, 6))
+	doll.dent(Puppet.TOP, doll.pos[Puppet.TOP] + Vector2(0, -60), Vector2(0, 1), 0.2, 170.0)
 	for h in doll.hair:
 		doll.kick(h, Vector2(randf_range(-16, 16), 4))
 	if _press < 0.0:
@@ -157,22 +208,26 @@ func _do_carinho() -> void:
 
 
 func _do_tapa() -> void:
+	var force := power()
 	swing("luva", to_screen(doll.pos[Puppet.HAND_R]), Vector2(260, 60), 130.0, 0.5, func() -> void:
-		doll.kick(Puppet.HAND_R, Vector2(-46, -8))
-		doll.kick(Puppet.ELB_R, Vector2(-20, 0))
-		word("PLÁ!", to_screen(doll.pos[Puppet.HAND_R]))
-		burst("estrelinha", to_screen(doll.pos[Puppet.HAND_R]), 12, 34.0, Color("ffe24d"))
-		_jolt = 8.0
-		Sfx.play("hit", 1.5))
+		smack(Puppet.HAND_R, Vector2(-1, -0.15), force, 110.0)
+		doll.kick(Puppet.ELB_R, Vector2(-8 - 30 * force, 0))
+		word("PLÁ!" if force < 0.6 else "PLAAAÁ!", to_screen(doll.pos[Puppet.HAND_R]))
+		burst("estrelinha", to_screen(doll.pos[Puppet.HAND_R]), 4 + int(force * 16.0), 34.0, Color("ffe24d"))
+		Sfx.play("hit", 1.7 - force * 0.5)
+		if force < 0.3:
+			speak(["Isso foi um tapa ou um carinho?", "Mais força, amor."].pick_random())
+		elif force > 0.85:
+			speak(["AI! Mão pesada!", "Essa ardeu. De novo!"].pick_random()))
 
 
 func _do_travesseiro() -> void:
+	var force := power()
 	swing("travesseiro", to_screen(doll.pos[Puppet.TOP]), Vector2(-420, -40), 190.0, 0.9, func() -> void:
-		doll.kick(Puppet.TOP, Vector2(44, 4))
-		doll.kick_all(Vector2(14, -3), 6.0)
+		smack(Puppet.TOP, Vector2(1, 0.1), force, 230.0)
+		doll.kick_all(Vector2(4 + 12 * force, -3), 6.0 * force)
 		word("FOFT!", to_screen(doll.pos[Puppet.TOP]), Color("fff6ff"))
 		burst("estrelinha", to_screen(doll.pos[Puppet.TOP]), 26, 30.0, Color("fff6ff"), 260.0)
-		_jolt = 10.0
 		Sfx.play("land", 0.8)
 		if randf() < 0.4:
 			speak(["Vai ter volta!", "Meu cabelo!", "Isso foi declaração de guerra."].pick_random()))
@@ -199,7 +254,8 @@ func _do_abraco() -> void:
 func _do_cocegas() -> void:
 	for f: int in [Puppet.FOOT_L, Puppet.HAND_L, Puppet.HAND_R, Puppet.TOP]:
 		doll.kick(f, Vector2(randf_range(-30, 30), randf_range(-36, 4)))
-	swing("luva", to_screen(doll.pos[Puppet.FOOT_L]), Vector2(-160, 60), 100.0, 0.6, func() -> void: pass)
+	swing("luva", to_screen(doll.pos[Puppet.FOOT_L]), Vector2(-160, 60), 100.0, 0.6, func() -> void:
+		doll.dent(Puppet.FOOT_L, doll.pos[Puppet.FOOT_L], Vector2(0.3, -1), 0.5, 90.0))
 	speak("HAHAHA! PARA! PARA!", 0.9)
 	Sfx.play("jump", 1.6)
 
@@ -236,6 +292,12 @@ func drink() -> void:
 		return
 	if _busy > 0.0:
 		return
+	if back_on:
+		turn()
+		await get_tree().create_timer(0.42).timeout
+		if closed:
+			return
+		_busy = 0.0
 	_busy = 0.8
 	var fresh := Game.bond >> i & 1 == 0
 	Game.give_can(i)
@@ -259,6 +321,14 @@ func _physics_process(delta: float) -> void:
 	_blush -= delta
 	_hug -= delta
 	_chew -= delta
+	_reach -= delta
+	# ele respira e estica o braço para ela quando faz alguma coisa
+	for i in _him.lean.size():
+		_him.lean[i] = Vector2(0, sin(_t * 2.1) * 4.0 * clampf((1100.0 - _him.rest[i].y) / 900.0, 0.0, 1.0))
+	if _reach > 0.0 or _dance > 0.0:
+		_him.lean[Puppet.HAND_R] += Vector2(170, 150) if _dance <= 0.0 else Vector2(sin(_t * 7.0) * 90.0, 60)
+		_him.lean[Puppet.ELB_R] += Vector2(90, 60)
+	_him.step(delta)
 	_wish_t -= delta
 	if _wish_t <= 0.0:
 		love = maxf(0.0, love - 5.0)
@@ -286,10 +356,10 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	_him_hop = move_toward(_him_hop, 0.0, delta * 2.6)
-	var tall := 1250.0 * _zoom / 326.0
+	var tall := _zoom * HIS_SIZE
 	var close := smoothstep(0.0, 0.35, _hug)
 	_him.scale = Vector2(tall, tall)
-	_him.position = to_screen(Vector2(lerpf(-60.0, 150.0, close) + (sin(_t * 7.0) * 40.0 if _dance > 0.0 else 0.0), 1440.0)) - Vector2(0, absf(sin(_him_hop * PI)) * 50.0)
+	_him.position = doll.position + Vector2(lerpf(-150.0, 120.0, close) + (sin(_t * 7.0) * 40.0 if _dance > 0.0 else 0.0), 1450.0) * _zoom - HIS_FOOT * tall - Vector2(0, absf(sin(_him_hop * PI)) * 50.0)
 
 
 func bar() -> Array:
@@ -297,7 +367,7 @@ func bar() -> Array:
 
 
 func on_top(c: Control) -> void:
-	if _blush > 0.0:
+	if _blush > 0.0 and not back_on:
 		for x: float in [500.0, 672.0]:
 			c.draw_circle(to_screen(doll.head() * Vector2(x, 285)), 24.0 * _zoom, Color(1.0, 0.35, 0.5, 0.4 * minf(1.0, _blush)))
 	# pedido dela, no alto à direita da cabeça

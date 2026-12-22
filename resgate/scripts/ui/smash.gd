@@ -60,21 +60,22 @@ func hit(i := -1, with := "") -> void:
 	_combo_t = 0.9
 	Sfx.play("swing", 1.4 if tool == "luva" else 0.8)
 	var side := 1.0 if randf() < 0.5 else -1.0
-	swing(tool, to_screen(doll.pos[i]), Vector2(side * 120, -190), 130.0 if tool == "luva" else 300.0, side * 1.1, func() -> void: _land(i, side))
+	var force := power()
+	swing(tool, to_screen(doll.pos[i]), Vector2(side * 120, -190), 130.0 if tool == "luva" else 300.0, side * 1.1, func() -> void: _land(i, side, force))
 
 
-func _land(i: int, side: float) -> void:
+func _land(i: int, side: float, force: float) -> void:
 	var power: float = POWER[tool]
-	doll.kick(i, Vector2(-side * (14.0 + power * 9.0), 10.0 + power * 5.0).rotated(randf_range(-0.6, 0.6)))
-	doll.kick_all(Vector2(-side, 0.4) * power * 1.6, power * 1.4)
+	smack(i, Vector2(-side * (14.0 + power * 9.0), 10.0 + power * 5.0).rotated(randf_range(-0.6, 0.6)), force * (0.6 + power * 0.15), 150.0 if i == Puppet.TOP else 110.0)
+	doll.kick_all(Vector2(-side, 0.4) * power * 1.6 * force, power * 1.4 * force)
 	if randf() < 0.4:
 		_hat_v = Vector2(randf_range(-500, 100), randf_range(-400, 400))
-	_jolt = 4.0 + power * 4.0
+	_jolt += power * 3.0
 	var at := to_screen(doll.pos[i])
 	word(WORDS.pick_random() if _combo % 5 else "COMBO x%d" % _combo, at - Vector2(0, 40), [Color("ffe24d"), Color("ff8fb8"), Color("4de3dc")].pick_random())
-	burst("estrelinha", at, 5 + int(power) * 3, 34.0, Color("ffe24d"))
-	Sfx.play("hit", 1.3 if tool == "luva" else 0.7)
-	sense = minf(NEED, sense + power + minf(_combo, 10) * 0.08)
+	burst("estrelinha", at, 4 + int(power * 2.0 + force * 8.0), 34.0, Color("ffe24d"))
+	Sfx.play("hit", (1.3 if tool == "luva" else 0.7) + 0.3 - force * 0.3)
+	sense = minf(NEED, sense + power * (0.5 + force) + minf(_combo, 10) * 0.08)
 	if sense >= NEED:
 		_wake_up()
 	elif randf() < 0.22:
@@ -141,6 +142,10 @@ func on_top(c: Control) -> void:
 		var k := fposmod(_awake * 1.6 + i / 6.0, 1.0)
 		var way := 1.0 if i % 2 else -1.0
 		c.draw_circle(Vector2(r.get_center().x + way * (18.0 + 110.0 * k), r.position.y + r.size.y * (0.27 + 0.5 * k * k) - 40.0 * k), 8.0 * (1.0 - k * 0.5), Color("8ff3ff"))
+
+
+func shows_power() -> bool:
+	return _awake < 0.0
 
 
 func bar() -> Array:

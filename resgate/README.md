@@ -53,7 +53,7 @@ e só se perdem no game over sem acordar (em casa, servem para dar à namorada).
 Os sabores (`FLAVORS` em `scripts/main.gd`: Dengo, Namoro, Beijo, Mistério) só aparecem depois do primeiro
 final bom. O M ainda não tem nome. Saves antigos são convertidos: cada refri achado vai para a fase certa.
 
-As duas imagens são **provisórias** (`tools/build_finais.py`). Para trocar, substitua os arquivos.
+As duas imagens vêm dos desenhos enviados (`tools/recorta_casal.py`): o bom é a foto do casal, o ruim é ela derrotada.
 
 ## Fase 3: ondas
 `data/fase_03.txt`, tema `lixao`. Tudo em `scripts/world/arena.gd`: `WAVES` (inimigos de cada onda), `PAY`
@@ -81,9 +81,13 @@ Fase `data/casa.txt`, tema `casa`, lógica em `scripts/home/`. Tabelas de comida
 a cozinha serve o que elas pedem em troca de gorjeta, e a porta volta a qualquer fase. As moedas que sobram da fase 3 vão para casa.
 
 No quarto, `Cuddle` (`scripts/ui/cuddle.gd`) é o minigame de dengo. `ACTS` lista as brincadeiras; `can` diz qual refri abre cada uma.
-Carinho vale na cabeça, nas mãos e nos pés; em outro lugar ela desvia. A primeira barra cheia dá o casaco.
+Carinho e tapa valem na cabeça, nas mãos e nos pés; em outro lugar ela desvia, de frente ou de costas.
+"Virar de costas" troca o desenho (`ela_costas`, mesmos ossos). A primeira barra cheia dá o casaco.
 
-`Puppet` (`scripts/ui/puppet.gd`) anima qualquer desenho com ossos. Recorte e articulações: `tools/recorta_bonecos.py`
+Golpes (tapa, travesseirada, smash) usam o medidor FORÇA, que sobe e desce sozinho: quanto mais alto, mais a pele
+amassa (`Puppet.dent`) e mais o corpo balança. As barras "Distorção" e "Balanço" regulam os dois e ficam no save.
+
+`Puppet` (`scripts/ui/puppet.gd`) anima qualquer desenho com ossos. Recorte e articulações: `tools/recorta_bonecos.py`, `tools/recorta_casal.py` (namorado, costas, finais)
 e `tools/ossos.py`. Móveis, comidas e quarto: `tools/build_casa.cjs`.
 
 ## Mundo dos sonhos

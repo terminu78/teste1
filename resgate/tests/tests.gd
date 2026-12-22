@@ -1422,6 +1422,66 @@ func _house() -> void:
 	_mouse(paw + Vector2(120, 60), false)
 	await frames(150)
 	check(far > 50.0 and c.doll.pos[Puppet.HAND_R].distance_to(c.doll.rest[Puppet.HAND_R]) < 40.0, "a mão puxada volta (%d px)" % far)
+	# força: tapa no alto do medidor amassa e balança mais que tapa fraco
+	var moved := []
+	for top: bool in [false, true]:
+		c._t = 0.0 if not top else PI / 3.4
+		c._busy = 0.0
+		c.doll.place(c.doll.rest)
+		c.do("tapa")
+		await frames(10)
+		moved.append(c.doll.pos[Puppet.HAND_R].distance_to(c.doll.rest[Puppet.HAND_R]))
+		await frames(90)
+	check(moved[1] > moved[0] * 2.0, "tapa forte balança mais (%d contra %d px)" % [moved[1], moved[0]])
+	var ink := func() -> float:
+		var most := 0.0
+		for d: Array in c.doll.dents:
+			most = maxf(most, d[4])
+		return most
+	c._t = PI / 3.4
+	c._busy = 0.0
+	c.do("tapa")
+	await frames(9)
+	check(ink.call() > 0.9 and not c.doll.asleep, "tapa forte amassa a pele")
+	await frames(200)
+	check(c.doll.dents.is_empty(), "o amassado passa")
+	# barras
+	_main._on_choice("ajuste:squash:0")
+	_main._on_choice("ajuste:sway:20")
+	await frames(2)
+	check(c.doll.squash == 0.0 and c.doll.sway == 1.0, "barras chegam no boneco")
+	c._busy = 0.0
+	c.do("tapa")
+	await frames(9)
+	check(c.doll.dents.is_empty(), "distorção zero não amassa")
+	await frames(60)
+	_main._on_choice("ajuste:squash:10")
+	_main._on_choice("ajuste:sway:10")
+	# virar
+	c._busy = 0.0
+	_main._on_choice("mini:virar")
+	await frames(30)
+	check(c.back_on and c.doll == c._back and c._back.visible and not c._front.visible and c.squeeze > 0.95, "vira de costas")
+	c._busy = 0.0
+	before = c.love
+	var hip := c.to_screen(c.doll.pos[Puppet.HIP])
+	_mouse(hip, true)
+	await frames(3)
+	_mouse(hip, false)
+	await frames(10)
+	check(c.love == before and c.doll.grab == -1, "de costas, no tronco ela também desvia")
+	paw = c.to_screen(c.doll.pos[Puppet.HAND_R])
+	c._busy = 0.0
+	c._same = 0
+	_mouse(paw, true)
+	await frames(3)
+	_mouse(paw, false)
+	await frames(30)
+	check(c.love > before, "de costas, toca aqui na mão vale")
+	c._busy = 0.0
+	c.do("comida")
+	await frames(40)
+	check(not c.back_on, "para comer ela vira de frente")
 	Game.bond = 31
 	for a: Dictionary in Cuddle.ACTS:
 		c._busy = 0.0
@@ -1442,7 +1502,7 @@ func _house() -> void:
 	Game.wall = 2
 	Game.save()
 	var d := Game.decode(Game.encode())
-	check(d.decor == Game.decor and d.friends == Game.friends and d.owned == Game.owned and d.bond == 31 and d.wall == 2 and d.home and d.witch and d.love == Game.love and d.given == Game.given, "casa inteira no save")
+	check(d.squash == Game.squash and d.decor == Game.decor and d.friends == Game.friends and d.owned == Game.owned and d.bond == 31 and d.wall == 2 and d.home and d.witch and d.love == Game.love and d.given == Game.given, "casa inteira no save")
 	Game.decor[0] = Pantry.HAT
 	Game.friends = 1023
 	d = Game.decode(Game.encode())

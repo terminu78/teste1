@@ -23,6 +23,9 @@ var spin := 3.0
 var shadow := false
 var settle := INF ## FALL: depois deste tempo (s) sem apanhar, ajeita-se deitada de costas
 var asleep := false ## parada: não calcula nada
+var squash := 0.5 ## 0 a 1: quanto a pele amassa num golpe
+var sway := 0.5 ## 0 a 1: quanto o corpo balança
+var dents: Array = [] ## amassados na pele: [articulação, centro no desenho, raio, direção, força, idade]
 
 var _old := PackedVector2Array()
 var _bones: Array = []
@@ -107,9 +110,9 @@ func _make_links() -> void:
 		_link(EXTRA + 1, EXTRA + 3, 0.6, 1.3)
 
 
-## Empurrão numa articulação, em pixels por passo.
+## Empurrão numa articulação, em pixels por passo. O balanço regula a força.
 func kick(i: int, v: Vector2) -> void:
-	_old[i] -= v
+	_old[i] -= v * (0.4 + sway * 1.2)
 	wake()
 
 
@@ -123,6 +126,17 @@ func wake() -> void:
 	asleep = false
 	_still = 0.0
 	_calm = 0.0
+
+
+## Amassado de desenho animado: a pele afunda na direção do golpe e volta balançando.
+## force de 0 a 1; at e dir em pixels do desenho.
+func dent(i: int, at: Vector2, dir: Vector2, force: float, radius := 130.0) -> void:
+	if squash <= 0.0:
+		return
+	dents.append([i, rest[i] + (at - pos[i]), radius * (0.7 + force * 0.6), dir.normalized(), clampf(force, 0.0, 1.0), 0.0])
+	if dents.size() > 4:
+		dents.pop_front()
+	wake()
 
 
 ## Coloca as articulações numa pose, sem velocidade.
@@ -149,10 +163,15 @@ func thick(i: int) -> float:
 
 
 func step(delta: float) -> void:
-	if asleep and grab < 0:
+	if asleep and grab < 0 and dents.is_empty():
 		return
 	_t += delta
-	var drag := exp(-(4.5 if mode == FLOOR else (5.5 if mode == SPRING else 1.2)) * delta)
+	var life := lerpf(0.6, 2.0, sway)
+	for d: Array in dents:
+		d[5] += delta
+	while not dents.is_empty() and dents[0][5] > life:
+		dents.pop_front()
+	var drag := exp(-(4.5 if mode == FLOOR else (lerpf(9.0, 3.0, sway) if mode == SPRING else 1.2)) * delta)
 	var fast := 0.0
 	_calm += delta
 	var flat := PI - (rest[NECK] - rest[HIP]).angle()
@@ -184,7 +203,7 @@ func step(delta: float) -> void:
 		if mode != SPRING:
 			_walls()
 	_still = _still + delta if fast < (0.05 if mode == FLOOR else 2.5) else 0.0
-	asleep = mode != SPRING and _still > 0.5 and grab < 0
+	asleep = mode != SPRING and _still > 0.5 and grab < 0 and dents.is_empty()
 	_bend()
 	queue_redraw()
 
@@ -214,6 +233,22 @@ func _bend() -> void:
 		var v := _verts[i]
 		var k := i * 3
 		_skin[i] = xf[_which[k]] * v * _weight[k] + xf[_which[k + 1]] * v * _weight[k + 1] + xf[_which[k + 2]] * v * _weight[k + 2]
+	# amassados: afunda, estufa dos lados e balança até parar
+	var fade := lerpf(7.0, 2.2, sway)
+	for d: Array in dents:
+		var t: float = d[5]
+		var wave := cos(t * 24.0) * exp(-t * fade) * (1.0 - smoothstep(0.0, 0.05, 0.05 - t)) # entra em 0,05 s
+		var amp: float = d[4] * squash * 70.0 * wave
+		var c: Vector2 = d[1]
+		var r: float = d[2]
+		var way: Vector2 = d[3]
+		for i in _verts.size():
+			var off := _verts[i] - c
+			var near := off.length_squared()
+			if near < r * r:
+				var f := 1.0 - sqrt(near) / r
+				f *= f
+				_skin[i] += (way + off.normalized() * 0.5) * amp * f
 
 
 ## Leva um ponto do rosto junto com a cabeça.

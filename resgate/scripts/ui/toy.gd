@@ -9,6 +9,7 @@ var frame := Rect2() ## parte do desenho que precisa caber na tela
 var back: Texture2D
 var tint := Color.WHITE
 var closed := false
+var squeeze := 1.0 ## largura do boneco, para a virada
 var say_top := 0.1 ## a fala não sobe além disto (fração da tela)
 
 var _item := Sprite2D.new() ## mão, taco, travesseiro...
@@ -51,16 +52,18 @@ func area() -> Rect2:
 func _fit() -> void:
 	var a := area()
 	_zoom = minf(a.size.x / frame.size.x, a.size.y / frame.size.y)
-	doll.scale = Vector2(_zoom, _zoom)
-	doll.position = a.get_center() - frame.get_center() * _zoom + Vector2(sin(_t * 91.0), cos(_t * 77.0)) * _jolt
+	doll.scale = Vector2(_zoom * squeeze, _zoom)
+	doll.squash = Game.squash
+	doll.sway = Game.sway
+	doll.position = a.get_center() - frame.get_center() * doll.scale + Vector2(sin(_t * 91.0), cos(_t * 77.0)) * _jolt
 
 
 func to_art(screen: Vector2) -> Vector2:
-	return (screen - doll.position) / _zoom
+	return (screen - doll.position) / doll.scale
 
 
 func to_screen(art: Vector2) -> Vector2:
-	return doll.position + art * _zoom
+	return doll.position + art * doll.scale
 
 
 # --- Toque: soltar rápido e no lugar é toque; mover é arrastar ---
@@ -174,6 +177,24 @@ func _draw() -> void:
 	draw_rect(side, Color(0.05, 0.03, 0.13, 0.6))
 
 
+## Força do próximo golpe: o medidor sobe e desce sozinho; acertar o alto é o tapa forte.
+func power() -> float:
+	return 0.12 + 0.88 * (0.5 - 0.5 * cos(_t * 3.4))
+
+
+func shows_power() -> bool:
+	return true
+
+
+## Amassa a pele no ponto do golpe e empurra a articulação, os dois pela força.
+func smack(i: int, dir: Vector2, force: float, radius := 130.0) -> void:
+	doll.dent(i, doll.pos[i], dir, force, radius)
+	doll.kick(i, dir.normalized() * (10.0 + 50.0 * force))
+	_jolt = 3.0 + 14.0 * force
+	if force > 0.85:
+		word("NO TALO!", to_screen(doll.pos[i]) + Vector2(0, 70), Color("ff5d8f"))
+
+
 ## Barra no alto, desenhada pela camada de cima.
 func bar() -> Array: # [texto, 0..1, cor]
 	return []
@@ -217,4 +238,14 @@ class Top extends Control:
 			draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(b[1], 0.0, 1.0), r.size.y)), b[2])
 			draw_string_outline(toy._font, r.position + Vector2(10, 21), b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, Color("08070a"))
 			draw_string(toy._font, r.position + Vector2(10, 21), b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22)
+		if toy.shows_power(): # medidor de força, de pé, na beira da área
+			var a := toy.area()
+			var p := toy.power()
+			var m := Rect2(a.end.x - 34.0, a.position.y + 90.0, 22.0, minf(300.0, a.size.y * 0.5))
+			draw_rect(m.grow(5), Color("08070a"))
+			draw_rect(m, Color("2b2346"))
+			draw_rect(Rect2(m.position.x, m.end.y - m.size.y * p, m.size.x, m.size.y * p), Color("ffe24d").lerp(Color("ff3f74"), p))
+			draw_rect(Rect2(m.position.x - 4.0, m.position.y + m.size.y * 0.15, m.size.x + 8.0, 3.0), Color.WHITE)
+			draw_string_outline(toy._font, Vector2(m.position.x - 52.0, m.end.y + 30.0), "FORÇA", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, Color("08070a"))
+			draw_string(toy._font, Vector2(m.position.x - 52.0, m.end.y + 30.0), "FORÇA", HORIZONTAL_ALIGNMENT_LEFT, -1, 22)
 		toy.on_top(self)

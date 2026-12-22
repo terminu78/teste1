@@ -445,13 +445,13 @@ func _ending(good: bool) -> void:
 	hud.clear_toast()
 	Sfx.music("sonho" if good else "fim")
 	var cut := Cutscene.new()
-	cut.setup("final_bom.jpg" if good else "final_ruim.jpg", Vector2(640, 420) if good else Vector2(380, 780))
+	cut.setup("final_bom.jpg" if good else "final_ruim.jpg", Vector2(430, 330) if good else Vector2(480, 300))
 	_show_scene(cut)
 	await cut.finished
 	if _scene != cut:
 		return
 	if good:
-		_scene_menu("FINAL BOM", "Quinze refris, um namorado\ne nenhum casaco.\nAgora cada sabor tem nome.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
+		_scene_menu("FINAL BOM", "Quinze refris, um namorado\ne uma foto para a geladeira.\nAgora cada sabor tem nome.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
 			[["home", "Ir para casa"], ["title", "Menu"]])
 	else:
 		_scene_menu("FINAL RUIM", "Ela dormiu. Ele foi ao set\nde seis horas. Inteiro.\nOs refris esquentaram.", [["start", "Tentar de novo"], ["title", "Menu"]])
@@ -612,7 +612,7 @@ func _smash(who: Fallen) -> void:
 
 
 func _smash_menu() -> void:
-	_scene_menu("SMASH!", "Toque nela para bater.\nArraste para sacudir.\nEncha o JUÍZO e ela acorda.", [["mini:luva", "Mão"], ["mini:taco", "Taco"], ["mini:sair", "Deixar quieta"]])
+	_scene_menu("SMASH!", "Toque nela para bater; arraste para sacudir.\nO medidor FORÇA sobe e desce: bata no alto.", [["mini:luva", "Mão"], ["mini:taco", "Taco"]] + _feel_options() + [["mini:sair", "Deixar quieta"]])
 
 
 ## Minigame por cima da fase, que fica congelada e escondida.
@@ -671,7 +671,7 @@ func _home_menu(id: String, slot: int) -> void:
 	if id == "quarto":
 		var toy := Cuddle.new()
 		_open_mini(toy, "sonho")
-		toy.menu_changed.connect(_cuddle_menu.bind("mini:refri"))
+		toy.menu_changed.connect(func() -> void: _cuddle_menu(hud.focused_id()))
 		toy.loved.connect(_on_loved)
 		_cuddle_menu()
 		return
@@ -736,6 +736,10 @@ func _close_home_menu() -> void:
 
 
 func _on_home_choice(id: String, what: String, slot: int) -> void:
+	if id == "ajuste":
+		Game.set(what, clampf(slot / 20.0, 0.0, 1.0))
+		Game.save_soon()
+		return
 	if id == "mini":
 		_on_mini_choice(what)
 		return
@@ -783,6 +787,8 @@ func _on_mini_choice(what: String) -> void:
 			_close_mini()
 	elif _scene is Smash:
 		(_scene as Smash).hit(-1, what)
+	elif what == "virar":
+		(_scene as Cuddle).turn()
 	elif what == "refri":
 		(_scene as Cuddle).drink()
 	else:
@@ -798,8 +804,15 @@ func _cuddle_menu(focus := "") -> void:
 	for b in Game.SODA_TOTAL:
 		left += Game.sodas >> b & ~(Game.given >> b) & 1
 	options.append(["mini:refri", "Dar refri (%d)" % left, null, left == 0])
+	options.append(["mini:virar", "Virar de frente" if _scene is Cuddle and (_scene as Cuddle).back_on else "Virar de costas"])
+	options.append_array(_feel_options())
 	options.append(["mini:sair", "Sair"])
-	_scene_menu("DENGO", "Você é o namorado. Faça o que ela pede.\nDá para fazer carinho e puxar com o dedo.", options, focus)
+	_scene_menu("DENGO", "Você é o namorado. Faça o que ela pede.", options, focus)
+
+
+## Barras deslizantes: amassado e balanço dos golpes.
+func _feel_options() -> Array:
+	return [["ajuste:squash", "Distorção", null, false, "squash"], ["ajuste:sway", "Balanço", null, false, "sway"]]
 
 
 func _on_loved() -> void:

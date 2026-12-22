@@ -173,6 +173,17 @@ func _make_theme() -> void:
 	_theme.set_stylebox("focus", "Button", _style(Color(0, 0, 0, 0), Color("ffe24d")))
 	_theme.set_color("font_color", "Button", Color.WHITE)
 	_theme.set_stylebox("panel", "PanelContainer", _style(Color("171033"), Color("ff5d8f"), 4, 20))
+	_theme.set_stylebox("slider", "HSlider", _style(Color("2b2346"), ink, 4, 5))
+	_theme.set_stylebox("grabber_area", "HSlider", _style(Color("ff3f74"), ink, 4, 5))
+	_theme.set_stylebox("grabber_area_highlight", "HSlider", _style(Color("ff6f98"), ink, 4, 5))
+	_theme.set_stylebox("focus", "HSlider", _style(Color(0, 0, 0, 0), Color("ffe24d"), 3, 0))
+	for k: String in ["grabber", "grabber_highlight"]:
+		var dot := Image.create_empty(30, 30, false, Image.FORMAT_RGBA8)
+		for y in 30:
+			for x in 30:
+				var r := Vector2(x - 14.5, y - 14.5).length()
+				dot.set_pixel(x, y, Color("08070a") if r > 11.0 and r < 14.5 else (Color("ffe24d") if k == "grabber_highlight" else Color.WHITE) if r <= 11.0 else Color(0, 0, 0, 0))
+		_theme.set_icon(k, "HSlider", ImageTexture.create_from_image(dot))
 	_theme.set_stylebox("background", "ProgressBar", _style(Color("2b2346"), ink, 4, 0))
 	_theme.set_stylebox("fill", "ProgressBar", _style(Color("ff3f74"), ink, 4, 0))
 
@@ -378,6 +389,12 @@ func close_menu() -> void:
 
 
 ## Menu centralizado. options: [[id, texto], ...]; note aparece embaixo.
+## Opção com o foco agora, para reabrir o menu no mesmo lugar.
+func focused_id() -> String:
+	var f := get_viewport().gui_get_focus_owner()
+	return f.get_meta("id", "") if f != null else ""
+
+
 func open_menu(title: String, note: String, options: Array, area := Rect2(0, 0, 1, 1), dim := 0.6, focus := "") -> void:
 	close_menu()
 	touch.visible = false
@@ -414,8 +431,26 @@ func open_menu(title: String, note: String, options: Array, area := Rect2(0, 0, 
 		grid.add_theme_constant_override("v_separation", 8)
 		col.add_child(grid)
 		list = grid
-	var first: Button
-	for o: Array in options: # [id, texto, desenho opcional, desligado opcional]
+	var first: Control
+	for o: Array in options: # [id, texto, desenho opcional, desligado opcional, campo de Game para barra deslizante]
+		if o.size() > 4:
+			var box := VBoxContainer.new()
+			box.theme = _theme
+			box.custom_minimum_size = Vector2(340, 58) if not many else Vector2(252, 56)
+			box.add_theme_constant_override("separation", 0)
+			box.add_child(_label(o[1], 18, Color("e9e4ff")))
+			var bar := HSlider.new()
+			bar.set_meta("id", o[0])
+			bar.max_value = 20
+			bar.step = 1
+			bar.value = roundf(Game.get(o[4]) * 20.0)
+			bar.custom_minimum_size = Vector2(box.custom_minimum_size.x, 30)
+			bar.value_changed.connect(func(v: float) -> void: choice.emit("%s:%d" % [o[0], int(v)]))
+			box.add_child(bar)
+			list.add_child(box)
+			if o[0] == focus:
+				first = bar
+			continue
 		var b := Button.new()
 		b.text = o[1]
 		b.custom_minimum_size = Vector2(340, 58) if not many else Vector2(252, 56)
@@ -428,6 +463,7 @@ func open_menu(title: String, note: String, options: Array, area := Rect2(0, 0, 
 		if o.size() > 3 and o[3]:
 			b.modulate = Color(0.55, 0.52, 0.7)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.set_meta("id", o[0])
 		b.pressed.connect(func() -> void:
 			Sfx.play("click")
 			choice.emit(o[0]))

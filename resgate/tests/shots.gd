@@ -14,6 +14,17 @@ func _ready() -> void:
 		await _fim(m)
 		get_tree().quit()
 		return
+	if OS.has_environment("SO_FINAIS"):
+		for good: bool in [true, false]:
+			m._ending(good)
+			await _snap("e_%s" % good, 160)
+		Game.new_run()
+		Game.phase = 0
+		m.start_level()
+		m.level.player.global_position = m.level.boyfriend.global_position - Vector2(260, 0)
+		await _snap("e_fase", 60)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_CASA"):
 		await _casa(m)
 		get_tree().quit()
@@ -185,8 +196,9 @@ func _casa(m: Node) -> void:
 		if f is Fallen:
 			m._smash(f)
 	await _snap("k_e", 40)
+	m._scene._t = PI / 3.4
 	m._on_choice("mini:taco")
-	await _snap("k_f", 9)
+	await _snap("k_f", 12)
 	for i in 14:
 		m._on_choice("mini:taco")
 		await frames(28)
@@ -233,6 +245,22 @@ func _casa(m: Node) -> void:
 		await _snap("k_n_" + id, 12)
 		await frames(40)
 	await _snap("k_o", 20)
+	await frames(240)
+	c._t = PI / 3.4
+	c._busy = 0.0
+	c.do("tapa")
+	await _snap("k_q0", 3)
+	await _snap("k_q1", 5)
+	await _snap("k_q2", 3)
+	c._busy = 0.0
+	c.turn()
+	await _snap("k_r1", 8)
+	await _snap("k_r2", 40)
+	c._t = PI / 3.4
+	c._busy = 0.0
+	c.do("travesseiro")
+	await _snap("k_r3", 13)
+	await _snap("k_r4", 60)
 	get_window().size = Vector2i(540, 960)
 	await _snap("k_p", 200)
 
