@@ -1,5 +1,6 @@
 extends Node
 ## godot --headless --path . --fixed-fps 60 res://tests/tests.tscn
+## PARTE=combate, fisica ou robo roda só um pedaço; tests/tudo.sh roda os três juntos.
 
 var _fails := 0
 var _main: Node
@@ -14,11 +15,17 @@ func check(ok: bool, what: String) -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	seed(11)
-	_save_tests()
+	var part := OS.get_environment("PARTE")
+	if part in ["", "combate"]:
+		_save_tests()
 	_main = load("res://scenes/main.tscn").instantiate()
 	add_child(_main)
-	await _combat_tests()
-	await _playthrough()
+	if part in ["", "combate"]:
+		await _combat_tests()
+	if part in ["", "fisica"]:
+		await _physics()
+	if part in ["", "robo"]:
+		await _playthrough()
 	print("\n%d falha(s)" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)
 
@@ -176,6 +183,155 @@ func _combat_tests() -> void:
 	check(not get_tree().paused, "retoma")
 
 
+func _physics() -> void:
+	Game.new_run()
+	_main.start_level()
+	await frames(3)
+	var lv: Level = _main.level
+	var p := lv.player
+	var ramp := lv.ramps[0]
+	var base := ramp.position
+	var chute: Node = lv.get_children().filter(func(n: Node) -> bool: return n is RockChute)[0]
+	chute.set_physics_process(false)
+	# --- pedra na ladeira
+	p.global_position = base - Vector2(200, 0)
+	var rock := lv.spawn("pedra", base + Vector2(330, -215), Vector2(-60, 0))
+	await frames(70)
+	check(is_instance_valid(rock) and rock.global_position.x < base.x + 60 and absf(rock.rotation) > 2.0, "pedra desce a ladeira rolando")
+	for i in 80:
+		await frames(1)
+		if p.hp < 5:
+			break
+	check(p.hp == 4, "pedra em movimento fere")
+	if is_instance_valid(rock):
+		rock.remove()
+	await frames(90)
+	p.hp = 5
+	var calm := lv.spawn("pedra", p.global_position + Vector2(48, -35), Vector2.ZERO)
+	await frames(25)
+	check(p.hp == 5, "pedra parada não fere")
+	calm.shatter()
+	await frames(100)
+	check(lv.count_props("lasca") == 0 and lv.count_props("pedra") == 0, "lascas e pedras somem sozinhas")
+	# --- ladeira
+	p.global_position = base + Vector2(330, -190)
+	await frames(10)
+	check(p.is_on_floor(), "fica em pé na ladeira")
+	Input.action_press("down")
+	await frames(35)
+	check(p.velocity.x < -380.0, "espacate desliza ladeira abaixo")
+	Input.action_release("down")
+	# --- caixote
+	var crates := lv.props.filter(func(q: Prop) -> bool: return q.kind == "caixote")
+	crates.sort_custom(func(a: Prop, b: Prop) -> bool: return a.position.x < b.position.x)
+	var crate: Prop = crates[0]
+	var x0 := crate.global_position.x
+	p.global_position = crate.global_position + Vector2(-90, 36)
+	p.velocity = Vector2.ZERO
+	Input.action_press("right")
+	await frames(50)
+	Input.action_release("right")
+	check(crate.global_position.x > x0 + 50 and p.global_position.x < crate.global_position.x - 40, "empurra o caixote sem atravessar")
+	await frames(20)
+	p.global_position = crate.global_position + Vector2(0, -60)
+	p.velocity = Vector2.ZERO
+	await frames(25)
+	check(p.is_on_floor() and p.global_position.y < crate.global_position.y - 30, "sobe no caixote")
+	Input.action_press("jump")
+	await frames(24)
+	Input.action_release("jump")
+	check(p.global_position.y < 7 * 64, "do caixote alcança o café do alto")
+	await frames(60)
+	p.global_position = crate.global_position + Vector2(-75, 36)
+	p.facing = 1.0
+	p.coffee = 0
+	await frames(3)
+	await tap("attack")
+	await frames(4)
+	check(crate.linear_velocity.x > 200.0 and p.coffee == 0, "bolsada lança o caixote e não rende café")
+	var home := crate._home
+	crate.move_to(Vector2(base.x - 480, lv.bottom + 100)) # dentro do buraco
+	await frames(40)
+	check(crate.global_position.distance_to(home) < 20, "caixote caído volta ao lugar")
+	# --- bola do gato
+	var cat: Enemy = lv.targets.filter(func(t: Node) -> bool: return t is Cat)[0]
+	p.god = true
+	p.global_position = cat.global_position + Vector2(-260, 128)
+	var ball: Prop = null
+	for i in 200:
+		await frames(1)
+		var found := lv.props.filter(func(q: Prop) -> bool: return q.kind == "bola")
+		if not found.is_empty():
+			ball = found[0]
+			break
+	check(ball != null, "gato arremessa a bola")
+	var bounces := 0
+	var vy := 0.0
+	for i in 110:
+		await frames(1)
+		if not is_instance_valid(ball):
+			break
+		if vy > 100.0 and ball.linear_velocity.y < -100.0:
+			bounces += 1
+		vy = ball.linear_velocity.y
+	check(bounces >= 2, "bola quica (%d vezes)" % bounces)
+	cat.set_physics_process(false)
+	for q: Prop in lv.props.duplicate():
+		if q.kind == "bola":
+			q.remove()
+	cat.hp = 3
+	p.global_position = cat.global_position + Vector2(-230, 0)
+	ball = lv.spawn("bola", p.global_position + Vector2(60, -70), Vector2(-100, 0))
+	p.facing = 1.0
+	await tap("attack")
+	await frames(25)
+	check(cat.hp == 1, "bola devolvida tira 2 do gato")
+	# --- bola de demolição
+	var wreck: WreckingBall = lv.targets.filter(func(t: Node) -> bool: return t is WreckingBall)[0]
+	var floor_y := base.y
+	p.god = false
+	p._inv = 0.0
+	p.hp = 5
+	p.global_position = Vector2(wreck.global_position.x, floor_y)
+	Input.action_press("down")
+	await frames(200)
+	check(p.hp == 5, "espacate escapa da bola de demolição")
+	Input.action_release("down")
+	var top := 0.0
+	for i in 260:
+		await frames(1)
+		top = maxf(top, absf(wreck.angle))
+	check(p.hp < 5, "em pé, a bola de demolição acerta")
+	check(top > 0.8 and top < 1.15, "o balanço se mantém (%.2f)" % top)
+	# --- globo do chefe
+	var boss := lv.boss
+	p.god = true
+	p.global_position = Vector2(lv._gate_x + 200, floor_y)
+	await frames(5)
+	boss.set("_shots", 2)
+	boss.sprite.play("throw")
+	boss.call("_go", Boss.THROW, 0.7)
+	await frames(40)
+	check(lv.count_props("globo") == 1, "chefe arremessa um globo que quica")
+	var life := boss.hp
+	var disco: Prop = lv.props.filter(func(q: Prop) -> bool: return q.kind == "globo")[0]
+	disco.move_to(boss.global_position + Vector2(-190, -90))
+	disco.take_hit(Vector2.RIGHT)
+	await frames(20)
+	check(boss.hp == life - 2, "globo devolvido fere o chefe")
+	# --- piano
+	var piano: Prop = lv.props.filter(func(q: Prop) -> bool: return q.kind == "piano")[0]
+	var rat: Enemy = null
+	for t in lv.targets:
+		if t is Rat and absf(t.global_position.x - piano.global_position.x) < 400:
+			rat = t
+	rat.set_physics_process(false)
+	rat.position.x = piano.position.x
+	piano.take_hit(Vector2.UP)
+	await frames(60)
+	check(not is_instance_valid(rat) and not is_instance_valid(piano), "piano esmaga o rato e se despedaça")
+
+
 ## Robô simples: prova que a fase pode ser concluída do início ao resgate.
 func _playthrough() -> void:
 	Game.new_run()
@@ -276,7 +432,7 @@ func _playthrough() -> void:
 			var wall := lv.is_solid(f + Vector2(60, -20))
 			var spike := lv.cell(floori((f.x + 58) / 64), floori((f.y - 20) / 64)) == "^"
 			var ledge := not lv.is_solid(f + Vector2(0, 6)) # placas e toldos
-			if edge or wall or spike or ledge:
+			if edge or wall or spike or ledge or p.is_on_wall():
 				Input.action_press("jump")
 				hold = 26
 		elif not Input.is_action_pressed("dash") and p.velocity.y > 150.0 and not lv.is_solid(f + Vector2(0, 90)) and p._can_dash and lv.cell(floori(f.x / 64) + 1, 13) != "X":

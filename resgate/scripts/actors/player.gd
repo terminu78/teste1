@@ -31,6 +31,8 @@ const DASH_HIT := 0.2 ## golpe dourado: bolsada durante o dash
 const DASH_HIT_POWER := 2
 const DASH_GRACE := 0.4 ## proteção depois de acertar o golpe dourado, para sair de cima do inimigo
 const SLIDE := 1300.0 ## atrito ao entrar no espacate correndo
+const SLOPE_SLIDE := 1500.0 ## espacate ladeira abaixo ganha velocidade
+const MAX_SLIDE := 640.0
 const WEAK_HP := 2 ## daqui para baixo, expressão de dor
 const POGO := 820.0
 const HEAL_TIME := 0.55
@@ -65,6 +67,7 @@ var _inv := 0.0
 var _drop := 0.0
 var _dash_hit := 0.0
 var _grace := 0.0
+var _pushing := 0.0 ## empurrando caixote
 var _land := 0.0
 var _fall_speed := 0.0
 var _safe := Vector2.ZERO
@@ -78,7 +81,7 @@ var _slash: AnimatedSprite2D
 
 func _ready() -> void:
 	collision_layer = 4
-	collision_mask = 1 | 2 # 1: sólido, 2: plataformas atravessáveis
+	collision_mask = 1 | 2 | Prop.CRATE_LAYER # 1: sólido, 2: plataformas atravessáveis, 8: caixotes
 	floor_snap_length = 8.0
 	z_index = 5
 	var shape := CollisionShape2D.new()
@@ -165,6 +168,7 @@ func _tick(delta: float) -> void:
 	_hurt -= delta
 	_inv -= delta
 	_land -= delta
+	_pushing -= delta
 	_dash_hit -= delta
 	_grace -= delta
 	if is_on_floor():
@@ -233,12 +237,16 @@ func _move(x: float, delta: float) -> void:
 		var top := WALK if absf(x) < WALK_TILT or Input.is_action_pressed("walk") else SPEED
 		if not is_on_floor():
 			top = SPEED # no ar, sempre controle total
+		if is_on_floor(): # subida pesa, descida embala
+			top *= 1.0 + get_floor_normal().x * signf(x) * 0.35
 		x = signf(x)
 		if _attack <= 0.0:
 			facing = x
 		velocity.x = move_toward(velocity.x, x * top, (ACCEL if is_on_floor() else AIR_ACCEL) * delta)
 	elif _hurt <= 0.0:
 		velocity.x = move_toward(velocity.x, 0.0, ((SLIDE if crouching else FRICTION) if is_on_floor() else AIR_ACCEL) * delta)
+	if crouching and absf(get_floor_normal().x) > 0.1:
+		velocity.x = clampf(velocity.x + get_floor_normal().x * (SLOPE_SLIDE + SLIDE / absf(get_floor_normal().x)) * delta, -MAX_SLIDE, MAX_SLIDE)
 	velocity.y = minf(velocity.y + (GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN) * delta, MAX_FALL)
 
 
@@ -306,8 +314,9 @@ func _strike() -> void:
 		if _dash_hit > 0.0:
 			_grace = _dash + DASH_GRACE
 		bounced = true
-		coffee = mini(coffee + 1, MAX_COFFEE)
-		changed.emit()
+		if t is Enemy or t is Projectile: # bater em caixote não rende café
+			coffee = mini(coffee + 1, MAX_COFFEE)
+			changed.emit()
 		level.effect("hit", area.get_center().lerp((t.call("hit_rect") as Rect2).get_center(), 0.6))
 		Sfx.play("hit")
 		level.hit_stop(0.05)
@@ -322,9 +331,33 @@ func _strike() -> void:
 		_attack = 0.0
 
 
+## Peso e força dela sobre os objetos soltos.
+func _push_props() -> void:
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var p := hit.get_collider() as Prop
+		if p == null:
+			continue
+		var n := hit.get_normal()
+		if absf(n.x) > 0.7 and is_on_floor():
+			p.push(-n.x)
+			velocity.x = -n.x * Prop.PUSH
+			_pushing = 0.1
+		elif n.y < -0.7 and _fall_speed > 300.0:
+			p.apply_central_impulse(Vector2(0, _fall_speed * 0.6))
+
+
 func _after_move(delta: float) -> void:
+	_push_props()
+	# em ladeira a caixa de colisão toca só pela quina: encosta e inclina o desenho
+	var slope := get_floor_normal().x if is_on_floor() else 0.0
+	_sprite.position.y = lerpf(_sprite.position.y, absf(slope) * 21.0, 0.35)
+	_sprite.rotation = lerp_angle(_sprite.rotation, asin(slope) * (1.0 if crouching else 0.35), 0.25)
 	if is_on_floor() and not _was_floor:
 		Sfx.play("land")
+		var base := get_last_slide_collision()
+		if base != null and base.get_collider() is Gondola:
+			(base.get_collider() as Gondola).weigh(_fall_speed)
 		if _fall_speed > HARD_FALL:
 			_land = LAND_TIME
 	_was_floor = is_on_floor()
@@ -358,12 +391,15 @@ func _fall_back(cause: String) -> void:
 
 
 ## Dano de inimigos. Dash atravessa ileso.
-func hurt(from: Vector2, cause: String) -> void:
+## momentum: velocidade de quem bateu; parte dela passa para a heroína.
+func hurt(from: Vector2, cause: String, momentum := Vector2.ZERO) -> void:
 	if locked or _dash > 0.0 or _inv > 0.0 or _grace > 0.0 or dead:
 		return
 	if _damage(cause, false):
 		_hurt = 0.22
 		velocity = Vector2(signf(global_position.x - from.x + 0.01) * 420.0, -430.0)
+		if momentum != Vector2.ZERO:
+			velocity.x = signf(momentum.x + 0.01) * clampf(absf(momentum.x) * 0.9, 260.0, 720.0)
 		level.hit_stop(0.09)
 
 
@@ -431,7 +467,7 @@ func _animate(x: float) -> void:
 	elif not is_on_floor():
 		anim = "jump" if velocity.y < 120.0 else "fall"
 	elif absf(x) > 0.25 and absf(velocity.x) > 20.0:
-		anim = "walk" if absf(velocity.x) <= WALK + 5.0 and (absf(x) < WALK_TILT or Input.is_action_pressed("walk")) else "run"
+		anim = "walk" if _pushing > 0.0 or absf(velocity.x) <= WALK + 5.0 and (absf(x) < WALK_TILT or Input.is_action_pressed("walk")) else "run"
 	elif _land > 0.0:
 		anim = "land"
 	elif looking > 0.0:

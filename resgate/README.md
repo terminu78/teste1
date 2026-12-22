@@ -54,7 +54,9 @@ Rodar `build_heroina.cjs` sobrescreve poses trocadas à mão.
 | `r` rato | `p` pombo | `l` lixeira | `B` chefe |
 | `P` início | `C` poste (salva e cura) | `D` porta da arena (20 blocos) | `N` namorado |
 
-`1` a `7` são as placas de dica (`scripts/world/hint.gd`).
+`R` é a base de uma ladeira (6 de largura por 3 de altura, sobe para a direita), `K` caçamba de
+pedras, `k` caixote, `b` gato cestinha, `O` bola de demolição, `H` piano pendurado.
+`1` a `9` são as placas de dica (`scripts/world/hint.gd`).
 O pulo alcança 3 blocos de altura e 4 de distância; com dash, cerca de 6.
 A sensação do movimento se ajusta nas constantes no topo de `scripts/actors/player.gd`.
 
@@ -75,3 +77,27 @@ exige o SDK e uma chave de assinatura, que nunca deve entrar no repositório.
   fora da tela, contato por retângulos, blocos vizinhos fundidos em uma só colisão.
 - **Save:** JSON com versão, SHA-256, gravação atômica, cópia `.bak` e limites por campo.
   Detecta corrupção e edição casual; não impede trapaça de quem estiver decidido.
+
+## Física
+
+Pedras, bolas, globos, caixotes, pianos e lascas são `RigidBody2D` do motor
+(`scripts/world/prop.gd`). Peso, quique, atrito e dano de cada um ficam na tabela `KINDS`.
+A heroína continua com controle direto, para responder na hora, mas troca força com o mundo:
+empurra e sobe em caixotes, é lançada conforme a velocidade do que a acerta, perde ritmo na
+subida, embala na descida e desliza de espacate na ladeira.
+
+| Armadilha | Como passar | Como usar a favor |
+|---|---|---|
+| Pedra que rola | pular ou dash | a bolsada devolve; o golpe dourado quebra |
+| Bola do gato, globo do chefe | pular, dash ou espacate | a bolsada devolve e tira 2 |
+| Bola de demolição | espacate ou dash | a bolsada muda o balanço contra os inimigos |
+| Piano pendurado | correr quando a corda ranger | a bolsada derruba em cima dos inimigos |
+
+Testes em paralelo: `tests/tudo.sh`.
+
+## Arte enviada em folha
+
+`tools/recorta_folha.py` corta `art_source/inimigos_grande.png` nos quadros do chefe, da lixeira,
+do namorado, do rastro, do vapor e da cidade ao fundo. Os golpes que não vieram na folha
+(parado, preparo, pancada e tonto) são montados a partir dos quadros dela.
+`tools/build_fisica.cjs` desenha o gato e as peças de física.

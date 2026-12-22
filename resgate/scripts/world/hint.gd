@@ -9,6 +9,8 @@ const TEXTS := {
 	4: ["DASH: K, C ou Shift. Atravessa golpes\nDASH + BOLSADA: golpe dourado", "DASH: botão verde. Atravessa golpes\nVERDE + ROSA: golpe dourado"],
 	5: ["No ar, baixo + bolsada\nquica até em espinhos", "No ar, alavanca para baixo\n+ rosa: quica em espinhos"],
 	7: ["ESPACATE: segure S ou seta para baixo\nPombo mergulhando? Passa por cima", "ESPACATE: alavanca para baixo\nPombo mergulhando? Passa por cima"],
+	8: ["PEDRAS: pule, passe com o dash\nou rebata com a bolsa", "PEDRAS: pule, passe com o dash\nou rebata com a bolsa"],
+	9: ["CAIXOTE: empurre e suba\nBOLA: a bolsada devolve", "CAIXOTE: empurre e suba\nBOLA: a bolsada devolve"],
 	6: ["CAFÉ: L ou V recupera vida\nBater enche o copo", "CAFÉ: botão amarelo cura\nBater enche o copo"],
 }
 

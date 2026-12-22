@@ -14,6 +14,8 @@ const CHUNK := 16
 
 var player: Player
 var targets: Array[Node2D] = [] ## tudo que a bolsa acerta
+var props: Array[Prop] = [] ## objetos com física
+var ramps: Array[Ramp] = []
 var bottom := 0.0
 var width := 0
 var height := 0
@@ -48,6 +50,13 @@ func build(text: String) -> void:
 		var chunk := LevelChunk.new()
 		chunk.setup(self, c, mini(c + CHUNK, width))
 		add_child(chunk)
+	for y in height:
+		for x in width:
+			if cell(x, y) == "R":
+				var ramp := Ramp.new()
+				ramp.position = Vector2(x * T, (y + 1) * T)
+				add_child(ramp)
+				ramps.append(ramp)
 	for i in 14:
 		var p := Projectile.new()
 		p.level = self
@@ -78,7 +87,12 @@ func build(text: String) -> void:
 				"D": _gate_x = foot.x
 				"B": boss = _enemy(Boss.new(), foot) as Boss
 				"N": _boyfriend(foot)
-				"1", "2", "3", "4", "5", "6", "7": _hint(int(cell(x, y)), foot)
+				"b": _enemy(Cat.new(), foot)
+				"k": spawn("caixote", foot - Vector2(0, 36), Vector2.ZERO)
+				"O": _place(WreckingBall.new(), foot)
+				"K": _place(RockChute.new(), foot)
+				"H": _place(HangingPiano.new(), foot)
+				"1", "2", "3", "4", "5", "6", "7", "8", "9": _hint(int(cell(x, y)), foot)
 	player = Player.new()
 	player.level = self
 	player.position = start if Game.checkpoint < 0 or Game.checkpoint >= checkpoints.size() else checkpoints[Game.checkpoint]
@@ -108,7 +122,14 @@ func cell(x: int, y: int) -> String:
 
 
 func is_solid(p: Vector2) -> bool:
-	return cell(floori(p.x / T), floori(p.y / T)) == "#"
+	return cell(floori(p.x / T), floori(p.y / T)) == "#" or _on_ramp(p)
+
+
+func _on_ramp(p: Vector2) -> bool:
+	for r in ramps:
+		if r.inside(p):
+			return true
+	return false
 
 
 ## Tem chão embaixo, está livre e sem espinho?
@@ -152,6 +173,31 @@ func shoot(at: Vector2, v: Vector2, kind: String) -> void:
 		if not p.active:
 			p.launch(at, v, kind)
 			return
+
+
+## Cria um objeto com física. Lascas são só enfeite e param de surgir se houver muita coisa solta.
+func spawn(kind: String, at: Vector2, v: Vector2) -> Prop:
+	if kind == "lasca" and props.size() > 24:
+		return null
+	var p := Prop.new()
+	p.level = self
+	p.kind = kind
+	p.position = at
+	p.linear_velocity = v
+	p.angular_velocity = v.x * 0.02
+	add_child(p)
+	props.append(p)
+	if kind != "lasca":
+		targets.append(p)
+	return p
+
+
+func count_props(kind: String) -> int:
+	var n := 0
+	for p in props:
+		if p.kind == kind:
+			n += 1
+	return n
 
 
 func shake(power: float) -> void:
@@ -260,6 +306,10 @@ func _end_fight() -> void:
 	_fight = false
 	for p in _pool:
 		p.stop()
+	for p: Prop in props.duplicate():
+		if p.kind == "globo":
+			effect("poof", p.global_position)
+			p.remove()
 	for g in _gates:
 		effect("poof", g.global_position - Vector2(0, 80))
 		g.queue_free()

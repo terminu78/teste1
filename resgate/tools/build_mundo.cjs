@@ -160,4 +160,6 @@ function skyline(w, h, minH, maxH, col, win, winP, signs = []) {
   await layer('longe', skyline(1600, 620, 180, 430, '#5b2f86', ['#b45c9c', '#f0a37a'], .22));
   await layer('perto', skyline(1600, 620, 120, 380, '#33205f', ['#ffcf73', '#6f4aa8', '#58d6d0'], .3, [0, ['PASTEL', '#ffd35c'], 0, 0, ['KARAOKÊ', '#ff5d8f'], 0, ['XEROX', '#4de3dc'], 0, ['PADARIA', '#ffb13d'], 0, ['BREGA 24H', '#c98bff']]));
   const j = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {}; fs.writeFileSync(f, JSON.stringify({ ...j, ...out }, null, 1)); await R.close();
+  // a folha enviada substitui chefe, lixeira, namorado, rastro, vapor e cidade
+  require('child_process').execFileSync('python3', [path.join(__dirname, 'recorta_folha.py')], { stdio: 'inherit' });
 })();

@@ -443,7 +443,7 @@
    "ch": 340,
    "cols": 4,
    "n": 4,
-   "fps": 5,
+   "fps": 6,
    "loop": true
   },
   "livre": {
@@ -495,6 +495,24 @@
    "n": 2,
    "fps": 12,
    "loop": true
+  }
+ },
+ "gato": {
+  "idle": {
+   "cw": 220,
+   "ch": 240,
+   "cols": 6,
+   "n": 6,
+   "fps": 11,
+   "loop": true
+  },
+  "throw": {
+   "cw": 220,
+   "ch": 240,
+   "cols": 4,
+   "n": 4,
+   "fps": 9,
+   "loop": false
   }
  }
 }

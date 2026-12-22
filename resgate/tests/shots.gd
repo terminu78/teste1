@@ -6,6 +6,10 @@ func _ready() -> void:
 	add_child(m)
 	Game.checkpoint = -1
 	await _snap("menu", 20)
+	if OS.has_environment("SO_FISICA"):
+		await _fisica(m)
+		get_tree().quit()
+		return
 	m.start_level()
 	var q: Player = m.level.player
 	Input.action_press("right", 0.45)
@@ -66,7 +70,7 @@ func _ready() -> void:
 		Game.touch_changed.emit()
 	m.start_level()
 	m.level.player.god = true
-	m.level.player.position = Vector2(164 * 64, 14 * 64)
+	m.level.player.position = Vector2(m.level._gate_x + 120, 14 * 64)
 	m.level.snap_camera()
 	await _snap("chefe_fala", 90)
 	for i in 4:
@@ -78,13 +82,45 @@ func _ready() -> void:
 	await _snap("golpe", 6)
 	Input.action_release("attack")
 	m.level.boss.die()
-	m.level.player.position = Vector2(187 * 64, 14 * 64)
+	m.level.player.position = m.level.boyfriend.position - Vector2(80, 0)
 	await _snap("resgate", 60)
 	for i in 5:
 		m.hud.advanced.emit()
 		await get_tree().process_frame
 	await _snap("fim", 20)
 	get_tree().quit()
+
+
+func _fisica(m: Node) -> void:
+	m.start_level()
+	var lv: Level = m.level
+	var p := lv.player
+	p.god = true
+	var b := lv.ramps[0].position
+	var stops := {"f_ladeira": Vector2(-60, 0), "f_topo": Vector2(560, -192), "f_piano": Vector2(1250, 0), "f_gato": Vector2(1800, 0), "f_demolicao": Vector2(2330, 0)}
+	for n: String in stops:
+		p.global_position = b + stops[n]
+		p.velocity = Vector2.ZERO
+		p.facing = 1.0
+		lv.snap_camera()
+		await _snap(n, 150 if n != "f_piano" else 20)
+		await _snap(n + "_2", 34)
+	p.global_position = b + Vector2(300, -170)
+	lv.snap_camera()
+	Input.action_press("down")
+	await _snap("f_desliza", 26)
+	Input.action_release("down")
+	p.global_position = Vector2(lv._gate_x + 160, b.y)
+	lv.snap_camera()
+	await _snap("f_chefe", 90)
+	for i in 5:
+		m.hud.advanced.emit()
+		await get_tree().process_frame
+	for i in 12:
+		await _snap("f_chefe_%d" % i, 38)
+	lv.boss.die()
+	p.global_position = lv.boyfriend.position - Vector2(230, 0)
+	await _snap("f_namorado", 60)
 
 
 func _snap(n: String, wait: int) -> void:

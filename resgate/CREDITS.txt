@@ -1,4 +1,6 @@
-Heroína: arte original da autoria do projeto (art_source/heroina.png).
+Heroína: arte original da autoria do projeto (art_source/heroina.png e art_source/enviadas).
+Chefe, lixeira, namorado, rastro, vapor e cidade ao fundo: folha enviada pela autoria do projeto,
+  ampliada com Real-ESRGAN (Xintao Wang e outros, licença BSD 3-Clause, só como ferramenta).
 Demais desenhos, efeitos sonoros e músicas: gerados pelos scripts em tools/, sem material de terceiros.
 Fonte Lilita One: Juan Montoreano, SIL Open Font License 1.1 (fonts/OFL.txt).
 Motor: Godot Engine, licença MIT, https://godotengine.org/license

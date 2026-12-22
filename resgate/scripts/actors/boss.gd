@@ -1,7 +1,7 @@
 class_name Boss
 extends Enemy
 ## DJ Guaxinim. Investida (fica tonto na parede), salto com ondas de choque e
-## arremesso de caixas de som. Na metade da vida, acelera e encadeia golpes.
+## arremesso de caixas de som e globos que quicam. Na metade da vida, acelera e encadeia golpes.
 
 signal defeated
 signal hp_changed(ratio: float)
@@ -99,7 +99,12 @@ func think(delta: float) -> void:
 			if _shots > 0 and sprite.frame >= 2:
 				for i in _shots:
 					var fly := 0.8 + i * 0.22
-					level.shoot(position + Vector2(dir * 90, -150), Vector2(clampf(dx / fly, -900, 900), -0.5 * Projectile.GRAVITY * fly + 60), "caixa")
+					var at := position + Vector2(dir * 90, -150)
+					var v := Vector2(clampf(dx / fly, -900, 900), -0.5 * Projectile.GRAVITY * fly + 60)
+					if i == _shots - 1: # o último é um globo de discoteca que quica
+						level.spawn("globo", at, v * Vector2(0.7, 1.0))
+					else:
+						level.shoot(at, v, "caixa")
 				_shots = 0
 				Sfx.play("throw", 0.7)
 			if _t <= 0.0:

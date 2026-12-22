@@ -25,7 +25,7 @@ func _draw() -> void:
 			match _level.cell(x, y):
 				"#":
 					var id := 0
-					if _level.cell(x, y - 1) == "#":
+					if _level.is_solid(Vector2((x + 0.5) * T, y * T - 2)): # bloco ou ladeira em cima
 						var h := (x * 73 + y * 151) % 11
 						id = 4 if y >= _level.height - 1 else (2 if h == 0 else (3 if h == 5 else 1))
 					draw_texture_rect_region(Level.TILES, r, Rect2(id * 128, 0, 128, 128))

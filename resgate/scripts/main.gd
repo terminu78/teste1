@@ -12,6 +12,12 @@ const DEATHS := {
 	"lixeira": ["Fui reciclada.", "Perdi pra uma lixeira. Combina com a noite."],
 	"vapor": ["Pelo menos fez uma limpeza de pele.", "Escova arruinada."],
 	"chefe": ["Ele que aprenda a se soltar sozinho.", "Pior balada da minha vida."],
+	"pedra": ["Pedra rolando no telhado. Claro.", "Alguém aprovou essa obra?"],
+	"bola": ["Falta! Cadê o juiz?", "Nunca gostei de educação física."],
+	"gato": ["Miau pra você também.", "Perdi pra um gato de faixinha."],
+	"globo": ["Os anos 70 me atingiram.", "Pior balada da minha vida."],
+	"demolicao": ["Demolida. Literalmente.", "Eu vi que ela ia voltar. Eu vi."],
+	"piano": ["Um piano. Sério?", "Dó. Ré. Mi. Ai."],
 	"onda": ["Esse grave estava alto demais.", "Pior balada da minha vida."],
 }
 
