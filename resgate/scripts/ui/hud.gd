@@ -21,6 +21,8 @@ var _coins: Label
 var _shop := HBoxContainer.new() ## cartas dos gatinhos, só na arena
 var _cards: Array[Button] = []
 var _cups: Array[TextureRect] = []
+var _face: TextureRect
+var _at_home := false
 var _status := Control.new()
 var _bar := ProgressBar.new()
 var _bar_box := VBoxContainer.new()
@@ -50,6 +52,7 @@ func _ready() -> void:
 	for i in CUPS:
 		_cups.append(_icon(Vector2(26 + i * 40, 70), 38))
 	var face := _icon(Vector2(22, 114), 42)
+	_face = face
 	face.texture = load("res://art/corpo/cabeca.png")
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_lives = _label("", 26)
@@ -193,7 +196,10 @@ func _make_talk() -> void:
 	_talk.visible = false
 
 
-func show_status(on: bool) -> void:
+func show_status(on: bool, at_home := false) -> void:
+	_at_home = at_home
+	for c: CanvasItem in _hearts + _cups + _sodas + [_face, _lives]:
+		c.visible = not at_home
 	_status.visible = on
 	touch.visible = on and Game.touch
 	_bar_box.visible = false
@@ -208,7 +214,7 @@ func refresh(p: Player) -> void:
 	for i in _hearts.size():
 		_hearts[i].texture = _tex["coracao" if i < p.hp else "coracao_vazio"]
 	for i in _gold.size():
-		_gold[i].visible = i < Game.gold()
+		_gold[i].visible = i < Game.gold() and not _at_home
 		_gold[i].texture = _tex["coracao_ouro" if Player.MAX_HP + i < p.hp else "coracao_ouro_vazio"]
 	for i in _cups.size():
 		var full := p.coffee >= (i + 1) * Player.CUP
@@ -372,7 +378,7 @@ func close_menu() -> void:
 
 
 ## Menu centralizado. options: [[id, texto], ...]; note aparece embaixo.
-func open_menu(title: String, note: String, options: Array, area := Rect2(0, 0, 1, 1), dim := 0.6) -> void:
+func open_menu(title: String, note: String, options: Array, area := Rect2(0, 0, 1, 1), dim := 0.6, focus := "") -> void:
 	close_menu()
 	touch.visible = false
 	var shade := ColorRect.new()
@@ -397,19 +403,38 @@ func open_menu(title: String, note: String, options: Array, area := Rect2(0, 0, 
 	col.add_child(head)
 	if note != "":
 		col.add_child(_label(note, 22, Color("e9e4ff")))
+	# lista comprida vira duas colunas
+	var list: Container = col
+	var many := options.size() > 6
+	if many:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 8)
+		col.add_child(grid)
+		list = grid
 	var first: Button
-	for o: Array in options:
+	for o: Array in options: # [id, texto, desenho opcional, desligado opcional]
 		var b := Button.new()
 		b.text = o[1]
-		b.custom_minimum_size = Vector2(340, 58)
+		b.custom_minimum_size = Vector2(340, 58) if not many else Vector2(252, 56)
+		if many:
+			b.add_theme_font_size_override("font_size", 20)
+		if o.size() > 2 and o[2] != null:
+			b.icon = o[2]
+			b.expand_icon = true
+			b.add_theme_constant_override("icon_max_width", 44)
+		if o.size() > 3 and o[3]:
+			b.modulate = Color(0.55, 0.52, 0.7)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.pressed.connect(func() -> void:
 			Sfx.play("click")
 			choice.emit(o[0]))
-		col.add_child(b)
-		if first == null:
+		list.add_child(b)
+		if first == null or o[0] == focus:
 			first = b
 	first.grab_focus()
 	if dim <= 0.0: # sem cortina, a cena de trás continua recebendo cliques
-		for c: Control in [shade, holder, col]:
+		for c: Control in [shade, holder, col, list]:
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE

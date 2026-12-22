@@ -26,6 +26,7 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Dormir em qualquer chão. Na cama, vai ao mundo dos sonhos | F | Back | SONO |
 | Descer de toldo | baixo + pular | igual | igual |
 | Chamar gatinho de armadura (fase 3) | 1, 2 e 3 | LB chama, LT troca | tocar na carta |
+| Interagir (casa, bruxa caída) | E, L | B | botão amarelo |
 | Pausa | Esc, P | Start | II |
 
 ## Vidas
@@ -41,12 +42,12 @@ O recorte e os ossos vêm de `tools/recorta_desmaio.py`.
 
 ## Refrigerantes e finais
 São 5 em cada fase (D, M, N, B e ?), 15 no total. No mapa: `d`, `m`, `q`, `u` e `?`. Ficam guardados entre fugas
-e só se perdem no game over sem acordar ou depois do final bom.
+e só se perdem no game over sem acordar (em casa, servem para dar à namorada).
 
 | Final | Como | Imagem |
 |---|---|---|
-| Bom | terminar a fase 3 com os 15 | `art/cenas/final_bom.jpg` |
-| Quase | terminar sem os 15: ele vai embora com o guaxinim | cena do jogo |
+| Bom | entrar no portal com os 15, na primeira vez | `art/cenas/final_bom.jpg` |
+| Casa | entrar no portal sem os 15: dá para voltar às fases e buscar | |
 | Ruim | game over sem acordar | `art/cenas/final_ruim.jpg` |
 
 Os sabores (`FLAVORS` em `scripts/main.gd`: Dengo, Namoro, Beijo, Mistério) só aparecem depois do primeiro
@@ -68,6 +69,22 @@ Os números ficam em `KINDS` (`scripts/actors/ally.gd`). A bruxa (`witch.gd`) te
 costas, enquanto recarrega, ou com o próprio glitter devolvido pela bolsada. Na metade da vida ela chama capangas.
 Os desenhos vêm de `tools/recorta_bruxa.py`; rabo, chapéu e respiração se mexem em `witch.gdshader`. O resto da
 arte vem de `tools/build_lixao.cjs`.
+
+## Bruxa caída e smash
+Derrotada, a bruxa vira `Fallen` (`scripts/actors/fallen.gd`): boneca articulada com gravidade, que leva bolsada e tapa.
+Perto dela, E abre o `Smash` (`scripts/ui/smash.gd`): mão ou taco até encher o JUÍZO (`NEED`). Ela pede desculpas,
+passa a atender o telefone e deixa o chapéu como troféu. É opcional.
+
+## Casa
+Fase `data/casa.txt`, tema `casa`, lógica em `scripts/home/`. Tabelas de comidas, amigos, móveis e lugares em
+`pantry.gd` (a ordem é a do save: só acrescente no fim). Telefone (também no menu de pausa) chama até 5 visitas,
+a cozinha serve o que elas pedem em troca de gorjeta, e a porta volta a qualquer fase. As moedas que sobram da fase 3 vão para casa.
+
+No quarto, `Cuddle` (`scripts/ui/cuddle.gd`) é o minigame de dengo. `ACTS` lista as brincadeiras; `can` diz qual refri abre cada uma.
+Carinho vale na cabeça, nas mãos e nos pés; em outro lugar ela desvia. A primeira barra cheia dá o casaco.
+
+`Puppet` (`scripts/ui/puppet.gd`) anima qualquer desenho com ossos. Recorte e articulações: `tools/recorta_bonecos.py`
+e `tools/ossos.py`. Móveis, comidas e quarto: `tools/build_casa.cjs`.
 
 ## Mundo dos sonhos
 Dormir numa cama (`Z` no mapa) abre `data/sonho_01.txt`: gravidade leve, ovelhas-trampolim (`o`), nuvens

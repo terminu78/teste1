@@ -39,11 +39,22 @@ var balloons := 0 ## balões de vida já pegos nesta fuga, um bit cada
 var phase := 0 ## fase atual, a partir de 0
 var finished := false ## já viu o final bom: os sabores revelam o nome
 var sodas := 0 ## refrigerantes achados, um bit cada (5 por fase); só o game over ou o final bom esvaziam
+var given := 0 ## refris já dados para ela em casa, mesmos bits de sodas
+var bond := 0 ## brincadeiras abertas, um bit por letra; vale para sempre
+var love := 0 ## nível de dengo
+var purse := 0 ## moedas de casa
+var home := false ## já chegou em casa
+var witch_sorry := false ## a bruxa pediu desculpas
+var friends := 0 ## quem está de visita, um bit por amigo de Pantry.FRIENDS
+var owned := 0 ## decoração comprada, um bit por item de Pantry.DECOR
+var decor: Array[int] = [] ## item em cada lugar de Pantry.SPOTS
+var wall := 0
 var touch := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	decor.resize(Pantry.SPOTS.size())
 	touch = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 	for action: String in KEYS:
 		InputMap.add_action(action, 0.45)
@@ -99,6 +110,50 @@ func has_soda(i: int, at_phase := phase) -> bool:
 	return sodas >> (at_phase * SODAS.size() + i) & 1 == 1
 
 
+## Letra (0 a 4) do próximo refri guardado: primeiro as que abrem brincadeira nova. -1 se acabou.
+func next_can() -> int:
+	var spare := -1
+	for i in SODAS.size():
+		if can_bit(i) >= 0:
+			if bond >> i & 1 == 0:
+				return i
+			spare = i if spare < 0 else spare
+	return spare
+
+
+func can_bit(i: int) -> int:
+	for f in PHASES:
+		var b := f * SODAS.size() + i
+		if sodas >> b & 1 and given >> b & 1 == 0:
+			return b
+	return -1
+
+
+func give_can(i: int) -> void:
+	given |= 1 << can_bit(i)
+	bond |= 1 << i
+	save()
+
+
+func earn(n: int) -> void:
+	purse = clampi(purse + n, 0, 9999)
+	save()
+
+
+func pay(n: int) -> bool:
+	if purse < n:
+		return false
+	purse -= n
+	save()
+	return true
+
+
+## Game over sem acordar: perde os refris, não o que eles já abriram.
+func lose_sodas() -> void:
+	sodas = 0
+	given = 0
+
+
 ## "Fase 1: M, ?" para cada fase com refrigerante faltando.
 func missing_sodas() -> PackedStringArray:
 	var out := PackedStringArray()
@@ -120,7 +175,7 @@ func next_phase() -> void:
 
 ## O que a segunda chance devolve se ela acordar.
 func snapshot() -> Dictionary:
-	return {"phase": phase, "checkpoint": checkpoint, "deaths": deaths, "time": time, "balloons": balloons, "sodas": sodas}
+	return {"phase": phase, "checkpoint": checkpoint, "deaths": deaths, "time": time, "balloons": balloons, "sodas": sodas, "given": given}
 
 
 func restore(kept: Dictionary) -> void:
@@ -182,11 +237,22 @@ func load_save() -> void:
 	phase = data.phase
 	sodas = data.sodas
 	finished = data.finished
+	given = data.given
+	bond = data.bond
+	love = data.love
+	purse = data.purse
+	home = data.home
+	witch_sorry = data.witch
+	friends = data.friends
+	owned = data.owned
+	wall = data.wall
+	decor.assign(data.decor)
 
 
 func encode() -> String:
 	var body := JSON.stringify({"music": music_on, "sfx": sfx_on, "checkpoint": checkpoint,
-		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01), "dreams": dreams, "lives": lives, "balloons": balloons, "phase": phase, "cans": sodas, "finished": 1 if finished else 0})
+		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01), "dreams": dreams, "lives": lives, "balloons": balloons, "phase": phase, "cans": sodas, "finished": 1 if finished else 0,
+		"given": given, "bond": bond, "love": love, "purse": purse, "home": 1 if home else 0, "witch": 1 if witch_sorry else 0, "friends": friends, "owned": owned, "wall": wall, "decor": decor})
 	return JSON.stringify({"version": SAVE_VERSION, "body": body, "sha256": body.sha256_text()})
 
 
@@ -209,7 +275,8 @@ func decode(text: String) -> Dictionary:
 		if not d.get(key) is float or not is_finite(d[key]):
 			return {}
 	# campos novos: um save antigo não os tem
-	var extra := {"dreams": 0.0, "lives": float(LIVES), "balloons": 0.0, "phase": 0.0, "cans": 0.0, "sodas": 0.0, "finished": 0.0}
+	var extra := {"dreams": 0.0, "lives": float(LIVES), "balloons": 0.0, "phase": 0.0, "cans": 0.0, "sodas": 0.0, "finished": 0.0,
+		"given": 0.0, "bond": 0.0, "love": 0.0, "purse": 0.0, "home": 0.0, "witch": 0.0, "friends": 0.0, "owned": 0.0, "wall": 0.0}
 	if not d.has("cans"): # recorde de quando o jogo tinha menos fases
 		d.best = 0.0
 	for key: String in extra:
@@ -220,7 +287,29 @@ func decode(text: String) -> Dictionary:
 	if not d.has("cans"): # antes eram 5 no jogo todo: D e M na fase 1, N, B e ? na fase 2
 		var before := clampi(int(extra.sodas), 0, 31)
 		extra.cans = float((before & 3) | (before >> 2) << 7)
-	return {"phase": clampi(int(extra.phase), 0, PHASES - 1), "sodas": clampi(int(extra.cans), 0, (1 << SODA_TOTAL) - 1), "finished": extra.finished > 0.0, "dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 4095), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
+	var cans := (1 << SODA_TOTAL) - 1
+	var own := clampi(int(extra.owned), 0, (1 << Pantry.DECOR.size()) - 1)
+	# decoração: lista curta de números; item de lugar errado ou não comprado vira vazio
+	var room: Array[int] = []
+	var raw: Variant = d.get("decor", [])
+	if not raw is Array:
+		return {}
+	for i in Pantry.SPOTS.size():
+		var v: Variant = raw[i] if i < raw.size() else 0.0
+		if not v is float or not is_finite(v):
+			return {}
+		var k := clampi(int(v), 0, Pantry.DECOR.size() - 1)
+		room.append(k if own >> k & 1 and Pantry.DECOR[k][3] == Pantry.SPOTS[i][2] else 0)
+	# no máximo PARTY visitas, e a bruxa só depois das desculpas
+	var party := 0
+	var seats := Pantry.PARTY
+	for i in Pantry.FRIENDS.size():
+		if int(clampf(extra.friends, 0.0, 65535.0)) >> i & 1 and seats > 0 and (i != Pantry.WITCH or extra.witch > 0.0):
+			party |= 1 << i
+			seats -= 1
+	return {"given": clampi(int(extra.given), 0, cans) & clampi(int(extra.cans), 0, cans), "bond": clampi(int(extra.bond), 0, 31), "love": clampi(int(extra.love), 0, 999), "purse": clampi(int(extra.purse), 0, 9999),
+		"home": extra.home > 0.0, "witch": extra.witch > 0.0, "friends": party, "owned": own, "wall": clampi(int(extra.wall), 0, Pantry.WALLS.size() - 1), "decor": room,
+		"phase": clampi(int(extra.phase), 0, PHASES - 1), "sodas": clampi(int(extra.cans), 0, (1 << SODA_TOTAL) - 1), "finished": extra.finished > 0.0, "dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 4095), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
 		"deaths": clampi(int(d.deaths), 0, 99999), "time": clampf(d.time, 0.0, 359999.0), "best": clampf(d.best, 0.0, 359999.0)}
 
 

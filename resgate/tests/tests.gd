@@ -38,6 +38,8 @@ func _ready() -> void:
 		await _survive()
 	if part in ["", "ondas"]:
 		await _waves()
+	if part in ["", "casa"]:
+		await _house()
 	if part in ["", "finais"]:
 		await _endings()
 	print("\n%d falha(s)" % _fails)
@@ -961,9 +963,10 @@ func _endings() -> void:
 	p.global_position = lv.boyfriend.position - Vector2(80, 0)
 	await frames(10)
 	await _skip_talk()
-	await frames(240)
+	await _walk_portal()
+	await frames(200)
 	check(_main._mode == "end" and _main._scene is Cutscene and _main.hud._menu.get_child_count() > 0, "os quinze levam ao final bom")
-	check(Game.sodas == 0 and Game.phase == 0 and Game.best_time > 0.0 and Game.finished, "final bom recomeça a coleção")
+	check(Game.sodas == 32767 and Game.home and Game.phase == 0 and Game.best_time > 0.0 and Game.finished, "final bom guarda os refris para dar em casa")
 	# desmaio
 	Game.new_run()
 	Game.phase = 1
@@ -1180,7 +1183,9 @@ func _survive() -> void:
 	var log := []
 	var last := -1
 	var t := 0
-	while t < 60 * 170 and _main._mode != "end":
+	var beaten := false
+	while t < 60 * 170 and not Game.home:
+		beaten = beaten or (is_instance_valid(lv) and lv.boss != null and not lv.boss.alive)
 		t += 1
 		await frames(1)
 		if _main.hud.talking:
@@ -1212,6 +1217,9 @@ func _survive() -> void:
 					goal = e
 		if goal == null and a.freed:
 			goal = lv.boyfriend
+			for c in lv.get_children():
+				if c is Portal:
+					goal = c
 			near = absf(goal.global_position.x - f.x)
 		for act in ["attack", "jump"]:
 			Input.action_release(act)
@@ -1223,6 +1231,8 @@ func _survive() -> void:
 			continue
 		var dx := goal.global_position.x - f.x
 		var reach := 135.0 if goal is Witch else 100.0
+		if goal is Portal:
+			reach = 8.0
 		_axis(signf(dx) if near > reach or signf(dx) != p.facing else 0.0)
 		if near < reach + 20.0 and t % 21 == 0 and goal is Enemy:
 			Input.action_press("attack")
@@ -1230,8 +1240,225 @@ func _survive() -> void:
 			Input.action_press("jump")
 	_axis(0)
 	print("      robô 3: %d s, golpes sofridos=%d, gatinhos=%d, ondas=%s" % [t / 60, hits[0], called, " ".join(log)])
-	check(lv.boss != null and not lv.boss.alive, "bruxa derrotada")
-	check(_main._mode == "end" and Game.best_time > 0.0 and Game.phase == 0, "sem os quinze, ele vai embora com o guaxinim")
+	check(beaten, "bruxa derrotada")
+	check(_main.level.home != null and Game.best_time > 0.0 and Game.phase == 0 and not Game.finished, "sem os quinze, o portal leva para casa sem final bom")
+
+
+func _walk_portal() -> void:
+	await frames(60)
+	for c in _main.level.get_children():
+		if c is Portal:
+			_main.level.player.global_position = c.global_position
+	await frames(20)
+
+
+func _press(action: String) -> void:
+	Input.action_press(action)
+	await frames(2)
+	Input.action_release(action)
+	await frames(2)
+
+
+## Bruxa caída, smash, portal, casa, visitas, cozinha, decoração e quarto.
+func _house() -> void:
+	Game.sodas = 1 | 1 << 5 | 1 << 13 # dois D e um B
+	Game.new_run()
+	Game.phase = 2
+	Game.checkpoint = 4
+	_main.start_level()
+	var lv: Level = _main.level
+	var p := lv.player
+	p.god = true
+	p.global_position.x = 5.0 * 64
+	lv.arena.coins = 12
+	lv.arena._enter_witch()
+	await _skip_talk()
+	lv.boss.begin()
+	lv.boss.die()
+	await frames(4)
+	var down: Fallen
+	for c in lv.get_children():
+		if c is Fallen:
+			down = c
+	check(down != null and not lv.boss.visible, "bruxa vira boneca de pano")
+	await frames(300)
+	var ground := true
+	for i in down.doll.pos.size():
+		ground = ground and down.doll.pos[i].y <= Fallen.FLOOR_Y + 1.0
+	check(ground and down.doll.asleep and down.hit_rect().size.y < 190.0, "cai deitada e para (altura %d)" % down.hit_rect().size.y)
+	var bend := 0.0
+	for b: Array in down.doll._bones:
+		bend = maxf(bend, absf(down.doll.pos[b[0]].distance_to(down.doll.pos[b[1]]) / down.doll.gap(b[0], b[1]) - 1.0))
+	check(bend < 0.15, "ossos da bruxa não esticam (%.3f)" % bend)
+	down.take_hit(Vector2.RIGHT)
+	check(not down.doll.asleep, "bolsada mexe o corpo")
+	p.global_position = Vector2(down.middle().x - 60.0, 14 * 64)
+	await frames(5)
+	await _press("heal")
+	check(_main._scene is Smash and _main._mode == "mini" and not lv.visible, "perto dela, E abre o smash")
+	var s: Smash = _main._scene
+	await frames(20)
+	var hand := s.to_screen(s.doll.pos[Puppet.HAND_R])
+	_mouse(hand, true)
+	await frames(3)
+	_mouse(hand, false)
+	await frames(20)
+	check(s.sense >= 1.0, "toque bate")
+	var weak := s.sense
+	_main._on_choice("mini:taco")
+	await frames(30)
+	check(s.sense >= weak + 3.0, "taco bate mais forte")
+	for i in 60:
+		_main._on_choice("mini:taco")
+		await frames(12)
+		if s._awake >= 0.0:
+			break
+	check(s._awake >= 0.0 and Game.witch_sorry, "de tanto apanhar, acorda e pede desculpas")
+	await frames(330)
+	check(_main._mode == "play" and lv.visible and not is_instance_valid(down), "a luta volta e ela foi embora")
+	p.global_position = lv.boyfriend.position - Vector2(80, 0)
+	await frames(10)
+	await _skip_talk()
+	check(not p.locked, "dá para andar até o portal")
+	var purse := Game.purse
+	await _walk_portal()
+	await frames(80)
+	await _skip_talk()
+	lv = _main.level
+	var h := lv.home
+	p = lv.player
+	check(h != null and Game.home and Game.purse == purse + 12, "o portal leva para casa com as moedas")
+	# telefone
+	p.global_position = Vector2(4.4, 14) * 64
+	await frames(5)
+	check(h.near.get("id") == "fone", "telefone ao alcance")
+	await _press("heal")
+	check(_main._mode == "menu" and p.locked and _main.hud._menu.get_child_count() > 0, "telefone abre a agenda")
+	_main._on_choice("fone:%d" % Pantry.WITCH)
+	await frames(5)
+	check(h.guests.size() == 1 and _main._mode == "play" and not p.locked, "a bruxa vem visitar")
+	for i in 7:
+		if i != Pantry.WITCH:
+			_main._mode = "menu"
+			_main._on_choice("fone:%d" % i)
+	check(h.guests.size() == Pantry.PARTY, "casa tem lotação")
+	_main._close_home_menu()
+	await frames(120)
+	# comida
+	var g := h.guests[0]
+	g.ask(2)
+	check(h.cook(2), "cozinha entrega o prato")
+	g._goal = 12.0 * 64
+	g.position.x = 12.0 * 64
+	g._wait = 99.0
+	for o in h.guests:
+		if o != g:
+			o.position.x = 22.0 * 64
+			o._goal = o.position.x
+	p.global_position = Vector2(12, 14) * 64
+	await frames(5)
+	purse = Game.purse
+	await _press("heal")
+	check(h.carrying == -1 and Game.purse == purse + 4 and g.wants < 0, "acertar o pedido dá gorjeta")
+	# decoração
+	Game.purse = 20
+	check(h.decorate(0, 1) and Game.purse == 12 and Game.decor[0] == 1, "sofá comprado")
+	check(h.decorate(1, 1) and Game.purse == 12, "de novo é de graça")
+	check(not h.decorate(5, 2) and not h.decorate(0, Pantry.COAT), "planta não vai na parede, casaco só com dengo")
+	check(h.decorate(5, Pantry.HAT), "chapéu da bruxa vira troféu")
+	# subir a escada pulando
+	p.global_position = Vector2(17.5, 14) * 64
+	await frames(5)
+	for way: float in [0.0, -1.0, 0.0]:
+		Input.action_press("jump")
+		_axis(way)
+		await frames(26)
+		Input.action_release("jump")
+		_axis(0)
+		await frames(45)
+		if OS.get_environment("BOT") != "":
+			prints("escada", p.global_position / 64, p.locked, _main._mode)
+	check(p.global_position.y < 8.2 * 64, "a escada leva ao segundo andar (y=%.1f)" % (p.global_position.y / 64))
+	# quarto
+	p.global_position = h.boyfriend.position
+	await frames(5)
+	await _press("heal")
+	check(_main._scene is Cuddle, "no quarto começa o minigame")
+	var c: Cuddle = _main._scene
+	await frames(40)
+	c._wish_t = 999.0
+	c.wish = 0
+	_main._on_choice("mini:carinho")
+	check(c.love >= 18.0, "atender o pedido enche a barra")
+	c._busy = 0.0
+	var before := c.love
+	_main._on_choice("mini:beijo")
+	check(c.love == before, "beijo precisa do refri B")
+	c._busy = 0.0
+	_main._on_choice("mini:refri")
+	c._busy = 0.0
+	_main._on_choice("mini:refri")
+	check(Game.bond == 9 and Game.next_can() == 0, "D e B abrem brincadeiras; sobra um D")
+	c._busy = 0.0
+	before = c.love
+	_main._on_choice("mini:beijo")
+	check(c.love > before, "beijo aberto")
+	# corpo: tocar o tronco só faz ela desviar
+	await frames(90)
+	before = c.love
+	var belly := c.to_screen(c.doll.pos[Puppet.HIP])
+	_mouse(belly, true)
+	await frames(3)
+	_mouse(belly, false)
+	await frames(10)
+	check(c.love == before and c.doll.grab == -1, "no tronco ela desvia e não conta")
+	# puxar a mão estica e volta para a pose
+	var paw := c.to_screen(c.doll.pos[Puppet.HAND_R])
+	_mouse(paw, true)
+	for i in 30:
+		_point(paw + Vector2(i * 4.0, i * 2.0))
+		await frames(1)
+	var far := c.doll.pos[Puppet.HAND_R].distance_to(c.doll.rest[Puppet.HAND_R])
+	_mouse(paw + Vector2(120, 60), false)
+	await frames(150)
+	check(far > 50.0 and c.doll.pos[Puppet.HAND_R].distance_to(c.doll.rest[Puppet.HAND_R]) < 40.0, "a mão puxada volta (%d px)" % far)
+	Game.bond = 31
+	for a: Dictionary in Cuddle.ACTS:
+		c._busy = 0.0
+		c._limp = 0.0
+		c.do(a.id)
+		await frames(20)
+	await frames(260)
+	check(c.doll.mode == Puppet.SPRING and c.doll.pos[Puppet.TOP].distance_to(c.doll.rest[Puppet.TOP]) < 60.0, "depois da boneca de pano, levanta")
+	c.love = 99.0
+	c._busy = 0.0
+	var level_before := Game.love
+	c.do("tapa")
+	check(Game.love == level_before + 1 and Pantry.unlocked(Pantry.COAT), "barra cheia dá o casaco")
+	_main._on_choice("mini:sair")
+	await frames(3)
+	check(_main._mode == "play" and h.level.visible, "sair volta para a casa")
+	# save
+	Game.wall = 2
+	Game.save()
+	var d := Game.decode(Game.encode())
+	check(d.decor == Game.decor and d.friends == Game.friends and d.owned == Game.owned and d.bond == 31 and d.wall == 2 and d.home and d.witch and d.love == Game.love and d.given == Game.given, "casa inteira no save")
+	Game.decor[0] = Pantry.HAT
+	Game.friends = 1023
+	d = Game.decode(Game.encode())
+	check(d.decor[0] == 0 and d.friends == 31, "decoração impossível e lotação são corrigidas")
+	Game.decor[0] = 1
+	Game.friends = 0
+	# porta
+	p.global_position = Vector2(1.9, 14) * 64
+	await frames(5)
+	await _press("heal")
+	_main._on_choice("fase:1")
+	await frames(3)
+	await _skip_talk()
+	check(Game.phase == 1 and _main.level.theme == "parque" and Game.sodas > 0, "a porta leva à fase escolhida, sem perder refris")
+	Game.lose_sodas()
+	Game.new_run()
 
 
 func _finger(i: int, at: Vector2, down: bool) -> void:

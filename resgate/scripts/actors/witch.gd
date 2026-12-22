@@ -238,17 +238,16 @@ func die() -> void:
 	modulate = Color.WHITE
 	_bubble.visible = false
 	_aura.visible = false
-	sprite.position.x = 0.0
-	_pose("stun")
 	Sfx.play("roar", 1.3)
 	level.shake(20.0)
 	for i in 8:
 		level.effect("poof", hit_rect().get_center() + Vector2(randf_range(-80, 80), randf_range(-150, 150)))
-	# cai sentada no próprio glitter e foge encolhida
-	var tw := create_tween()
-	tw.tween_property(sprite, "skew", 0.25, 0.5)
-	tw.tween_property(self, "scale", Vector2(0.15, 0.15), 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_callback(hide)
+	# desaba como boneca de pano, com o desenho dela tonta
+	hide()
+	var body_down := Fallen.new()
+	body_down.level = level
+	body_down.position = Vector2(clampf(global_position.x, left + 120.0, right - 120.0), _floor)
+	level.add_child.call_deferred(body_down)
 	fallen()
 
 

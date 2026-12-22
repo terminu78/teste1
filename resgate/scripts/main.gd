@@ -64,13 +64,13 @@ func _fit() -> void:
 		w.content_scale_size = base
 		if _mode == "title" and _portrait != null:
 			title.call_deferred()
-		elif _scene != null and hud._menu.get_child_count() > 0:
+		elif (_scene != null or _mode == "menu") and hud._menu.get_child_count() > 0:
 			_reopen.call_deferred()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
-		_on_choice("resume" if _mode == "pause" else "pause")
+		_on_choice({"pause": "resume", "mini": "mini:sair", "menu": "fechar"}.get(_mode, "pause"))
 
 
 func _notification(what: int) -> void:
@@ -104,6 +104,8 @@ func _title_menu() -> void:
 	var options := [["start", "Jogar"]]
 	if Game.checkpoint >= 0 or Game.phase > 0:
 		options = [["continue", "Continuar"], ["start", "Nova fuga"]]
+	if Game.home:
+		options.insert(1 if options.size() > 1 else 0, ["home", "Ir para casa"])
 	options.append_array(_sound_options())
 	var note := "O namorado foi sequestrado. Outra vez."
 	if Game.sodas > 0:
@@ -123,14 +125,25 @@ func _exit_tree() -> void:
 
 
 func _pause_menu() -> void:
-	var options := [["resume", "Continuar"], ["wake", "Acordar"] if level.dream else ["retry", "Recomeçar a onda" if level.arena != null else "Voltar ao último poste"]]
+	var options := [["resume", "Continuar"], ["fone", "Telefone"] if level.home != null else ["wake", "Acordar"] if level.dream else ["retry", "Recomeçar a onda" if level.arena != null else "Voltar ao último poste"]]
 	options.append_array(_sound_options())
-	options.append(["title", "Desistir dele"])
-	hud.open_menu("PAUSA", "%s   |   %d derrotas" % [Game.clock(Game.time), Game.deaths], options)
+	options.append(["title", "Menu" if level.home != null else "Desistir dele"])
+	hud.open_menu("PAUSA", "Moedas: %d" % Game.purse if level.home != null else "%s   |   %d derrotas" % [Game.clock(Game.time), Game.deaths], options)
 
 
 func _on_choice(id: String) -> void:
+	if id.contains(":"):
+		_on_home_choice(id.get_slice(":", 0), id.get_slice(":", 1), int(id.get_slice(":", 2)))
+		return
 	match id:
+		"home":
+			go_home()
+		"fechar":
+			_close_home_menu()
+		"fone":
+			if _mode == "pause":
+				_on_choice("resume")
+			_home_menu("fone", 0)
 		"start":
 			Game.new_run()
 			start_level(true)
@@ -198,12 +211,17 @@ func _clear_level() -> void:
 	hud.close_menu()
 
 
-func start_level(intro := false) -> void:
-	if hud.talking: # reinício no meio de um diálogo: troca o HUD inteiro
+## Reinício no meio de um diálogo: troca o HUD inteiro.
+func _renew_hud() -> void:
+	if hud.talking:
 		hud.queue_free()
 		hud = Hud.new()
 		add_child(hud)
 		_wire_hud()
+
+
+func start_level(intro := false) -> void:
+	_renew_hud()
 	_clear_level()
 	_mode = "play"
 	_open(PHASES[Game.phase].file, PHASES[Game.phase].theme)
@@ -212,6 +230,8 @@ func start_level(intro := false) -> void:
 	level.reached_boyfriend.connect(_on_rescue)
 	level.checkpoint_lit.connect(func() -> void: hud.toast("Banco com luz. Descanso merecido.", 1.4))
 	level.fell_asleep.connect(_on_dream)
+	level.portal_entered.connect(_through_portal)
+	level.smash_wanted.connect(_smash)
 	level.life_found.connect(func() -> void: hud.toast("Vida extra! Ela vai precisar.", 1.6))
 	level.soda_found.connect(func(i: int) -> void:
 		var letter: String = Game.SODAS[i]
@@ -253,9 +273,13 @@ func _show_level() -> void:
 	_backdrop.level = level
 	_backdrop.set_theme(level.theme)
 	hud.fade.color.a = 0.0
-	hud.show_status(true)
+	hud.show_status(true, level.home != null)
 	hud.refresh(level.player)
-	Sfx.music("sonho" if level.dream else PHASES[Game.phase].music)
+	if level.home != null:
+		level.home.music()
+		_home_status()
+	else:
+		Sfx.music("sonho" if level.dream else PHASES[Game.phase].music)
 
 
 func _dim(time: float) -> void:
@@ -345,7 +369,7 @@ func _on_died(cause: String) -> void:
 	var stats := "Tempo: %s   |   Derrotas: %d" % [Game.clock(Game.time), Game.deaths]
 	if out: # guardado já como fuga nova: fechar o jogo agora não deixa save sem vidas
 		_kept = Game.snapshot()
-		Game.sodas = 0
+		Game.lose_sodas()
 		Game.new_run()
 	else:
 		Game.save()
@@ -396,10 +420,10 @@ func _show_scene(scene: Control) -> void:
 	hud.move_child(scene, 0)
 
 
-func _scene_menu(head: String, note: String, options: Array) -> void:
+func _scene_menu(head: String, note: String, options: Array, focus := "") -> void:
 	_reopen = func() -> void:
 		var view := get_viewport().get_visible_rect().size
-		hud.open_menu(head, note, options, Rect2(0.57, 0, 0.42, 1) if view.x > view.y else Rect2(0, 0.57, 1, 0.42), 0.0)
+		hud.open_menu(head, note, options, Rect2(0.57, 0, 0.42, 1) if view.x > view.y else Rect2(0, 0.57, 1, 0.42), 0.0, focus)
 	_reopen.call()
 
 
@@ -428,7 +452,7 @@ func _ending(good: bool) -> void:
 		return
 	if good:
 		_scene_menu("FINAL BOM", "Quinze refris, um namorado\ne nenhum casaco.\nAgora cada sabor tem nome.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
-			[["start", "Resgatar de novo"], ["title", "Menu"]])
+			[["home", "Ir para casa"], ["title", "Menu"]])
 	else:
 		_scene_menu("FINAL RUIM", "Ela dormiu. Ele foi ao set\nde seis horas. Inteiro.\nOs refris esquentaram.", [["start", "Tentar de novo"], ["title", "Menu"]])
 
@@ -537,43 +561,248 @@ func _witch_steals(current: Level) -> void:
 	hud.toast("FASE 3: FERRO-VELHO DA BRUXA", 2.6)
 
 
-## Fim da fase 3: com todos os refrigerantes, final bom. Sem eles, o namorado vai atrás de bebida.
+## Fim da fase 3: ele vai na frente pelo portal. A bruxa continua caída ali, para quem quiser smash.
 func _last_rescue(current: Level) -> void:
 	if Game.soda_count() == Game.SODA_TOTAL:
 		await _say([["NAMORADO", "Você veio! De novo! De novo!", TEAL], ["ELA", "Trouxe seus refris.", PINK],
-			["NAMORADO", "Os QUINZE?! ...Casa comigo.", TEAL], ["GATINHOS", "Miau. (A gente quer hora extra.)", GOLD], ["ELA", "Anda.", PINK]])
-		if _gone(current):
-			return
-		current.player.locked = true
-		await _dim(0.6)
-		if _gone(current):
-			return
-		Game.sodas = 0
-		Game.finished = true
-		Game.finish_run()
-		_ending(true)
-		return
-	var missing := "\n".join(Game.missing_sodas())
-	await _say([["NAMORADO", "Você veio! Cadê meus refris?", TEAL], ["ELA", "Tenho %d de %d." % [Game.soda_count(), Game.SODA_TOTAL], PINK],
-		["DJ GUAXINIM", "Lá em casa tem open bar.", GOLD], ["NAMORADO", "...Amor, é só um copinho.", TEAL]])
+			["NAMORADO", "Os QUINZE?! ...Casa comigo.", TEAL], ["GATINHOS", "Miau. (A gente quer hora extra.)", GOLD], ["ELA", "Anda. Tem um portal ali.", PINK]])
+	else:
+		await _say([["NAMORADO", "Você veio! Cadê meus refris?", TEAL], ["ELA", "Tenho %d de %d." % [Game.soda_count(), Game.SODA_TOTAL], PINK],
+			["NAMORADO", "...Dá pra voltar e buscar depois?", TEAL], ["ELA", "Entra no portal.", PINK]])
 	if _gone(current):
 		return
-	current.player.locked = true
-	Sfx.music("chefe")
-	var dj := current.thief(Boss.new())
-	await current.kidnap(dj)
+	current.open_portal(29.2 * Level.T)
+	hud.toast("O portal leva para casa.\nA bruxa ficou no chão. Só dizendo.", 3.0)
+
+
+func _through_portal() -> void:
+	var current := level
+	await _dim(0.6)
 	if _gone(current):
 		return
-	await current.carry_away(dj)
-	if _gone(current):
-		return
-	await _say([["ELA", "Da próxima vez eu trago um canudo e uma coleira.", PINK]])
-	if _gone(current):
-		return
-	current.player.locked = true
-	_mode = "end"
+	Game.home = true
+	Game.earn(current.arena.coins if current.arena != null else 0)
 	Game.finish_run()
+	if Game.soda_count() == Game.SODA_TOTAL and not Game.finished:
+		Game.finished = true
+		Game.save()
+		_ending(true)
+	else:
+		go_home(true)
+
+
+# --- Bruxa caída ---
+
+func _smash(who: Fallen) -> void:
+	if _mode != "play":
+		return
+	var toy := Smash.new()
+	_open_mini(toy, "bruxa")
+	toy.sorry.connect(func() -> void:
+		if not Game.witch_sorry:
+			Game.witch_sorry = true
+			Game.earn(10)
+		hud.close_menu())
+	toy.finished.connect(func() -> void:
+		_close_mini()
+		if is_instance_valid(who):
+			who.leave()
+		hud.toast("A bruxa pediu desculpas.\nAgora ela atende o telefone.", 2.8))
+	_smash_menu()
+
+
+func _smash_menu() -> void:
+	_scene_menu("SMASH!", "Toque nela para bater.\nArraste para sacudir.\nEncha o JUÍZO e ela acorda.", [["mini:luva", "Mão"], ["mini:taco", "Taco"], ["mini:sair", "Deixar quieta"]])
+
+
+## Minigame por cima da fase, que fica congelada e escondida.
+func _open_mini(toy: Toy, music: String) -> void:
+	_mode = "mini"
+	level.visible = false
+	level.process_mode = Node.PROCESS_MODE_DISABLED
 	hud.show_status(false)
-	hud.open_menu("QUASE RESGATADO", "Faltou refrigerante.\n%s\nOs que você achou continuam guardados.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [missing, Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
-		[["start", "Buscar os que faltam"], ["title", "Menu"]])
-	Sfx.music("fase")
+	hud.clear_toast()
+	Sfx.music(music)
+	_show_scene(toy)
+
+
+func _close_mini() -> void:
+	if _mode != "mini":
+		return
+	(_scene as Toy).closed = true
+	_scene.queue_free()
+	_scene = null
+	hud.close_menu()
+	_mode = "play"
+	level.visible = true
+	level.process_mode = Node.PROCESS_MODE_PAUSABLE
+	level.camera.make_current()
+	level.snap_camera()
+	_show_level()
+	if level.boss != null and not level.boss.alive:
+		Sfx.music("")
+	if level.arena != null:
+		level.arena.announce()
+
+
+# --- Casa ---
+
+func go_home(arriving := false) -> void:
+	_renew_hud()
+	_clear_level()
+	hud.clear_toast()
+	_mode = "play"
+	_open("res://data/casa.txt", "casa")
+	level.fell_asleep.connect(_on_dream)
+	level.home.menu_wanted.connect(_home_menu)
+	level.home.purse_changed.connect(_home_status)
+	if arriving:
+		_say([["NAMORADO", "Lar, doce lar! Tem comida?", TEAL], ["ELA", "Tem telefone, cozinha e parede vazia. Se vira.", PINK], ["NAMORADO", "Vou te esperar lá em cima, no quarto.", TEAL]])
+
+
+func _home_status() -> void:
+	if level != null and level.home != null:
+		hud.wave("CASA   |   %d moedas" % Game.purse)
+
+
+func _home_menu(id: String, slot: int) -> void:
+	if _mode != "play" or level.home == null:
+		return
+	if id == "quarto":
+		var toy := Cuddle.new()
+		_open_mini(toy, "sonho")
+		toy.menu_changed.connect(_cuddle_menu.bind("mini:refri"))
+		toy.loved.connect(_on_loved)
+		_cuddle_menu()
+		return
+	_mode = "menu"
+	level.player.locked = true
+	_reopen = _fill_home_menu.bind(id, slot)
+	_reopen.call()
+
+
+func _fill_home_menu(id: String, slot: int, focus := "") -> void:
+	var options := []
+	var head := ""
+	var note := "Moedas: %d" % Game.purse
+	match id:
+		"fone":
+			head = "TELEFONE"
+			note = "Até %d visitas por vez. Quem já está aqui vai embora." % Pantry.PARTY
+			for i in Pantry.FRIENDS.size():
+				var here: bool = Game.friends >> i & 1
+				var known := i != Pantry.WITCH or Game.witch_sorry
+				options.append(["fone:%d" % i, ("Tchau, " if here else "") + (Pantry.FRIENDS[i].name if known else "??? (de mal)"), null, not known])
+		"cozinha":
+			head = "COZINHA"
+			note += "\nLeve até quem pediu. Acertou, ganha gorjeta."
+			for i in Pantry.FOODS.size():
+				var f: Array = Pantry.FOODS[i]
+				options.append(["cozinha:%d" % i, "%s (%s)" % [f[1], "grátis" if f[2] == 0 else str(f[2])], Sprites.item(f[0]), f[2] > Game.purse])
+		"decorar":
+			head = "DECORAR"
+			for i in Pantry.DECOR.size():
+				var d: Array = Pantry.DECOR[i]
+				if i > 0 and d[3] != Pantry.SPOTS[slot][2]:
+					continue
+				var mine: bool = Game.owned >> i & 1 or i == 0
+				var label: String = d[1] if mine else "%s (%d)" % [d[1], d[2]]
+				options.append(["decorar:%d:%d" % [i, slot], label if Pantry.unlocked(i) else "??? (surpresa)", null if i == 0 or not Pantry.unlocked(i) else Sprites.item(d[0]), not Pantry.unlocked(i) or (not mine and d[2] > Game.purse)])
+			options.append(["parede:0:%d" % slot, "Cor da parede"])
+		"porta":
+			head = "SAIR DE CASA"
+			note = "Refris: %d de %d" % [Game.soda_count(), Game.SODA_TOTAL]
+			if Game.checkpoint >= 0 or Game.phase > 0:
+				options.append(["continue", "Continuar a fuga"])
+			for f in PHASES.size():
+				var n := 0
+				for i in Game.SODAS.size():
+					n += 1 if Game.has_soda(i, f) else 0
+				options.append(["fase:%d" % f, "Fase %d   (%d de 5)" % [f + 1, n]])
+	options.append(["fechar", "Voltar"])
+	hud.open_menu(head, note, options, Rect2(0, 0, 1, 1), 0.6, focus)
+
+
+func _close_home_menu() -> void:
+	if _mode != "menu":
+		return
+	_mode = "play"
+	hud.close_menu()
+	hud.touch.visible = Game.touch
+	await get_tree().physics_frame # o botão que fechou não vira pulo
+	await get_tree().physics_frame
+	if _mode == "play" and level != null and not hud.talking:
+		level.player.locked = false
+
+
+func _on_home_choice(id: String, what: String, slot: int) -> void:
+	if id == "mini":
+		_on_mini_choice(what)
+		return
+	if _mode != "menu" or level == null or level.home == null:
+		return
+	var h := level.home
+	match id:
+		"fone":
+			var i := int(what)
+			if i == Pantry.WITCH and not Game.witch_sorry:
+				hud.toast("Ela desligou na sua cara.", 1.6)
+			elif Game.friends >> i & 1 == 0 and h.guests.size() >= Pantry.PARTY:
+				hud.toast("Casa cheia.", 1.4)
+			else:
+				h.call_friend(i)
+				_close_home_menu()
+		"cozinha":
+			if h.cook(int(what)):
+				_close_home_menu()
+			else:
+				hud.toast("Faltam moedas. A pipoca é grátis.", 1.6)
+		"decorar":
+			if h.decorate(slot, int(what)):
+				_close_home_menu()
+			else:
+				hud.toast("Ainda não dá.", 1.4)
+		"parede":
+			Game.wall = (Game.wall + 1) % Pantry.WALLS.size()
+			Game.save()
+			h.refresh()
+			_reopen = _fill_home_menu.bind("decorar", slot)
+			_fill_home_menu("decorar", slot, "parede:0:%d" % slot)
+		"fase":
+			Game.new_run()
+			Game.phase = clampi(int(what), 0, PHASES.size() - 1)
+			Game.save()
+			start_level(true)
+
+
+func _on_mini_choice(what: String) -> void:
+	if _mode != "mini":
+		return
+	if what == "sair":
+		if not (_scene is Smash and (_scene as Smash)._awake >= 0.0):
+			_close_mini()
+	elif _scene is Smash:
+		(_scene as Smash).hit(-1, what)
+	elif what == "refri":
+		(_scene as Cuddle).drink()
+	else:
+		(_scene as Cuddle).do(what)
+
+
+func _cuddle_menu(focus := "") -> void:
+	var options := []
+	for a: Dictionary in Cuddle.ACTS:
+		var open := Cuddle.open(a)
+		options.append(["mini:" + a.id, a.text if open else "Precisa do refri " + Game.SODAS[a.can], null, not open])
+	var left := 0
+	for b in Game.SODA_TOTAL:
+		left += Game.sodas >> b & ~(Game.given >> b) & 1
+	options.append(["mini:refri", "Dar refri (%d)" % left, null, left == 0])
+	options.append(["mini:sair", "Sair"])
+	_scene_menu("DENGO", "Você é o namorado. Faça o que ela pede.\nDá para fazer carinho e puxar com o dedo.", options, focus)
+
+
+func _on_loved() -> void:
+	Game.love += 1
+	Game.earn(8)
+	hud.toast("O casaco é seu!\nEla vestiria até no verão." if Game.love == 1 else "Nível %d de dengo! +8 moedas" % Game.love, 2.4)

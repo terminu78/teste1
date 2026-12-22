@@ -27,6 +27,8 @@ func set_theme(to: String) -> void:
 	if to == theme:
 		return
 	theme = to
+	if to == "casa": # pela janela, a cidade
+		to = ""
 	var pre := "res://art/fundo/" + (to + "_" if to != "" else "")
 	_sky.texture = load(pre + "ceu.png")
 	_far.texture = load(pre + "longe.png")

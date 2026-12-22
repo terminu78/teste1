@@ -10,10 +10,12 @@ signal fell_asleep ## dormiu na cama
 signal dream_won
 signal life_found
 signal soda_found(index: int)
+signal portal_entered
+signal smash_wanted(who: Fallen)
 
 const T := 64
 const VIEW := Vector2(1280, 720)
-const TILES := {"": preload("res://art/blocos.png"), "sonho": preload("res://art/blocos_sonho.png"), "parque": preload("res://art/blocos_parque.png"), "lixao": preload("res://art/blocos_lixao.png")}
+const TILES := {"": preload("res://art/blocos.png"), "sonho": preload("res://art/blocos_sonho.png"), "parque": preload("res://art/blocos_parque.png"), "lixao": preload("res://art/blocos_lixao.png"), "casa": preload("res://art/blocos_casa.png")}
 const SODA := "dmqu?" ## caracteres dos refrigerantes, na ordem de Game.SODAS
 const DREAM_AIR := 0.55 ## gravidade no sonho
 const CHUNK := 16
@@ -32,9 +34,10 @@ var height := 0
 var checkpoints: Array[Vector2] = []
 var boss: Boss
 var boyfriend: AnimatedSprite2D
-var theme := "" ## definir antes de build(): "", sonho, parque ou lixao (arena)
+var theme := "" ## definir antes de build(): "", sonho, parque, lixao (arena) ou casa
 var dream: bool:
 	get: return theme == "sonho"
+var home: Home ## só na casa
 var beds: Array[Node2D] = []
 var sheep_count := 0
 var camera := Camera2D.new()
@@ -154,6 +157,11 @@ func build(text: String) -> void:
 		arena = Arena.new()
 		arena.level = self
 		add_child(arena)
+	elif theme == "casa":
+		home = Home.new()
+		home.level = self
+		add_child(home)
+		move_child(home, 0)
 	camera.limit_left = 0
 	camera.limit_right = width * T
 	_fit_view()
@@ -344,7 +352,7 @@ func _camera_goal() -> Vector2:
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
-	if not player.dead and not player.locked and not dream:
+	if not player.dead and not player.locked and not dream and home == null:
 		Game.time += delta
 	var goal := _camera_goal()
 	camera.position.x = lerpf(camera.position.x, goal.x, 1.0 - exp(-5.0 * delta))
@@ -435,6 +443,18 @@ func thief(b: Boss) -> Boss:
 	add_child(b)
 	b.alive = false
 	return b
+
+
+## Abre a volta para casa e manda o namorado na frente.
+func open_portal(x: float) -> void:
+	var door := Portal.new()
+	_place(door, Vector2(x, boyfriend.global_position.y))
+	door.entered.connect(portal_entered.emit)
+	var tw := boyfriend.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_interval(1.0)
+	tw.tween_property(boyfriend, "global_position:x", x, absf(x - boyfriend.global_position.x) / 230.0)
+	tw.tween_property(boyfriend, "scale", Vector2.ZERO, 0.3)
+	tw.tween_callback(boyfriend.hide)
 
 
 func carry_away(b: Boss) -> void:

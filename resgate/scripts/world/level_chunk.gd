@@ -52,7 +52,7 @@ func _draw() -> void:
 	# prolonga os prédios para telas altas (celular em pé)
 	for x in range(_x0, _x1):
 		if _level.cell(x, _level.height - 1) == "#":
-			draw_rect(Rect2(x * T, _level.height * T, T, 900), Color({"": "392d66", "sonho": "5a4a9c", "parque": "1d4b57", "lixao": "2a2440"}[_level.theme]))
+			draw_rect(Rect2(x * T, _level.height * T, T, 900), Color({"": "392d66", "sonho": "5a4a9c", "parque": "1d4b57", "lixao": "2a2440", "casa": "6a3b52"}[_level.theme]))
 	# contorno das paredes expostas
 	for y in _level.height:
 		for x in range(_x0, _x1):

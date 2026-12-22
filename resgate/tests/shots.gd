@@ -14,6 +14,10 @@ func _ready() -> void:
 		await _fim(m)
 		get_tree().quit()
 		return
+	if OS.has_environment("SO_CASA"):
+		await _casa(m)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_FASE3"):
 		await _fase3(m)
 		get_tree().quit()
@@ -153,6 +157,84 @@ func _sonho(m: Node) -> void:
 	await _snap("d_acordou", 90)
 	Game.dreams = 0
 	Game.save()
+
+
+func _casa(m: Node) -> void:
+	Game.new_run()
+	Game.phase = 2
+	Game.checkpoint = 4
+	Game.sodas = 32767
+	m.start_level()
+	var lv: Level = m.level
+	lv.player.god = true
+	lv.player.global_position.x = 7 * 64
+	lv.arena._enter_witch()
+	while m.hud.talking:
+		m.hud.advanced.emit()
+		await get_tree().process_frame
+	lv.boss.begin()
+	lv.boss.die()
+	await _snap("k_a", 14)
+	await _snap("k_b", 25)
+	await _snap("k_c", 200)
+	await _snap("k_c2", 1)
+	lv.player.global_position.x = lv.boss.global_position.x - 60.0
+	lv.open_portal(29.2 * 64)
+	await _snap("k_d", 60)
+	for f in lv.get_children():
+		if f is Fallen:
+			m._smash(f)
+	await _snap("k_e", 40)
+	m._on_choice("mini:taco")
+	await _snap("k_f", 9)
+	for i in 14:
+		m._on_choice("mini:taco")
+		await frames(28)
+	await _snap("k_g", 60)
+	m._on_choice("mini:sair")
+	await frames(300)
+	Game.home = true
+	Game.purse = 99
+	Game.love = 1
+	Game.witch_sorry = true
+	Game.friends = 1 << 6 | 1 << 5 | 1 | 1 << 7 | 1 << 9
+	m.go_home()
+	lv = m.level
+	var h := lv.home
+	await _snap("k_h", 60)
+	for i in 10:
+		h.decorate(i, [1, 5, 7, 4, 6, 8, 11, 9, 13, 12][i])
+		Game.purse = 99
+	h.cook(5)
+	lv.player.global_position.x = 12 * 64
+	h.guests[1].ask(3)
+	h.guests[0].ask(2)
+	await _snap("k_i", 160)
+	lv.player.global_position = Vector2(7.2, 8) * 64
+	await _snap("k_j", 120)
+	lv.player.global_position = Vector2(21, 8) * 64
+	await _snap("k_j2", 120)
+	h.menu_wanted.emit("fone", 0)
+	await _snap("k_k", 10)
+	m._on_choice("fechar")
+	await frames(5)
+	h.menu_wanted.emit("decorar", 0)
+	await _snap("k_l", 10)
+	m._on_choice("fechar")
+	await frames(5)
+	h.menu_wanted.emit("quarto", 0)
+	await _snap("k_m", 40)
+	var c: Cuddle = m._scene
+	Game.bond = 31
+	m._cuddle_menu()
+	for id in ["tapa", "travesseiro", "abraco", "cocegas", "dancar", "beijo", "boneca"]:
+		c._busy = 0.0
+		c.do(id)
+		await _snap("k_n_" + id, 12)
+		await frames(40)
+	await _snap("k_o", 20)
+	get_window().size = Vector2i(540, 960)
+	await _snap("k_p", 200)
 
 
 func _fase3(m: Node) -> void:

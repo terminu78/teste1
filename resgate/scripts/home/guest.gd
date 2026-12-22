@@ -1,0 +1,124 @@
+class_name Guest
+extends Node2D
+## Amigo de visita: passeia, conversa e pede comida. Bolsada só faz pular.
+
+var level: Level
+var home: Home
+var who := 0
+var wants := -1
+var _d: Dictionary
+var _sprite: AnimatedSprite2D
+var _goal := 0.0
+var _wait := 1.0
+var _ask := 0.0
+var _vy := 0.0
+var _hop := 0.0
+var _bubble := Sprite2D.new()
+var _food := Sprite2D.new()
+
+
+func _ready() -> void:
+	_d = Pantry.FRIENDS[who]
+	z_index = 3
+	_sprite = Sprites.make(_d.set, _d.idle, _d.foot, _d.size)
+	add_child(_sprite)
+	_bubble.texture = Sprites.item("pedido")
+	_bubble.scale = Vector2(0.62, 0.62)
+	_bubble.position.y = -tall() - 46.0
+	_bubble.visible = false
+	_food.scale = Vector2(0.95, 0.95)
+	_food.position.y = -11
+	_bubble.add_child(_food)
+	add_child(_bubble)
+	_goal = position.x
+	_ask = randf_range(4.0, 14.0)
+	level.targets.append(self)
+
+
+func tall() -> float:
+	return _d.foot.y * _d.size * 0.92
+
+
+func _physics_process(delta: float) -> void:
+	_wait -= delta
+	if wants < 0:
+		_ask -= delta
+		if _ask <= 0.0:
+			ask(_d.food if randf() < 0.65 else randi() % Pantry.FOODS.size())
+	if _hop < 0.0 or _vy != 0.0:
+		_vy += 1700.0 * delta
+		_hop = minf(0.0, _hop + _vy * delta)
+		if _hop == 0.0:
+			_vy = 0.0
+	_sprite.position.y = _hop
+	var dx := _goal - position.x
+	if absf(dx) < 6.0:
+		_sprite.play(_d.idle)
+		if _wait <= 0.0:
+			_wait = randf_range(2.0, 6.0)
+			_goal = randf_range(2.5, home.level.width - 2.5) * Level.T
+			if randf() < 0.3:
+				say(_d.says.pick_random())
+	elif _wait <= 0.0:
+		_sprite.play(_d.walk)
+		_sprite.flip_h = _faces_left() != (dx < 0.0)
+		var w: float = _sprite.sprite_frames.get_frame_texture(_d.idle, 0).get_width()
+		_sprite.offset.x = -_d.foot.x if not _sprite.flip_h else _d.foot.x - w
+		position.x += signf(dx) * minf(absf(dx), 70.0 * delta)
+	_bubble.position.y = -tall() - 46.0 + sin(Time.get_ticks_msec() * 0.005) * 3.0
+
+
+## Os inimigos foram desenhados olhando para a esquerda; os gatinhos e a bruxa, para a direita.
+func _faces_left() -> bool:
+	return who < Pantry.DJ
+
+
+func ask(food: int) -> void:
+	wants = food
+	_food.texture = Sprites.item(Pantry.FOODS[food][0])
+	_bubble.visible = true
+
+
+func say(text: String) -> void:
+	level.floating_text(text, global_position - Vector2(0, tall() + 30.0))
+
+
+## Recebe a comida e devolve a gorjeta em moedas.
+func feed(food: int) -> int:
+	var right := food == wants
+	var loved: bool = food == _d.food
+	jump(360.0)
+	if wants < 0:
+		say("Nem pedi, mas aceito.")
+		return 0
+	if not right:
+		say("Não era isso... mas eu como.")
+		return 0
+	wants = -1
+	_bubble.visible = false
+	_ask = randf_range(12.0, 24.0)
+	for i in 4:
+		Home.heart(level, global_position + Vector2(randf_range(-30, 30), -tall()))
+	say("MEU FAVORITO!" if loved else "Delícia!")
+	Sfx.play("heal", 1.2)
+	return (Pantry.FOODS[food][2] as int) + (3 if loved else 2)
+
+
+func jump(v: float) -> void:
+	if _vy == 0.0:
+		_vy = -v
+
+
+func hit_rect() -> Rect2:
+	return Rect2(global_position + Vector2(-34, -tall()), Vector2(68, tall()))
+
+
+func take_hit(_from: Vector2, _power := 1) -> void:
+	jump(420.0)
+	say(["Ei! Sou visita!", "É assim que recebe?", "Ui."].pick_random())
+
+
+func leave() -> void:
+	level.targets.erase(self)
+	level.effect("poof", global_position - Vector2(0, tall() * 0.5))
+	queue_free()
