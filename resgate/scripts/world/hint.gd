@@ -3,7 +3,7 @@ extends Node2D
 ## Placa de rua com a dica do controle em uso.
 
 const TEXTS := {
-	1: ["ANDAR: A/D ou setas", "ANDAR: alavanca à esquerda"],
+	1: ["CORRER: A/D ou setas\nSegure Q para caminhar", "CORRER: alavanca à esquerda\nDe leve, ela caminha"],
 	2: ["PULAR: Espaço ou Z\nSegure para ir mais alto", "PULAR: botão azul\nSegure para ir mais alto"],
 	3: ["BOLSADA: J ou X\nTambém para cima e para baixo", "BOLSADA: botão rosa\nTambém para cima e para baixo"],
 	4: ["DASH: K, C ou Shift\nAtravessa golpes sem dano", "DASH: botão verde\nAtravessa golpes sem dano"],

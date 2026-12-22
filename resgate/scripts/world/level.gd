@@ -200,7 +200,7 @@ func _camera_goal() -> Vector2:
 		if slack > 0.0: # tela estreita: acompanha dentro da arena
 			x = clampf(player.global_position.x + player.facing * 60.0, x - slack, x + slack)
 		return Vector2(x, camera.limit_bottom - _view.y / 2.0)
-	return player.global_position + Vector2(player.facing * 90.0, -130.0)
+	return player.global_position + Vector2(player.facing * 90.0, -330.0 if player.looking > Player.LOOK_DELAY else -130.0)
 
 
 func _physics_process(delta: float) -> void:

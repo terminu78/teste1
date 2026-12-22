@@ -62,6 +62,33 @@ func _combat_tests() -> void:
 	var lv: Level = _main.level
 	var p := lv.player
 	check(p.is_on_floor(), "nasce no chão")
+	Input.action_press("right", 0.45)
+	await frames(30)
+	check(p._sprite.animation == &"walk" and absf(p.velocity.x - Player.WALK) < 5, "alavanca de leve caminha")
+	Input.action_press("right", 1.0)
+	await frames(20)
+	check(p._sprite.animation == &"run" and p.velocity.x > 330, "alavanca toda corre")
+	Input.action_release("right")
+	await frames(20)
+	var cam := lv.camera.position.y
+	Input.action_press("up")
+	await frames(60)
+	check(p._sprite.animation == &"look_up" and lv.camera.position.y < cam - 150, "olhar para cima sobe a câmera")
+	Input.action_release("up")
+	Input.action_press("jump")
+	await frames(12)
+	check(p._sprite.animation == &"jump", "pulo usa as poses novas")
+	Input.action_release("jump")
+	p.global_position.y -= 260
+	for i in 60:
+		await frames(1)
+		if p.is_on_floor():
+			break
+	await frames(2)
+	check(p._sprite.animation == &"land", "queda alta agacha no pouso")
+	await tap("attack")
+	check(p._sprite.animation == &"attack", "golpe cancela o pouso")
+	await frames(40)
 	p.global_position = Vector2(28.5 * 64, 14 * 64)
 	var rat: Enemy = lv.targets.filter(func(t: Node) -> bool: return t is Rat)[0]
 	rat.set_physics_process(false)

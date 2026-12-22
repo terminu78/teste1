@@ -9,7 +9,9 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 
 | Ação | Teclado | Controle | Toque |
 |---|---|---|---|
-| Andar | A/D ou setas | direcional | alavanca |
+| Correr | A/D ou setas | analógico ou direcional | alavanca |
+| Caminhar | segurar Q | analógico de leve | alavanca de leve |
+| Olhar para cima (a câmera sobe) | W ou seta para cima | cima | cima |
 | Pular (segure para subir mais) | Espaço, Z | A | PULO |
 | Bolsada (com cima/baixo muda a direção) | J, X | X | BOLSA |
 | Dash, atravessa golpes sem dano | K, C, Shift | RB | DASH |
@@ -23,15 +25,18 @@ para a direita. As medidas ficam em `art/sprites.json`.
 
 **Para usar poses suas**, substitua o PNG mantendo a grade. Heroína: quadros de 420x414,
 até 6 por linha, virada para a direita, sola do pé em (210, 384), fundo transparente.
-Quadros: `idle` 8, `run` 10, `jump` 2, `fall` 2, `dash` 2, `attack` 5, `attack_up` 5,
+Quadros: `idle` 8, `look_up` 6, `walk` 11, `run` 10, `jump` 3, `fall` 2, `land` 3, `dash` 2, `attack` 5, `attack_up` 5,
 `attack_down` 4, `hurt` 1, `heal` 6, `dead` 4. Se mudar a quantidade, ajuste `n` no JSON.
 
 As folhas atuais são geradas (Node com Playwright, Python com numpy, ffmpeg):
 
+    python3 tools/recorta_poses.py # limpa os desenhos de art_source/enviadas (exige scipy e pillow)
     node tools/build_heroina.cjs   # recorta art_source/heroina.png e anima (poses em heroina.cjs)
     node tools/build_mundo.cjs     # inimigos, chefe, namorado, itens, blocos e fundo
     python3 tools/build_audio.py   # efeitos e músicas
 
+`look_up`, `walk`, `jump`, `fall`, `land` e o fim de `dead` usam os desenhos enviados inteiros;
+as demais são animadas por recorte.
 Rodar `build_heroina.cjs` sobrescreve poses trocadas à mão.
 
 ## Editar a fase

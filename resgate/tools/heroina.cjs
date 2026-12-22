@@ -4,6 +4,7 @@ const K = '#08070a', SKIN = '#fcbfac', TOP = '#242126', JEAN = '#3355a0', JDARK 
 const P = { waist: [630, 565], neck: [634, 345], shN: [592, 395], shF: [640, 395], el: [609, 572], hipN: [600, 715], hipF: [648, 715], knee: [598, 932], ankle: [585, 1185] };
 const clips = {
   head: '380,0 815,0 815,350 750,353 700,353 650,356 633,360 625,349 610,342 590,339 572,341 556,350 548,364 535,369 500,366 460,358 420,345 385,330',
+  headUp: '372,0 780,0 780,292 732,306 684,326 676,336 642,340 622,328 605,321 585,327 568,345 560,362 558,382 478,408 372,404',
   torso: '646,350 662,356 720,366 805,392 812,450 792,502 722,517 704,545 692,578 646,578',
   pelvisL: '580,530 581,552 567,585 564,620 579,680 599,735 584,760 582,776 524,800 430,760 430,560',
   pelvisR: '655,560 704,565 712,605 726,630 712,648 690,658 668,668 655,655',
@@ -12,7 +13,7 @@ const clips = {
   shin: '500,960 634,960 640,1030 629,1120 640,1148 649,1165 643,1184 560,1200 530,1180 530,1130 500,1050',
   shoe: '541,1183 560,1197 590,1200 620,1184 642,1177 666,1198 702,1226 730,1241 740,1262 730,1292 526,1288 526,1240',
 };
-const defs = (uri) => `<image id="src" href="${uri}" width="1211" height="1299"/>` +
+const defs = (uri, up) => `<image id="up" href="${up.uri}" width="${up.w}" height="${up.h}" x="${up.x}" y="${up.y}"/><image id="src" href="${uri}" width="1211" height="1299"/>` +
   Object.entries(clips).map(([k, v]) => `<clipPath id="c_${k}"><polygon points="${v}"/></clipPath>`).join('') +
   `<filter id="far" color-interpolation-filters="sRGB"><feColorMatrix values=".82 0 0 0 0  0 .78 0 0 0  0 0 .84 0 0  0 0 0 1 0"/></filter>`;
 const cut = (k) => `<g clip-path="url(#c_${k})"><use href="#src"/></g>`;
@@ -21,6 +22,8 @@ const rot = (a, p, s) => `<g transform="rotate(${(-a).toFixed(2)} ${p[0]} ${p[1]
 
 const PEL = 'M578 540C500 550 447 610 447 680C449 740 480 772 525 795C590 812 672 800 704 730C716 700 716 660 712 625L703 570L640 562Z';
 const head = `<path d="M530 320H630L637 357Q590 362 535 362Z" fill="${HAIR}"/>${cut('head')}<path d="M532 363Q590 364 636 358" fill="none" ${line}/>`;
+// cabeça do desenho "olhar para cima", encaixada no mesmo pescoço
+const headUp = `<g transform="translate(-28 19)"><path d="M552 325H650L660 338L557 384Z" fill="${HAIR}"/><g clip-path="url(#c_headUp)"><use href="#up"/></g><path d="M552 384L655 339L678 334" fill="none" ${line}/></g>`;
 const torso = `<path d="M577 515L585 580H690L697 530Z" fill="${SKIN}" ${line}/><path d="M612 335L560 356Q540 380 541 440L556 472L574 527L700 532L720 480L700 380L650 350Z" fill="${TOP}" ${line}/>${cut('torso')}`;
 const pelvis = `<path d="${PEL}" fill="${JEAN}"/>${cut('pelvisL')}${cut('pelvisR')}<path d="M703 570L708 607L718 632" fill="none" ${line}/>`;
 const thigh = `<path d="M515 715A86 86 0 0 1 688 715C694 780 672 860 639 932A41 41 0 0 1 557 932C552 890 524 840 515 715Z" fill="${JEAN}" ${line}/><path d="M524 760C532 830 552 872 562 905L590 800Z" fill="${JDARK}" opacity=".7"/><path d="M588 700Q610 820 601 925" stroke="#1d2f5c" stroke-width="4" fill="none"/>`;
@@ -42,12 +45,12 @@ const arm = ([u, f], sh, far, hold = '') => {
 const R = (p, c, a) => { a = -a * Math.PI / 180; const x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)]; };
 const sole = ([t, s, f = 0], r) => Math.max(...[[535, 1278], [728, 1284]].map(p => R(R(R(R(p, P.ankle, f), P.knee, -s), P.hipN, t), P.hipN, r)[1]));
 function body(p) {
-  const { r = 0, t = 0, h = 0, aN = [0, 0], aF = [0, 0], lN = [0, 0], lF = [0, 0], y = 0, x = 0, air, hold, armFront = true } = p;
+  const { r = 0, t = 0, h = 0, aN = [0, 0], aF = [0, 0], lN = [0, 0], lF = [0, 0], y = 0, x = 0, air, hold, up = false, armFront = true } = p;
   const drop = air ? 0 : 1284 - Math.max(sole(lN, r), sole(lF, r));
   const near = arm(aN, P.shN, false, hold === 'bag' ? bag : hold === 'cup' ? cup : '');
-  const up = rot(t, P.waist, arm(aF, P.shF, true) + torso + (armFront ? '' : near) + rot(h, P.neck, head) + (armFront ? near : ''));
+  const top = rot(t, P.waist, arm(aF, P.shF, true) + torso + (armFront ? '' : near) + rot(h, P.neck, up ? headUp : head) + (armFront ? near : ''));
   return `<g transform="translate(${x} ${(drop - y).toFixed(1)})">` + rot(r, P.hipN,
-    `<path d="${PEL}" fill="${JEAN}" ${line}/>` + leg(lF, P.hipF, true) + leg(lN, P.hipN, false) + pelvis + up) + '</g>';
+    `<path d="${PEL}" fill="${JEAN}" ${line}/>` + leg(lF, P.hipF, true) + leg(lN, P.hipN, false) + pelvis + top) + '</g>';
 }
 const S = (i, n, ph = 0) => Math.sin((i / n + ph) * Math.PI * 2);
 const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i, n));
@@ -60,10 +63,21 @@ const anims = {
   fall: { fps: 8, loop: true, f: seq(2, (i) => ({ air: 1, t: 6, h: -7 - i, aN: [-62 - i * 6, 30], aF: [96 + i * 6, 26], lN: [30, 48, 0], lF: [-6, 28 + i * 4, -12] })) },
   dash: { fps: 20, loop: true, f: seq(2, (i) => ({ air: 1, r: -26, t: -12, h: 20, aN: [-66 - i * 4, 14], aF: [-40, 22], lN: [38, 66, -8], lF: [-30, 14 + i * 4, -30], y: 20 })) },
   attack: { fps: 22, loop: false, f: [[150, 40, -8], [104, 14, 12], [66, 8, 16], [40, 8, 14], [18, 20, 6]].map(([u, f, t]) => ({ t, h: -t * .5, aN: [u, f], aF: [-30, 40], lN: [24, 22, 0], lF: [-24, 12, -12], hold: 'bag' })) },
-  attack_up: { fps: 22, loop: false, f: [[20, 40, 6], [110, 40, 0], [172, 10, -8], [196, 6, -10], [150, 30, -4]].map(([u, f, t]) => ({ t, h: 10 - t, aN: [u, f], aF: [-20, 40], lN: [14, 18, 0], lF: [-14, 10, -4], hold: 'bag' })) },
+  attack_up: { fps: 22, loop: false, f: [[20, 40, 6], [110, 40, 0], [172, 10, -8], [196, 6, -10], [150, 30, -4]].map(([u, f, t]) => ({ t, up: true, h: -2 - t * .5, aN: [u, f], aF: [-20, 40], lN: [14, 18, 0], lF: [-14, 10, -4], hold: 'bag' })) },
   attack_down: { fps: 22, loop: false, f: [[90, 40, 4], [30, 10, 16], [-6, 4, 18], [-26, 10, 14]].map(([u, f, t]) => ({ air: 1, t, h: -t, aN: [u, f], aF: [100, 40], lN: [70, 104, 0], lF: [48, 108, 0], hold: 'bag' })) },
   hurt: { fps: 8, loop: false, f: [{ air: 1, r: 8, t: -18, h: -14, aN: [70, 30], aF: [90, 30], lN: [34, 24, 6], lF: [10, 40, 0] }] },
   heal: { fps: 10, loop: false, f: [[40, 60, 0], [62, 104, 2], [70, 122, 12], [70, 126, 16], [70, 122, 14], [40, 80, 0]].map(([u, f, h]) => ({ t: -h * .3, h, aN: [u, f], aF: [-9, 2], lN: [-1, 0, 1], lF: [3, 1, -2], hold: 'cup' })) },
   dead: { fps: 9, loop: false, f: [{ r: 0, t: -14, h: -10, aN: [40, 30], aF: [60, 30], lN: [30, 50, 0], lF: [10, 40, 0] }, { r: 0, t: 14, h: -12, aN: [30, 20], aF: [40, 20], lN: [66, 118, -20], lF: [40, 110, -30] }, { t: 22, h: -24, aN: [14, 10], aF: [20, 10], lN: [84, 150, -30], lF: [56, 140, -40] }, { t: 26, h: -30, aN: [6, 8], aF: [12, 8], lN: [88, 156, -34], lF: [60, 146, -44] }] },
 };
+// Desenhos enviados inteiros. foot: sola no chão; hip: quadril parado no ar.
+const D = (img, o = {}) => ({ img, ...o });
+const respira = [1, 1.002, 1.006, 1.008, 1.006, 1.002];
+Object.assign(anims, {
+  look_up: { fps: 7, loop: true, f: respira.map(sy => D('olhar', { sy })) },
+  walk: { fps: 13, loop: true, f: seq(11, (i) => D('andar_' + String(i + 1).padStart(2, '0'))) },
+  jump: { fps: 9, loop: false, f: [D('salto_1', { hip: 1 }), D('salto_2', { hip: 1 }), D('salto_3', { hip: 1 })] },
+  fall: { fps: 7, loop: true, f: [D('queda', { hip: 1 }), D('queda', { hip: 1, r: 2 })] },
+  land: { fps: 12, loop: false, f: [D('pouso_1'), D('pouso_1', { sy: 1.03 }), D('pouso_2')] },
+});
+anims.dead.f.splice(2, 2, D('joelhos', { sy: .97 }), D('joelhos'));
 module.exports = { defs, body, anims };

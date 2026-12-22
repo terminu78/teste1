@@ -8,6 +8,11 @@ signal died(cause: String)
 
 # --- Ajuste de sensação: mexa aqui ---
 const SPEED := 335.0
+const WALK := 145.0 ## alavanca de leve ou Q
+const WALK_TILT := 0.6
+const LOOK_DELAY := 0.3 ## segurar para cima até a câmera subir
+const LAND_TIME := 0.25
+const HARD_FALL := 650.0
 const ACCEL := 3000.0
 const AIR_ACCEL := 2300.0
 const FRICTION := 3600.0
@@ -35,6 +40,7 @@ var facing := 1.0
 var locked := false ## diálogo ou cena
 var dead := false
 var level: Level
+var looking := 0.0 ## tempo olhando para cima
 var god := false ## só para os testes
 
 var _coyote := 0.0
@@ -51,6 +57,8 @@ var _heal := 0.0
 var _hurt := 0.0
 var _inv := 0.0
 var _drop := 0.0
+var _land := 0.0
+var _fall_speed := 0.0
 var _safe := Vector2.ZERO
 var _safe_t := 0.0
 var _was_floor := true
@@ -123,8 +131,13 @@ func _physics_process(delta: float) -> void:
 		_move(axis.x, delta)
 	if _attack > 0.0:
 		_strike()
+	_fall_speed = velocity.y
 	move_and_slide()
 	_after_move(delta)
+	var still := is_on_floor() and absf(axis.x) <= 0.25 and _dash <= 0.0 and _attack_cd <= 0.0 and _heal <= 0.0
+	looking = looking + delta if still and axis.y < -0.5 else 0.0
+	if not still:
+		_land = 0.0 # qualquer ação cancela o agachamento do pouso
 	_animate(axis.x)
 
 
@@ -137,6 +150,7 @@ func _tick(delta: float) -> void:
 	_attack_buffer -= delta
 	_hurt -= delta
 	_inv -= delta
+	_land -= delta
 	if is_on_floor():
 		_can_dash = true
 	if _dash > 0.0:
@@ -198,10 +212,13 @@ func _move(x: float, delta: float) -> void:
 			Sfx.play("heal")
 			changed.emit()
 	if absf(x) > 0.25:
+		var top := WALK if absf(x) < WALK_TILT or Input.is_action_pressed("walk") else SPEED
+		if not is_on_floor():
+			top = SPEED # no ar, sempre controle total
 		x = signf(x)
 		if _attack <= 0.0:
 			facing = x
-		velocity.x = move_toward(velocity.x, x * SPEED, (ACCEL if is_on_floor() else AIR_ACCEL) * delta)
+		velocity.x = move_toward(velocity.x, x * top, (ACCEL if is_on_floor() else AIR_ACCEL) * delta)
 	elif _hurt <= 0.0:
 		velocity.x = move_toward(velocity.x, 0.0, (FRICTION if is_on_floor() else AIR_ACCEL) * delta)
 	velocity.y = minf(velocity.y + (GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN) * delta, MAX_FALL)
@@ -270,6 +287,8 @@ func _strike() -> void:
 func _after_move(delta: float) -> void:
 	if is_on_floor() and not _was_floor:
 		Sfx.play("land")
+		if _fall_speed > HARD_FALL:
+			_land = LAND_TIME
 	_was_floor = is_on_floor()
 	_safe_t -= delta
 	if is_on_floor() and _safe_t <= 0.0:
@@ -364,6 +383,10 @@ func _animate(x: float) -> void:
 	elif not is_on_floor():
 		anim = "jump" if velocity.y < 120.0 else "fall"
 	elif absf(x) > 0.25 and absf(velocity.x) > 20.0:
-		anim = "run"
+		anim = "walk" if absf(velocity.x) <= WALK + 5.0 and (absf(x) < WALK_TILT or Input.is_action_pressed("walk")) else "run"
+	elif _land > 0.0:
+		anim = "land"
+	elif looking > 0.0:
+		anim = "look_up"
 	if _sprite.animation != anim:
 		_sprite.play(anim)

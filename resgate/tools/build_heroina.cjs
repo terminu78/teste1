@@ -2,11 +2,18 @@ const fs = require('fs'), path = require('path'), R = require('./render.cjs'), H
 (async () => {
   await R.open();
   const uri = 'data:image/png;base64,' + fs.readFileSync(path.join(R.ROOT, 'art_source/heroina.png')).toString('base64');
-  // 420x380 por quadro; pés em (210, 384); arte em 2x do tamanho no jogo
+  const dir = path.join(R.ROOT, 'art_source/poses'), M = JSON.parse(fs.readFileSync(path.join(dir, 'poses.json')));
+  const b64 = (n) => 'data:image/png;base64,' + fs.readFileSync(path.join(dir, n + '.png')).toString('base64');
+  // 420x414 por quadro; pés em (210, 384); arte em 2x do tamanho no jogo
   const s = 0.236, CW = 420, CH = 414, out = {};
+  const up = M.olhar, defs = H.defs(uri, { uri: b64('olhar'), w: up.w, h: up.h, x: 625 - up.ax, y: up.oy });
+  const desenho = (p) => {
+    const m = M[p.img], y = p.hip ? 250 : 384;
+    return `<g transform="translate(210 ${y}) rotate(${p.r || 0}) scale(${m.s} ${m.s * (p.sy || 1)}) translate(${-m.ax} ${-m.ay})"><image href="${b64(p.img)}" width="${m.w}" height="${m.h}"/></g>`;
+  };
   for (const [k, a] of Object.entries(H.anims)) {
-    const fr = a.f.map(p => `<g transform="translate(${210 - 610 * s} ${384 - 1284 * s}) scale(${s})">${H.body(p)}</g>`);
-    out[k] = { ...await R.sheet('heroina/' + k, fr, CW, CH, { defs: H.defs(uri) }), fps: a.fps, loop: a.loop };
+    const fr = a.f.map(p => p.img ? desenho(p) : `<g transform="translate(${210 - 610 * s} ${384 - 1284 * s}) scale(${s})">${H.body(p)}</g>`);
+    out[k] = { ...await R.sheet('heroina/' + k, fr, CW, CH, { defs }), fps: a.fps, loop: a.loop };
   }
   const f = path.join(R.ART, 'sprites.json'), j = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {};
   j.heroina = out; fs.writeFileSync(f, JSON.stringify(j, null, 1)); await R.close();

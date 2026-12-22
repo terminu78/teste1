@@ -10,6 +10,7 @@ const MAX_BYTES := 4096
 const KEYS := {
 	"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN],
 	"jump": [KEY_SPACE, KEY_Z], "attack": [KEY_J, KEY_X], "dash": [KEY_K, KEY_C, KEY_SHIFT],
+	"walk": [KEY_Q],
 	"heal": [KEY_L, KEY_V], "pause": [KEY_ESCAPE, KEY_P],
 }
 const PAD := {
@@ -36,9 +37,10 @@ func _ready() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
-		var pad := InputEventJoypadButton.new()
-		pad.button_index = PAD[action]
-		InputMap.action_add_event(action, pad)
+		if PAD.has(action):
+			var pad := InputEventJoypadButton.new()
+			pad.button_index = PAD[action]
+			InputMap.action_add_event(action, pad)
 		if AXES.has(action):
 			var axis := InputEventJoypadMotion.new()
 			axis.axis = AXES[action][0]

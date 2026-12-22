@@ -6,6 +6,26 @@ func _ready() -> void:
 	add_child(m)
 	Game.checkpoint = -1
 	await _snap("menu", 20)
+	m.start_level()
+	var q: Player = m.level.player
+	Input.action_press("right", 0.45)
+	for i in 4:
+		await _snap("andar_%d" % i, 9)
+	Input.action_release("right")
+	Input.action_press("up")
+	await _snap("olhar", 70)
+	Input.action_release("up")
+	Input.action_press("jump")
+	await _snap("pulo_1", 6)
+	await _snap("pulo_2", 14)
+	await _snap("queda", 12)
+	Input.action_release("jump")
+	while not q.is_on_floor():
+		await get_tree().physics_frame
+	await _snap("pouso", 3)
+	if OS.has_environment("SO_POSES"):
+		get_tree().quit()
+		return
 	for col: float in [33, 57, 81, 97, 107, 118, 128, 141]:
 		m.start_level()
 		var lv: Level = m.level
