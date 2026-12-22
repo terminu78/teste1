@@ -1,6 +1,7 @@
 class_name ArmGesture
 extends Node
-## Gesto de afastar a mão do jogador, com o braço do lado tocado.
+## Gesto de afastar a mão do jogador, com o braço do lado tocado
+## ou com o outro, quando só um deles tem mão solta (osso do antebraço com ponta).
 
 const DURATION := 1.0
 const REACH_END := 0.22
@@ -15,6 +16,7 @@ const LEAN_DEGREES := 1.8
 
 var _time := -1.0
 var _side := 1.0
+var _lean := 1.0
 var _point := Vector2.ZERO
 var _arm: Bone2D
 var _forearm: Bone2D
@@ -30,12 +32,15 @@ func _ready() -> void:
 func play(point: Vector2) -> void:
 	_finish()
 	_side = -1.0 if point.x < 0.0 else 1.0
+	_lean = -_side
+	if rig.get_tip(&"forearm_l" if _side < 0.0 else &"forearm_r") == Vector2.ZERO:
+		_side = -_side
 	var suffix := "_l" if _side < 0.0 else "_r"
 	_arm = rig.get_bone("arm" + suffix)
 	_forearm = rig.get_bone("forearm" + suffix)
-	if _arm == null or _forearm == null:
-		return
 	_hand = rig.get_tip("forearm" + suffix)
+	if _arm == null or _forearm == null or _hand == Vector2.ZERO:
+		return
 	_point = point
 	_time = 0.0
 
@@ -55,7 +60,7 @@ func _physics_process(delta: float) -> void:
 	var weight := smoothstep(0.0, REACH_END, progress) * (1.0 - smoothstep(SWEEP_END, 1.0, progress))
 	var sweep := smoothstep(REACH_END, SWEEP_END, progress)
 	_pose(_point + Vector2(_side * lerpf(SWEEP.x, SWEEP.y, sweep), 0.0), weight)
-	idle.lean_degrees = -_side * LEAN_DEGREES * weight
+	idle.lean_degrees = _lean * LEAN_DEGREES * weight
 
 
 func _finish() -> void:

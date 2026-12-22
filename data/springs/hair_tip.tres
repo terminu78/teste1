@@ -8,5 +8,5 @@ id = &"hair_tip"
 stiffness = 45.0
 damping = 4.0
 max_offset = 8.0
-max_rotation = 16.0
+max_rotation = 11.0
 inertia = 1.2

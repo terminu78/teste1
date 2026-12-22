@@ -30,16 +30,21 @@ Para rever a tela de idade, apague `settings.cfg` (Projeto > Abrir pasta de dado
 | `scripts/touch` | Zonas de toque e reconhecimento de gestos |
 | `scripts/reactions` | Humor, reações, expressões, olhar e gesto da mão |
 | `scripts/ui` | Tela de idade, HUD, tela de ajuste e enquadramento |
-| `tools` | Gerador da arte provisória |
+| `art_source` | Desenho original |
+| `tools` | Recorte da arte e montagem da personagem |
 
 ## Trocar a arte
-Substitua o PNG de mesmo nome em `art/leticia`, com o mesmo tamanho e enquadramento.
-Se o tamanho mudar, ajuste `texture_origin` (canto superior esquerdo) e, se preciso,
-`texture_scale` da camada em `data/characters/leticia.tres`. Coordenadas: origem entre
-os pés, Y negativo para cima, altura de cerca de 1.500 px. `AtlasTexture` também funciona.
+A personagem vem de `art_source/leticia.png`, que não entra no APK:
 
-`tools/build_placeholder.gd` sobrescreve os PNGs e o `leticia.tres`: não use depois de
-colocar a arte final.
+    python3 tools/cut_leticia.py                                        # recorta as camadas
+    godot --headless --path . --import
+    godot --headless --path . --script res://tools/build_leticia.gd     # monta o .tres
+
+`cut_leticia.py` também completa as partes escondidas pela pose. `build_leticia.gd`
+sobrescreve `data/characters/leticia.tres`, mas preserva os perfis de `data/springs`.
+
+Para retocar uma camada só, edite o PNG em `art/leticia` mantendo tamanho e enquadramento;
+não é preciso rodar as ferramentas. `AtlasTexture` também funciona.
 
 ## Malha e molas
 - `grid`: divisões da malha. Total máximo de 1.500 vértices e 25 molas, validado ao montar.
@@ -53,5 +58,5 @@ Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
 - `zones`: elipses presas a ossos. Com `intimate`, ela afasta a mão do jogador e nenhuma
   mola é acionada.
 - `reactions`: regras em ordem; vale a primeira que combinar zona, gesto, humor e afeto.
-- `expressions`: boca (camada do grupo `mouth`), pálpebras, sobrancelhas e rubor.
+- `expressions`: boca (camada do grupo `mouth`), pálpebras, rubor e, se a arte tiver, sobrancelhas.
 - Os botões de humor e afeto na tela só existem em compilações de teste, até as etapas 4 e 5.

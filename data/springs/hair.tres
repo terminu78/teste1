@@ -7,5 +7,5 @@ script = ExtResource("1_hwk54")
 id = &"hair"
 stiffness = 70.0
 damping = 6.0
-max_rotation = 9.0
+max_rotation = 7.0
 tilt = 0.8

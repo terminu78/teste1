@@ -15,9 +15,6 @@ SPRING_THIGH,Coxas,Thighs
 SPRING_HAIR,Cabelo (raiz),Hair (root)
 SPRING_HAIR_TIP,Cabelo (pontas),Hair (tips)
 SPRING_FRINGE,Franja,Fringe
-SPRING_EARRING,Brincos,Earrings
-SPRING_JACKET,Jaqueta,Jacket
-SPRING_TUNIC,Barra da túnica,Tunic hem
 TUNE_STIFFNESS,Rigidez,Stiffness
 TUNE_DAMPING,Amortecimento,Damping
 TUNE_MASS,Massa,Mass
@@ -79,3 +76,5 @@ MOOD_HAPPY,Feliz,Happy
 MOOD_SLEEPY,Com sono,Sleepy
 MOOD_ANNOYED,Irritada,Annoyed
 HUD_AFFECTION,Afeto %d,Affection %d
+SPRING_CHAIN,Corrente,Chain
+SPRING_PENDANT,Pingente,Pendant

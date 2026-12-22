@@ -11,5 +11,7 @@ extends Resource
 @export_range(0.5, 15.0) var blink_max_interval := 5.5
 @export_range(0.05, 1.0) var blink_duration := 0.18
 @export_range(0.0, 1.0) var double_blink_chance := 0.15
-## Altura da pálpebra com o olho aberto (1 = fechado).
+## Escala vertical do PNG da pálpebra que fecha o olho por completo.
+@export_range(0.5, 4.0) var lid_closed_scale := 1.0
+## Pálpebra com o olho aberto (0 = toda aberta, 1 = fechada).
 @export_range(0.0, 1.0) var lid_open := 0.3

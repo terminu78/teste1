@@ -3,6 +3,7 @@ extends Node
 ## Respiração, piscadas e balanço. Roda no passo fixo, junto com as molas.
 
 const TEST_SWAY_PIXELS := 45.0
+const CLOSED_AT := 0.85
 const WIGGLE_SPEED := 32.0
 const TEST_SWAY_PERIOD := 1.1
 
@@ -27,6 +28,10 @@ var _torso: Bone2D
 var _head: Bone2D
 var _lid_left: Bone2D
 var _lid_right: Bone2D
+var _closed_left: Polygon2D
+var _closed_right: Polygon2D
+var _open_left: Polygon2D
+var _open_right: Polygon2D
 var _breath_phase := 0.0
 var _sway_phase := 0.0
 var _test_phase := 0.0
@@ -47,6 +52,13 @@ func _bind() -> void:
 	_head = rig.get_bone(&"head")
 	_lid_left = rig.get_bone(&"eyelid_l")
 	_lid_right = rig.get_bone(&"eyelid_r")
+	_closed_left = rig.get_mesh(&"eyelid_closed_l")
+	_closed_right = rig.get_mesh(&"eyelid_closed_r")
+	_open_left = rig.get_mesh(&"eyelid_l")
+	_open_right = rig.get_mesh(&"eyelid_r")
+	if _closed_left and _closed_right:
+		_closed_left.visible = false
+		_closed_right.visible = false
 	_blink_time = -1.0
 	lid_rest = _profile.lid_open
 	_schedule_blink()
@@ -101,6 +113,14 @@ func _schedule_blink() -> void:
 
 
 func _set_lids(amount: float) -> void:
+	# Com PNG próprio de olho fechado, ele substitui a pálpebra esticada.
+	var closed := amount >= CLOSED_AT
+	if _closed_left and _closed_right and _open_left and _open_right and closed != _closed_left.visible:
+		_closed_left.visible = closed
+		_closed_right.visible = closed
+		_open_left.visible = not closed
+		_open_right.visible = not closed
+	amount *= _profile.lid_closed_scale
 	if _lid_left:
 		_lid_left.scale.y = amount
 	if _lid_right:

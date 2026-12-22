@@ -116,8 +116,8 @@ func _test_weights(rig: CharacterRig) -> void:
 	_check(is_zero_approx(binding.weight_at(Vector2(100, 0))) and is_zero_approx(binding.weight_at(Vector2(300, 0))), "borda presa")
 	# A borda da camada do busto não pode se soltar do corpo.
 	for layer in rig.data.layers:
-		if layer.id == &"bust":
-			var mesh := rig.get_mesh(&"bust")
+		if layer.id == &"torso":
+			var mesh := rig.get_mesh(&"torso")
 			var torso := CharacterRig.compute_weights(layer, mesh.polygon)[&"torso"]
 			var pinned := true
 			for i in torso.size():
@@ -139,6 +139,10 @@ func _test_idle(rig: CharacterRig, idle: IdleAnimator) -> void:
 		was = idle.is_blinking()
 		stable = stable and absf(rig.get_bone(&"torso").scale.y - 1.0) < 0.05
 	_check(blinks >= 8 and blinks <= 40, "piscadas em 1 min: %d" % blinks)
+	idle._set_lids(1.0)
+	_check(rig.get_mesh(&"eyelid_closed_r").visible, "olho fecha por completo")
+	idle._set_lids(0.5)
+	_check(not rig.get_mesh(&"eyelid_closed_r").visible, "olho volta a abrir")
 	_check(stable, "respiração limitada")
 
 
@@ -219,6 +223,10 @@ func _test_springs(rig: CharacterRig, idle: IdleAnimator, system: SpringSystem) 
 	print("Custo por passo neste computador: %.3f ms" % ((Time.get_ticks_usec() - start) / 1000000.0))
 
 
+func _art(x: float, y: float) -> Vector2:
+	return (Vector2(x, y) - Vector2(535, 1388)) * 1.08
+
+
 func _send_touch(point: Vector2, down: bool) -> void:
 	var event := InputEventScreenTouch.new()
 	event.position = point
@@ -257,16 +265,20 @@ func _test_touch(main: Node, rig: CharacterRig, system: SpringSystem) -> void:
 	var reactions: ReactionSystem = rig.get_node("ReactionSystem")
 	var look: LookController = rig.get_node("LookController")
 	var arm: ArmGesture = rig.get_node("ArmGesture")
-	var expected := {
-		Vector2(0, -1450): &"hair", Vector2(-200, -1230): &"hair", Vector2(0, -1380): &"forehead", Vector2(72, -1250): &"cheek",
-		Vector2(-72, -1250): &"cheek", Vector2(0, -1265): &"face", Vector2(340, -630): &"hand", Vector2(-235, -765): &"hand",
-		Vector2(230, -1060): &"shoulder", Vector2(-230, -1060): &"shoulder", Vector2(0, -795): &"belly",
-		Vector2(100, -950): &"chest", Vector2(0, -560): &"hips", Vector2(150, -480): &"hips",
+	# Pontos em pixels do desenho original.
+	var spots := {
+		Vector2(510, 80): &"hair", Vector2(390, 230): &"hair", Vector2(664, 300): &"hair", Vector2(500, 175): &"forehead",
+		Vector2(590, 290): &"cheek", Vector2(472, 310): &"cheek", Vector2(530, 250): &"face", Vector2(648, 670): &"hand",
+		Vector2(700, 590): &"hand", Vector2(425, 385): &"shoulder", Vector2(300, 290): &"shoulder", Vector2(560, 595): &"belly",
+		Vector2(600, 470): &"chest", Vector2(500, 450): &"chest", Vector2(420, 750): &"hips", Vector2(640, 850): &"hips",
 	}
+	var expected := {}
+	for spot: Vector2 in spots:
+		expected[_art(spot.x, spot.y)] = spots[spot]
 	for point: Vector2 in expected:
 		var zone := touch.zone_at(rig.global_transform * point)
 		_check(zone != null and zone.id == expected[point], "zona %s em %s" % [expected[point], point])
-	_check(touch.zone_at(rig.global_transform * Vector2(480, -300)) == null, "fora do corpo não há zona")
+	_check(touch.zone_at(rig.global_transform * _art(780, 1100)) == null, "fora do corpo não há zona")
 
 	# Falas: todas existem nas duas línguas.
 	var missing := false
@@ -296,26 +308,26 @@ func _test_touch(main: Node, rig: CharacterRig, system: SpringSystem) -> void:
 	reactions.line_requested.connect(func(id: StringName) -> void: lines.append(id))
 	# Bochecha: deforma, olha para o dedo e volta.
 	var cheek := system.find(&"cheek_r")
-	_send_touch(to_screen * Vector2(80, -1245), true)
+	_send_touch(to_screen * _art(596, 290), true)
 	for i in 30:
 		look._physics_process(1.0 / 60.0); system._physics_process(1.0 / 60.0)
 	_check(cheek.offset.length() > 4.0 and cheek.offset.x < 0.0, "bochecha cede para dentro")
 	_check(look.look.x > 0.05, "olhar segue o dedo")
-	_send_touch(to_screen * Vector2(80, -1245), false)
+	_send_touch(to_screen * _art(596, 290), false)
 	for i in 240:
 		look._physics_process(1.0 / 60.0); system._physics_process(1.0 / 60.0)
 	_check(cheek.offset.length() < 0.1 and look.look.length() < 0.02, "bochecha e olhar voltam")
 	_check(seen == [&"shy"] and lines.size() == 1, "afeto baixo: tímida")
 	mood.affection = 60.0
-	_send_touch(to_screen * Vector2(80, -1245), true); _send_touch(to_screen * Vector2(80, -1245), false)
+	_send_touch(to_screen * _art(596, 290), true); _send_touch(to_screen * _art(596, 290), false)
 	_check(seen.back() == &"happy", "afeto alto: feliz")
 	# Zona íntima: afasta a mão e não move o corpo.
 	for spring in system.springs:
 		spring.reset()
 	seen.clear()
-	_send_touch(to_screen * Vector2(100, -950), true)
-	_send_drag(to_screen * Vector2(60, -940))
-	_send_touch(to_screen * Vector2(60, -940), false)
+	_send_touch(to_screen * _art(620, 470), true)
+	_send_drag(to_screen * _art(600, 480))
+	_send_touch(to_screen * _art(600, 480), false)
 	_check(arm.is_playing() and seen == [&"teasing"], "zona íntima afasta a mão uma vez")
 	_check(system.find(&"bust_r").velocity == Vector2.ZERO, "zona íntima não aciona molas")
 	arm.set_physics_process(false)
@@ -326,26 +338,26 @@ func _test_touch(main: Node, rig: CharacterRig, system: SpringSystem) -> void:
 	_check(clear and not arm.is_playing() and rig.get_bone(&"arm_r").rotation == 0.0, "braço volta ao lugar")
 	# Arrastar de uma zona permitida para uma íntima também é recusado.
 	reactions._refusal_wait = 0.0
-	_send_touch(to_screen * Vector2(0, -800), true)
-	_send_drag(to_screen * Vector2(0, -700))
+	_send_touch(to_screen * _art(560, 600), true)
+	_send_drag(to_screen * _art(540, 720))
 	_check(arm.is_playing(), "arrastar até zona íntima é recusado")
-	_send_touch(to_screen * Vector2(0, -700), false)
+	_send_touch(to_screen * _art(540, 720), false)
 	arm._finish()
 	# Insistência irrita; cafuné acalma.
 	for i in 4:
-		_send_touch(to_screen * Vector2(0, -1265), true); _send_touch(to_screen * Vector2(0, -1265), false)
+		_send_touch(to_screen * _art(530, 250), true); _send_touch(to_screen * _art(530, 250), false)
 	_check(mood.current() == MoodState.Mood.ANNOYED, "insistir irrita")
-	_send_touch(to_screen * Vector2(-120, -1450), true)
+	_send_touch(to_screen * _art(420, 75), true)
 	for i in 24:
-		_send_drag(to_screen * Vector2(-120 + i * 10, -1450))
-	_send_touch(to_screen * Vector2(110, -1450), false)
+		_send_drag(to_screen * _art(420 + i * 9, 75))
+	_send_touch(to_screen * _art(627, 75), false)
 	_check(mood.current() == MoodState.Mood.NEUTRAL, "cafuné acalma")
 	# Botão do HUD não pode atravessar para a personagem.
 	seen.clear()
 	var button: Button = main.get_node("Interface/HUD").get_node("%FpsMode")
 	# Coloca o rosto da personagem exatamente atrás do botão.
 	var home := rig.position
-	rig.global_position += button.get_global_rect().get_center() - to_screen * Vector2(0, -1265)
+	rig.global_position += button.get_global_rect().get_center() - to_screen * _art(530, 250)
 	await physics_frame
 	await physics_frame
 	var center := button.get_global_rect().get_center()
@@ -374,7 +386,7 @@ func _test_tuning(rig: CharacterRig) -> void:
 		store.load_into(list)
 	_check(is_equal_approx(profile.stiffness, 77.0) and is_equal_approx(profile.mass, 0.2) and is_equal_approx(profile.damping, 40.0), "ajuste corrompido é ignorado ou limitado")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.path))
-	_check(rig.data.spring_profiles().size() == 9, "9 perfis de mola")
+	_check(rig.data.spring_profiles().size() == 8, "8 perfis de mola")
 
 
 func _test_rebuild(rig: CharacterRig, system: SpringSystem) -> void:
