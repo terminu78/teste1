@@ -23,7 +23,15 @@ const rot = (a, p, s) => `<g transform="rotate(${(-a).toFixed(2)} ${p[0]} ${p[1]
 const PEL = 'M578 540C500 550 447 610 447 680C449 740 480 772 525 795C590 812 672 800 704 730C716 700 716 660 712 625L703 570L640 562Z';
 const head = `<path d="M530 320H630L637 357Q590 362 535 362Z" fill="${HAIR}"/>${cut('head')}<path d="M532 363Q590 364 636 358" fill="none" ${line}/>`;
 // cabeça do desenho "olhar para cima", encaixada no mesmo pescoço
-const headUp = `<g transform="translate(-28 19)"><path d="M552 325H650L660 338L557 384Z" fill="${HAIR}"/><g clip-path="url(#c_headUp)"><use href="#up"/></g><path d="M552 384L655 339L678 334" fill="none" ${line}/></g>`;
+const headUp = `<g transform="translate(-28 19)"><path d="M552 325H650L660 338L557 384Z" fill="${HAIR}"/><g clip-path="url(#c_headUp)"><use href="#up"/></g>@DOR@<path d="M552 384L655 339L678 334" fill="none" ${line}/></g>`;
+// pouca vida: pálpebra caída, dentes cerrados e suor. "dor" no rosto de perfil,
+// "dorUp" nas coordenadas do desenho enviado "olhar para cima"
+const gota = (x, y) => `<path d="M${x} ${y}C${x - 14} ${y + 20} ${x - 11} ${y + 32} ${x} ${y + 32}S${x + 14} ${y + 20} ${x} ${y}Z" fill="#9fe3ff" stroke="${K}" stroke-width="6"/>`;
+const dentes = (d, m) => `<path d="${d}" fill="#fff" stroke="${K}" stroke-width="7" stroke-linejoin="round"/><path d="${m}" stroke="${K}" stroke-width="4" fill="none"/>`;
+const dor = `<path d="M614 192L704 192C708 204 706 210 702 215Q660 224 618 208Z" fill="#7c45d0"/><path d="M604 199Q630 219 708 214" fill="none" stroke="${K}" stroke-width="11" stroke-linecap="round"/><path d="M640 250Q664 258 690 248" fill="none" stroke="#d98a7c" stroke-width="6" stroke-linecap="round"/>
+<path d="M684 262L716 258L712 284L688 286Z" fill="${SKIN}"/><path d="M677 214H698Q700 230 688 231Q678 229 677 214Z" fill="${K}"/>${dentes('M679 280Q684 266 713 263Q712 276 707 283Q692 278 679 288Z', 'M686 276Q698 271 710 273')}${gota(634, 246)}`;
+const dorUp = `<path d="M590 154C594 128 612 108 634 104L654 106L676 138Q642 156 592 158Z" fill="#7c45d0"/><path d="M584 157Q640 160 678 139" fill="none" stroke="${K}" stroke-width="11" stroke-linecap="round"/><path d="M618 186Q646 192 668 178" fill="none" stroke="#d98a7c" stroke-width="6" stroke-linecap="round"/>
+<path d="M664 172L700 160L712 172L708 196L668 200Z" fill="${SKIN}"/><path d="M646 152L672 143Q676 156 664 160Q650 162 646 152Z" fill="${K}"/>${dentes('M680 197Q682 181 711 172Q713 184 709 192Q694 190 682 203Z', 'M688 190Q698 182 710 182')}${gota(628, 200)}`;
 const torso = `<path d="M577 515L585 580H690L697 530Z" fill="${SKIN}" ${line}/><path d="M612 335L560 356Q540 380 541 440L556 472L574 527L700 532L720 480L700 380L650 350Z" fill="${TOP}" ${line}/>${cut('torso')}`;
 const pelvis = `<path d="${PEL}" fill="${JEAN}"/>${cut('pelvisL')}${cut('pelvisR')}<path d="M703 570L708 607L718 632" fill="none" ${line}/>`;
 const thigh = `<path d="M515 715A86 86 0 0 1 688 715C694 780 672 860 639 932A41 41 0 0 1 557 932C552 890 524 840 515 715Z" fill="${JEAN}" ${line}/><path d="M524 760C532 830 552 872 562 905L590 800Z" fill="${JDARK}" opacity=".7"/><path d="M588 700Q610 820 601 925" stroke="#1d2f5c" stroke-width="4" fill="none"/>`;
@@ -45,10 +53,10 @@ const arm = ([u, f], sh, far, hold = '') => {
 const R = (p, c, a) => { a = -a * Math.PI / 180; const x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)]; };
 const sole = ([t, s, f = 0], r) => Math.max(...[[535, 1278], [728, 1284]].map(p => R(R(R(R(p, P.ankle, f), P.knee, -s), P.hipN, t), P.hipN, r)[1]));
 function body(p) {
-  const { r = 0, t = 0, h = 0, aN = [0, 0], aF = [0, 0], lN = [0, 0], lF = [0, 0], y = 0, x = 0, air, hold, up = false, armFront = true } = p;
+  const { r = 0, t = 0, h = 0, aN = [0, 0], aF = [0, 0], lN = [0, 0], lF = [0, 0], y = 0, x = 0, air, hold, up = false, pain = false, armFront = true } = p;
   const drop = air ? 0 : 1284 - Math.max(sole(lN, r), sole(lF, r));
   const near = arm(aN, P.shN, false, hold === 'bag' ? bag : hold === 'cup' ? cup : '');
-  const top = rot(t, P.waist, arm(aF, P.shF, true) + torso + (armFront ? '' : near) + rot(h, P.neck, up ? headUp : head) + (armFront ? near : ''));
+  const top = rot(t, P.waist, arm(aF, P.shF, true) + torso + (armFront ? '' : near) + rot(h, P.neck, up ? headUp.replace('@DOR@', pain ? dorUp : '') : head + (pain ? dor : '')) + (armFront ? near : ''));
   return `<g transform="translate(${x} ${(drop - y).toFixed(1)})">` + rot(r, P.hipN,
     `<path d="${PEL}" fill="${JEAN}" ${line}/>` + leg(lF, P.hipF, true) + leg(lN, P.hipN, false) + pelvis + top) + '</g>';
 }
@@ -79,5 +87,11 @@ Object.assign(anims, {
   fall: { fps: 7, loop: true, f: [D('queda', { hip: 1 }), D('queda', { hip: 1, r: 2 })] },
   land: { fps: 12, loop: false, f: [D('pouso_1'), D('pouso_1', { sy: 1.03 }), D('pouso_2')] },
 });
+anims.crouch = { fps: 16, loop: false, f: [D('pouso_1'), D('espacate', { sy: .94 }), D('espacate', { sy: 1.03 }), D('espacate')] };
+anims.dash_attack = { fps: 20, loop: false, f: [{ ...anims.dash.f[0], aN: [150, 40], hold: null }, D('golpe_dash', { r: -2 }), D('golpe_dash'), D('golpe_dash', { r: 1 }), D('golpe_dash', { r: 1 })] };
+for (const p of [...anims.hurt.f, ...anims.dead.f]) p.pain = true;
 anims.dead.f.splice(2, 2, D('joelhos', { sy: .97 }), D('joelhos'));
-module.exports = { defs, body, anims };
+// versões com pouca vida; o motor escolhe pelo sufixo _dor
+for (const k of ['idle', 'look_up', 'walk', 'run', 'jump', 'dash', 'attack', 'attack_up', 'attack_down', 'heal', 'crouch'])
+  anims[k + '_dor'] = { ...anims[k], f: anims[k].f.map(p => ({ ...p, pain: true })) };
+module.exports = { dorUp, defs, body, anims };

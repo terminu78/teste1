@@ -23,6 +23,30 @@ func _ready() -> void:
 	while not q.is_on_floor():
 		await get_tree().physics_frame
 	await _snap("pouso", 3)
+	Input.action_press("down")
+	await _snap("espacate", 30)
+	q.hp = 2
+	await _snap("espacate_dor", 20)
+	Input.action_release("down")
+	await _snap("dor", 20)
+	Input.action_press("right")
+	await _snap("corrida_dor", 12)
+	Input.action_release("right")
+	await _snap("espera", 10)
+	for side in ["right", "left"]:
+		Input.action_press(side)
+		await _snap("espera", 4)
+		Input.action_press("dash")
+		await _snap("espera", 3)
+		Input.action_press("attack")
+		await _snap("dourado_" + side, 9)
+		for a in [side, "dash", "attack"]:
+			Input.action_release(a)
+		await _snap("espera", 50)
+	q.god = true
+	q.global_position = Vector2(92 * 64, 14 * 64)
+	m.level.snap_camera()
+	await _snap("placa_espacate", 40)
 	if OS.has_environment("SO_POSES"):
 		get_tree().quit()
 		return

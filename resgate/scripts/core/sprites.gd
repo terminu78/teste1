@@ -23,6 +23,8 @@ static func frames(set_name: String) -> SpriteFrames:
 			var at := AtlasTexture.new()
 			at.atlas = sheet
 			at.region = Rect2(i % int(d.cols) * d.cw, i / int(d.cols) * d.ch, d.cw, d.ch)
+			if d.has("ox"): # folha compactada: devolve o quadro ao tamanho original
+				at.margin = Rect2(d.ox, d.oy, d.fw - d.cw, d.fh - d.ch)
 			sf.add_frame(anim, at)
 	_cache[set_name] = sf
 	return sf

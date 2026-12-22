@@ -137,10 +137,10 @@ func _rest(time: float) -> void:
 	_go(IDLE, time * (0.55 if angry() else 1.0))
 
 
-func take_hit(from: Vector2) -> void:
+func take_hit(from: Vector2, power := 1) -> void:
 	if _state == WAIT:
 		return
-	super.take_hit(from)
+	super.take_hit(from, power)
 	hp_changed.emit(maxf(0.0, hp / float(MAX_HP)))
 
 

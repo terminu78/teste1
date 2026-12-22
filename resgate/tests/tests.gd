@@ -90,6 +90,34 @@ func _combat_tests() -> void:
 	check(p._sprite.animation == &"attack", "golpe cancela o pouso")
 	await frames(40)
 	p.global_position = Vector2(28.5 * 64, 14 * 64)
+	Input.action_press("down")
+	await frames(20)
+	check(p._sprite.animation == &"crouch" and p.hurtbox().size.y < 60, "baixo faz o espacate")
+	var bird := Rect2(p.global_position + Vector2(-34, -114), Pigeon.new().body.size).grow(-5)
+	check(not bird.intersects(p.hurtbox()), "mergulho do pombo passa por cima do espacate")
+	Input.action_release("down")
+	await frames(3)
+	check(not p.crouching and bird.intersects(p.hurtbox()), "em pé, o mergulho acerta")
+	p.hp = 2
+	await frames(2)
+	check(p._sprite.animation == &"idle_dor", "pouca vida mostra dor")
+	p.hp = 5
+	await frames(2)
+	check(p._sprite.animation == &"idle", "curada, volta ao normal")
+	var can: Enemy = lv.targets.filter(func(t: Node) -> bool: return t is Trashcan)[0]
+	var home := can.position
+	can.position = p.position + Vector2(190, 0)
+	can.set("_t", 99.0) # sem garrafas durante a medição
+	await tap("dash")
+	await tap("attack")
+	await frames(2)
+	check(p._sprite.animation == &"dash_attack", "bolsada no dash solta o golpe dourado")
+	await frames(30)
+	check(can.hp == 1 and p.hp == 5, "golpe dourado tira 2 e atravessa sem dano")
+	can.position = home
+	await frames(20)
+	p.coffee = 0
+	p.global_position = Vector2(28.5 * 64, 14 * 64)
 	var rat: Enemy = lv.targets.filter(func(t: Node) -> bool: return t is Rat)[0]
 	rat.set_physics_process(false)
 	rat.position = p.position + Vector2(95, 0)

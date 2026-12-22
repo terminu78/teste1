@@ -40,7 +40,7 @@ func hit_rect() -> Rect2:
 	return Rect2(global_position - Vector2(20, 24), Vector2(40, 48))
 
 
-func take_hit(_from: Vector2) -> void:
+func take_hit(_from: Vector2, _power := 1) -> void:
 	_break()
 
 

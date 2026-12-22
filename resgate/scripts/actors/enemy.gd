@@ -41,10 +41,10 @@ func face(to: float) -> void:
 		sprite.flip_h = dir < 0
 
 
-func take_hit(from: Vector2) -> void:
+func take_hit(from: Vector2, power := 1) -> void:
 	if not alive:
 		return
-	hp -= 1
+	hp -= power
 	_flash = 0.09
 	modulate = Color(3, 3, 3)
 	knock(from)

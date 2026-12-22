@@ -27,6 +27,11 @@ const DASH_TIME := 0.19
 const DASH_COOLDOWN := 0.42
 const ATTACK_COOLDOWN := 0.32
 const ATTACK_ACTIVE := 0.13
+const DASH_HIT := 0.2 ## golpe dourado: bolsada durante o dash
+const DASH_HIT_POWER := 2
+const DASH_GRACE := 0.4 ## proteção depois de acertar o golpe dourado, para sair de cima do inimigo
+const SLIDE := 1300.0 ## atrito ao entrar no espacate correndo
+const WEAK_HP := 2 ## daqui para baixo, expressão de dor
 const POGO := 820.0
 const HEAL_TIME := 0.55
 const INVULNERABLE := 1.2
@@ -40,6 +45,7 @@ var facing := 1.0
 var locked := false ## diálogo ou cena
 var dead := false
 var level: Level
+var crouching := false
 var looking := 0.0 ## tempo olhando para cima
 var god := false ## só para os testes
 
@@ -57,6 +63,8 @@ var _heal := 0.0
 var _hurt := 0.0
 var _inv := 0.0
 var _drop := 0.0
+var _dash_hit := 0.0
+var _grace := 0.0
 var _land := 0.0
 var _fall_speed := 0.0
 var _safe := Vector2.ZERO
@@ -100,6 +108,8 @@ func _ready() -> void:
 
 
 func hurtbox() -> Rect2:
+	if crouching:
+		return Rect2(global_position + Vector2(-26, -54), Vector2(52, 50))
 	return Rect2(global_position + Vector2(-17, -104), Vector2(34, 98))
 
 
@@ -124,6 +134,10 @@ func _physics_process(delta: float) -> void:
 		_read_actions(axis)
 	else:
 		_heal = 0.0
+	# no empate com a diagonal do teclado, correr tem preferência
+	crouching = is_on_floor() and axis.y > 0.5 and axis.y > absf(axis.x) and _dash <= 0.0 and _attack_cd <= 0.0 and _heal <= 0.0
+	if crouching:
+		axis.x = 0.0
 	if _dash > 0.0:
 		velocity = Vector2(facing * DASH_SPEED, 0)
 		_trail(delta)
@@ -151,6 +165,8 @@ func _tick(delta: float) -> void:
 	_hurt -= delta
 	_inv -= delta
 	_land -= delta
+	_dash_hit -= delta
+	_grace -= delta
 	if is_on_floor():
 		_can_dash = true
 	if _dash > 0.0:
@@ -182,6 +198,8 @@ func _read_actions(axis: Vector2) -> void:
 		_attack = 0.0
 		_ghost_t = 0.0
 		Sfx.play("dash")
+	if _attack_buffer > 0.0 and _dash > 0.0 and _dash_hit <= 0.0:
+		_start_dash_attack()
 	if _attack_buffer > 0.0 and _attack_cd <= 0.0 and _dash <= 0.0:
 		_start_attack(axis)
 	if _buffer > 0.0 and _dash <= 0.0:
@@ -220,7 +238,7 @@ func _move(x: float, delta: float) -> void:
 			facing = x
 		velocity.x = move_toward(velocity.x, x * top, (ACCEL if is_on_floor() else AIR_ACCEL) * delta)
 	elif _hurt <= 0.0:
-		velocity.x = move_toward(velocity.x, 0.0, (FRICTION if is_on_floor() else AIR_ACCEL) * delta)
+		velocity.x = move_toward(velocity.x, 0.0, ((SLIDE if crouching else FRICTION) if is_on_floor() else AIR_ACCEL) * delta)
 	velocity.y = minf(velocity.y + (GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN) * delta, MAX_FALL)
 
 
@@ -239,7 +257,7 @@ func _start_attack(axis: Vector2) -> void:
 		_dir = Vector2.DOWN
 		anim = "attack_down"
 	_sprite.stop()
-	_sprite.play(anim)
+	_sprite.play(_mood(anim))
 	_slash.position = Vector2(0, -72) + _dir * Vector2(38, 34)
 	_slash.rotation = _dir.angle() if _dir.x == 0.0 else 0.0
 	_slash.scale = Vector2(0.72 * (facing if _dir.x != 0.0 else 1.0), 0.72)
@@ -250,8 +268,26 @@ func _start_attack(axis: Vector2) -> void:
 	Sfx.play("swing")
 
 
+## Golpe dourado: atravessa o inimigo com o dobro do dano.
+func _start_dash_attack() -> void:
+	_dash = DASH_HIT
+	_dash_hit = DASH_HIT + 0.08
+	_dash_cd = DASH_HIT + DASH_COOLDOWN
+	_attack = DASH_HIT
+	_attack_cd = DASH_HIT + ATTACK_COOLDOWN
+	_attack_buffer = 0.0
+	_dir = Vector2(facing, 0)
+	_hit_ids.clear()
+	_sprite.stop()
+	_sprite.play("dash_attack")
+	Sfx.play("swing", 0.7)
+	Sfx.play("throw", 1.6)
+
+
 func attack_rect() -> Rect2:
 	var c := center()
+	if _dash_hit > 0.0:
+		return Rect2(c + Vector2(-25 if facing > 0 else -110, -70), Vector2(135, 126))
 	if _dir.x != 0.0:
 		return Rect2(c + Vector2(-10 if facing > 0 else -108, -56), Vector2(118, 104))
 	if _dir.y < 0.0:
@@ -266,14 +302,16 @@ func _strike() -> void:
 		if not is_instance_valid(t) or _hit_ids.has(t.get_instance_id()) or not area.intersects(t.call("hit_rect")):
 			continue
 		_hit_ids[t.get_instance_id()] = true
-		t.call("take_hit", _dir)
+		t.call("take_hit", _dir, DASH_HIT_POWER if _dash_hit > 0.0 else 1)
+		if _dash_hit > 0.0:
+			_grace = _dash + DASH_GRACE
 		bounced = true
 		coffee = mini(coffee + 1, MAX_COFFEE)
 		changed.emit()
 		level.effect("hit", area.get_center().lerp((t.call("hit_rect") as Rect2).get_center(), 0.6))
 		Sfx.play("hit")
 		level.hit_stop(0.05)
-		if _dir.x != 0.0:
+		if _dir.x != 0.0 and _dash_hit <= 0.0:
 			velocity.x = -facing * 170.0
 	if _dir.y > 0.0 and not is_on_floor() and (bounced or level.spikes_in(area)):
 		if not bounced:
@@ -321,7 +359,7 @@ func _fall_back(cause: String) -> void:
 
 ## Dano de inimigos. Dash atravessa ileso.
 func hurt(from: Vector2, cause: String) -> void:
-	if locked or _dash > 0.0 or _inv > 0.0 or dead:
+	if locked or _dash > 0.0 or _inv > 0.0 or _grace > 0.0 or dead:
 		return
 	if _damage(cause, false):
 		_hurt = 0.22
@@ -335,6 +373,7 @@ func _damage(cause: String, force: bool) -> bool:
 	_inv = INVULNERABLE
 	_heal = 0.0
 	_attack = 0.0
+	_dash_hit = 0.0
 	_slash.visible = false
 	if not god:
 		hp -= 1
@@ -364,7 +403,12 @@ func _trail(delta: float) -> void:
 	g.texture = _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame)
 	g.flip_h = facing < 0
 	g.global_position = global_position
-	g.modulate = Color(1.0, 0.45, 0.75, 0.55)
+	g.modulate = Color(1.0, 0.8, 0.2, 0.4) if _dash_hit > 0.0 else Color(1.0, 0.45, 0.75, 0.55)
+
+
+## Com pouca vida, usa a versão com expressão de dor, se existir.
+func _mood(anim: String) -> String:
+	return anim + "_dor" if hp <= WEAK_HP and _sprite.sprite_frames.has_animation(anim + "_dor") else anim
 
 
 func _animate(x: float) -> void:
@@ -372,12 +416,16 @@ func _animate(x: float) -> void:
 	var anim := "idle"
 	if dead:
 		return
+	if _dash_hit > 0.0:
+		return
 	if _dash > 0.0:
 		anim = "dash"
 	elif _hurt > 0.0:
 		anim = "hurt"
 	elif _attack_cd > ATTACK_COOLDOWN - 0.24:
 		return # deixa o golpe terminar
+	elif crouching:
+		anim = "crouch"
 	elif _heal > 0.0:
 		anim = "heal"
 	elif not is_on_floor():
@@ -388,5 +436,6 @@ func _animate(x: float) -> void:
 		anim = "land"
 	elif looking > 0.0:
 		anim = "look_up"
+	anim = _mood(anim)
 	if _sprite.animation != anim:
 		_sprite.play(anim)

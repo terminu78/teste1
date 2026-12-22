@@ -21,7 +21,21 @@ def load(name):
         a[..., 3] = np.where(np.isin(lab, edge[edge > 0]), 0, 255)
     return a
 
-def cut(name, img, box, erase=()):
+def face(a):
+    """Centros da pálpebra roxa e do branco do olho: situam o rosto em cada desenho."""
+    r, g, b, al = (a[..., i].astype(int) for i in range(4))
+    def big(m, near=None):
+        lab, n = nd.label(m); best = None
+        for k in range(1, n + 1):
+            c = lab == k
+            if near is not None and not (nd.binary_dilation(near, iterations=14) & c).any(): continue
+            if best is None or c.sum() > best.sum(): best = c
+        return best
+    lid = big((al > 200) & (r > 85) & (r < 165) & (g < 95) & (b > 150))
+    eye = big((al > 200) & (np.minimum(np.minimum(r, g), b) > 238), lid)
+    return [complex(*nd.center_of_mass(m)[::-1]) for m in (lid, eye)]
+
+def cut(name, img, box, erase=(), whole=False):
     """Recorta a figura principal dentro de box, com borda preta limpa."""
     x0, y0, x1, y1 = box
     a = img[y0:y1, x0:x1].copy()
@@ -29,6 +43,11 @@ def cut(name, img, box, erase=()):
         m = Image.new('L', (img.shape[1], img.shape[0])); d = ImageDraw.Draw(m)
         for p in erase: d.polygon(p, fill=255)
         a[np.array(m)[y0:y1, x0:x1] > 0, 3] = 0
+    if whole: # golpe com luz: mantém os respingos e as cores da borda
+        lab, n = nd.label(a[..., 3] >= 170)
+        size = nd.sum(lab > 0, lab, range(n + 1))
+        a[..., 3] *= size[lab] > 150
+        return save(name, a, x0, y0)
     lab, n = nd.label(a[..., 3] >= 250)
     solid = lab == 1 + np.argmax(nd.sum(lab > 0, lab, range(1, n + 1)))
     solid = nd.binary_opening(solid, iterations=1) # tira fiapos
@@ -37,6 +56,9 @@ def cut(name, img, box, erase=()):
     a[near & ~solid, :3] = (8, 7, 10) # o halo colorido vira contorno
     alpha = nd.gaussian_filter(nd.binary_dilation(solid).astype(float), .7) * near
     a[..., 3] = alpha * 255
+    return save(name, a, x0, y0)
+
+def save(name, a, x0, y0):
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     blue = (b > r + 35) & (g > r + 8) # jeans; a sombra roxa tem r > g
     lit = blue & (b > 140)
@@ -46,9 +68,9 @@ def cut(name, img, box, erase=()):
     Image.fromarray(a).save(OUT / f'{name}.png', optimize=True)
     return a, x0 + X0, y0 + Y0
 
-def pose(name, img, box, scale, anchor, erase=()):
+def pose(name, img, box, scale, anchor, erase=(), whole=False):
     """anchor: ponto (x, y) do desenho enviado que cai no apoio do quadro."""
-    a, ox, oy = cut(name, img, box, erase)
+    a, ox, oy = cut(name, img, box, erase, whole)
     ay = a.shape[0] if anchor[1] is None else anchor[1] - oy # None: sola no chão
     meta[name] = dict(oy=int(oy), w=a.shape[1], h=a.shape[0], ax=anchor[0] - ox, ay=ay, s=scale)
 
@@ -65,6 +87,9 @@ pose('pouso_2', d, (800, 200, 1500, 960), .280, (1140, None), [
     [(1500, 700), (1400, 730), (1345, 785), (1343, 825), (1345, 848), (1363, 857), (1375, 870), (1376, 884), (1369, 899), (1345, 907), (1332, 915), (1332, 960), (1500, 960)]])
 pose('joelhos', b, (800, 260, 1536, 945), .270, (1100, None))
 
+pose('golpe_dash', load('golpe_dash'), (0, 0, 1536, 1024), .232, (640, 958), whole=True)
+pose('espacate', load('espacate'), (0, 0, 1536, 1024), .225, (800, 905))
+
 w = load('andar')
 # ordem do ciclo na folha enviada (1 a 12); a 10 repete a 4
 for i, k in enumerate([4, 7, 1, 8, 5, 9, 12, 6, 2, 3, 11], 1):
@@ -74,4 +99,14 @@ for i, k in enumerate([4, 7, 1, 8, 5, 9, 12, 6, 2, 3, 11], 1):
     crop, ox, oy = cut(n, w, lab_box)
     xs = np.where(crop[8:70, :, 3] > 200)[1] # alinha pelo topo da cabeça, igual em todos
     meta[n] = dict(w=crop.shape[1], h=crop.shape[0], ax=float(xs.mean()) - 2, ay=crop.shape[0], s=.628)
+# encaixe do rosto de dor: rotação + escala + posição a partir do desenho "olhar"
+l0, e0 = face(np.array(Image.open(OUT / 'olhar.png')))
+for n in ['olhar', 'salto_1', 'salto_2', 'salto_3'] + [f'andar_{i:02d}' for i in range(1, 12)]:
+    l1, e1 = face(np.array(Image.open(OUT / f'{n}.png')))
+    m = (e1 - l1) / (e0 - l0); t = l1 - m * l0
+    meta[n]['face'] = [m.real, m.imag, t.real, t.imag]
+# no espacate o olho é maior: encaixe manual pelo canto do olho
+m, corner = 1.25 + .05j, complex(590 - (625 - meta['olhar']['ax']), 158 - meta['olhar']['oy'])
+t = complex(893 - (800 - meta['espacate']['ax']), 268 - meta['espacate']['oy']) - m * corner
+meta['espacate']['face'] = [m.real, m.imag, t.real, t.imag]
 (OUT / 'poses.json').write_text(json.dumps(meta, indent=1, default=float))

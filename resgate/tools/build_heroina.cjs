@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path'), R = require('./render.cjs'), H
   const up = M.olhar, defs = H.defs(uri, { uri: b64('olhar'), w: up.w, h: up.h, x: 625 - up.ax, y: up.oy });
   const desenho = (p) => {
     const m = M[p.img], y = p.hip ? 250 : 384;
-    return `<g transform="translate(210 ${y}) rotate(${p.r || 0}) scale(${m.s} ${m.s * (p.sy || 1)}) translate(${-m.ax} ${-m.ay})"><image href="${b64(p.img)}" width="${m.w}" height="${m.h}"/></g>`;
+    return `<g transform="translate(210 ${y}) rotate(${p.r || 0}) scale(${m.s} ${m.s * (p.sy || 1)}) translate(${-m.ax} ${-m.ay})"><image href="${b64(p.img)}" width="${m.w}" height="${m.h}"/>${p.pain && m.face ? `<g transform="matrix(${m.face[0]} ${m.face[1]} ${-m.face[1]} ${m.face[0]} ${m.face[2]} ${m.face[3]}) translate(${M.olhar.ax - 625} ${-M.olhar.oy})">${H.dorUp}</g>` : ''}</g>`;
   };
   for (const [k, a] of Object.entries(H.anims)) {
     const fr = a.f.map(p => p.img ? desenho(p) : `<g transform="translate(${210 - 610 * s} ${384 - 1284 * s}) scale(${s})">${H.body(p)}</g>`);
@@ -17,4 +17,5 @@ const fs = require('fs'), path = require('path'), R = require('./render.cjs'), H
   }
   const f = path.join(R.ART, 'sprites.json'), j = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {};
   j.heroina = out; fs.writeFileSync(f, JSON.stringify(j, null, 1)); await R.close();
+  require('child_process').execFileSync('python3', [path.join(__dirname, 'compacta.py')], { stdio: 'inherit' });
 })();

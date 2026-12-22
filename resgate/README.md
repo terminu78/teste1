@@ -15,18 +15,23 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Pular (segure para subir mais) | Espaço, Z | A | PULO |
 | Bolsada (com cima/baixo muda a direção) | J, X | X | BOLSA |
 | Dash, atravessa golpes sem dano | K, C, Shift | RB | DASH |
+| Golpe dourado (dano 2) | bolsada durante o dash | igual | DASH e BOLSA |
+| Agachar em espacate | segurar S ou seta para baixo | baixo | baixo |
 | Café: 3 acertos enchem um copo, 1 copo cura 1 coração | L, V | B | CAFÉ |
 | Descer de toldo | baixo + pular | igual | igual |
 | Pausa | Esc, P | Start | II |
 
 ## Trocar a arte
 Cada animação é uma folha em `art/<personagem>/<animação>.png`, em grade, lida da esquerda
-para a direita. As medidas ficam em `art/sprites.json`.
+para a direita. As medidas ficam em `art/sprites.json`: `cw`/`ch` é o quadro na folha; na
+heroína, `ox`/`oy` é onde ele se encaixa no quadro cheio (`fw`/`fh`), pois a sobra vazia foi
+cortada para economizar memória. As versões `_dor` aparecem com 2 corações ou menos.
 
-**Para usar poses suas**, substitua o PNG mantendo a grade. Heroína: quadros de 420x414,
+**Para usar poses suas**, substitua o PNG e, no JSON, use `cw` 420, `ch` 414 e apague `ox`,
+`oy`, `fw` e `fh`. Heroína: quadros de 420x414,
 até 6 por linha, virada para a direita, sola do pé em (210, 384), fundo transparente.
 Quadros: `idle` 8, `look_up` 6, `walk` 11, `run` 10, `jump` 3, `fall` 2, `land` 3, `dash` 2, `attack` 5, `attack_up` 5,
-`attack_down` 4, `hurt` 1, `heal` 6, `dead` 4. Se mudar a quantidade, ajuste `n` no JSON.
+`attack_down` 4, `dash_attack` 5, `crouch` 4, `hurt` 1, `heal` 6, `dead` 4. Se mudar a quantidade, ajuste `n` no JSON.
 
 As folhas atuais são geradas (Node com Playwright, Python com numpy, ffmpeg):
 
@@ -35,7 +40,7 @@ As folhas atuais são geradas (Node com Playwright, Python com numpy, ffmpeg):
     node tools/build_mundo.cjs     # inimigos, chefe, namorado, itens, blocos e fundo
     python3 tools/build_audio.py   # efeitos e músicas
 
-`look_up`, `walk`, `jump`, `fall`, `land` e o fim de `dead` usam os desenhos enviados inteiros;
+`look_up`, `walk`, `jump`, `fall`, `land`, `crouch`, `dash_attack` e o fim de `dead` usam os desenhos enviados inteiros;
 as demais são animadas por recorte.
 Rodar `build_heroina.cjs` sobrescreve poses trocadas à mão.
 
@@ -49,7 +54,7 @@ Rodar `build_heroina.cjs` sobrescreve poses trocadas à mão.
 | `r` rato | `p` pombo | `l` lixeira | `B` chefe |
 | `P` início | `C` poste (salva e cura) | `D` porta da arena (20 blocos) | `N` namorado |
 
-`1` a `6` são as placas de dica (`scripts/world/hint.gd`).
+`1` a `7` são as placas de dica (`scripts/world/hint.gd`).
 O pulo alcança 3 blocos de altura e 4 de distância; com dash, cerca de 6.
 A sensação do movimento se ajusta nas constantes no topo de `scripts/actors/player.gd`.
 

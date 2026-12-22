@@ -41,7 +41,8 @@ func think(delta: float) -> void:
 				sprite.position.x = 0.0
 				sprite.play("dive")
 				_from = position
-				_to = _from + Vector2(to.x * 2.0, to.y)
+				# mira na altura da cabeça: o espacate passa por baixo
+				_to = _from + Vector2(to.x * 2.0, to.y - 26.0)
 				_state = DIVE
 				_t = 1.0
 				Sfx.play("throw", 1.5)

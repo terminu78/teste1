@@ -78,7 +78,7 @@ func build(text: String) -> void:
 				"D": _gate_x = foot.x
 				"B": boss = _enemy(Boss.new(), foot) as Boss
 				"N": _boyfriend(foot)
-				"1", "2", "3", "4", "5", "6": _hint(int(cell(x, y)), foot)
+				"1", "2", "3", "4", "5", "6", "7": _hint(int(cell(x, y)), foot)
 	player = Player.new()
 	player.level = self
 	player.position = start if Game.checkpoint < 0 or Game.checkpoint >= checkpoints.size() else checkpoints[Game.checkpoint]
