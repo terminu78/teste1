@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>De Novo, Amor?</title>
+<meta name="claude:search" content="Jogo de plataforma e ação 2D em português, em uma cidade noturna. A heroína loira de jeans corre por telhados, usa a bolsa como arma e o dash para esquivar, enfrenta ratos, pombos, lixeiras e um guaxinim DJ para resgatar o namorado. Teclado, controle ou toque.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#1b1147;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{display:block;width:100%;height:100%;outline:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:20px;text-align:center;color:#fff;font:600 18px/1.4 system-ui,sans-serif;background:linear-gradient(#1b1147,#5a2a83 60%,#e0567f)}
+#load h1{margin:0;font-size:clamp(32px,8vw,52px);line-height:1.05;color:#ffe24d}
+#bar{width:min(320px,76vw);height:16px;border:3px solid #08070a;border-radius:10px;background:#2b2346;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#ff3f74}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Seu navegador não mostra este jogo.</canvas>
+<div id="load"><h1>De Novo, Amor?</h1><div id="bar"><i id="fill"></i></div><div id="msg">Procurando a bolsa…</div></div>
+<script src="index.js"></script>
+<script>
+{
+  const $ = (i) => document.getElementById(i), fail = (t) => { $('msg').textContent = t; $('bar').hidden = true; };
+  // o motor vem em partes (limite de tamanho por arquivo) e é remontado aqui
+  const PARTS = ['motor-1.wasm', 'motor-2.wasm'], real = window.fetch.bind(window);
+  window.fetch = async (url, opt) => {
+    if (!String(url.url || url).endsWith('index.wasm')) return real(url, opt);
+    const rs = await Promise.all(PARTS.map((p) => real(p)));
+    if (rs.some((r) => !r.ok)) return new Response(null, { status: 404 });
+    const body = new ReadableStream({ async start(c) {
+      try { for (const r of rs) { const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; c.enqueue(value); } } c.close(); } catch (e) { c.error(e); }
+    } });
+    return new Response(body, { headers: { 'Content-Type': 'application/wasm' } });
+  };
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) fail('Este navegador não tem o que o jogo precisa: ' + missing.join(', '));
+  else new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', mainPack: 'index.pck', ensureCrossOriginIsolationHeaders: false, focusCanvas: true, fileSizes: { 'index.wasm': WASM_SIZE, 'index.pck': PCK_SIZE }, gdextensionLibs: [] })
+    .startGame({ onProgress: (a, b) => { if (b > 0) $('fill').style.width = Math.min(100, a / b * 100) + '%'; } })
+    .then(() => { $('load').remove(); $('canvas').focus(); }, (e) => fail('Não consegui abrir o jogo. Recarregue a página. (' + (e?.message || e) + ')'));
+}
+</script>
+</body>
+</html>

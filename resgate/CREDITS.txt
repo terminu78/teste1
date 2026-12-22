@@ -1,0 +1,4 @@
+Heroína: arte original da autoria do projeto (art_source/heroina.png).
+Demais desenhos, efeitos sonoros e músicas: gerados pelos scripts em tools/, sem material de terceiros.
+Fonte Lilita One: Juan Montoreano, SIL Open Font License 1.1 (fonts/OFL.txt).
+Motor: Godot Engine, licença MIT, https://godotengine.org/license

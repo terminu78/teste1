@@ -1,0 +1,137 @@
+extends Node
+## Preferências, progresso e controles. O save é JSON puro (nunca objetos),
+## com versão, checksum, cópia de segurança e campos validados.
+
+signal touch_changed
+
+const SAVE_PATH := "user://save.json"
+const SAVE_VERSION := 1
+const MAX_BYTES := 4096
+const KEYS := {
+	"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN],
+	"jump": [KEY_SPACE, KEY_Z], "attack": [KEY_J, KEY_X], "dash": [KEY_K, KEY_C, KEY_SHIFT],
+	"heal": [KEY_L, KEY_V], "pause": [KEY_ESCAPE, KEY_P],
+}
+const PAD := {
+	"left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "up": JOY_BUTTON_DPAD_UP, "down": JOY_BUTTON_DPAD_DOWN,
+	"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_RIGHT_SHOULDER, "heal": JOY_BUTTON_B, "pause": JOY_BUTTON_START,
+}
+const AXES := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0]}
+
+var music_on := true
+var sfx_on := true
+var checkpoint := -1 ## -1: começo da fase
+var deaths := 0
+var time := 0.0
+var best_time := 0.0
+var touch := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	touch = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	for action: String in KEYS:
+		InputMap.add_action(action, 0.45)
+		for key: Key in KEYS[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = PAD[action]
+		InputMap.action_add_event(action, pad)
+		if AXES.has(action):
+			var axis := InputEventJoypadMotion.new()
+			axis.axis = AXES[action][0]
+			axis.axis_value = AXES[action][1]
+			InputMap.action_add_event(action, axis)
+	load_save()
+
+
+## Mostra botões na tela só para quem toca; teclado ou controle os esconde.
+func _input(event: InputEvent) -> void:
+	var now := touch
+	if event is InputEventScreenTouch:
+		now = true
+	elif event is InputEventKey or event is InputEventJoypadButton:
+		now = false
+	if now != touch:
+		touch = now
+		touch_changed.emit()
+
+
+func new_run() -> void:
+	checkpoint = -1
+	deaths = 0
+	time = 0.0
+	save()
+
+
+func finish_run() -> void:
+	if best_time <= 0.0 or time < best_time:
+		best_time = time
+	checkpoint = -1
+	save()
+
+
+func save() -> void:
+	var text := encode()
+	var tmp := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
+	if tmp == null:
+		return # navegador sem armazenamento: joga normalmente, só não guarda
+	tmp.store_string(text)
+	tmp.close()
+	# só guarda como reserva um arquivo que ainda seja válido
+	if not decode(_read(SAVE_PATH)).is_empty():
+		DirAccess.copy_absolute(SAVE_PATH, SAVE_PATH + ".bak")
+	DirAccess.rename_absolute(SAVE_PATH + ".tmp", SAVE_PATH)
+
+
+func load_save() -> void:
+	var data := decode(_read(SAVE_PATH))
+	if data.is_empty():
+		data = decode(_read(SAVE_PATH + ".bak"))
+	if data.is_empty():
+		return
+	music_on = data.music
+	sfx_on = data.sfx
+	checkpoint = data.checkpoint
+	deaths = data.deaths
+	time = data.time
+	best_time = data.best
+
+
+func encode() -> String:
+	var body := JSON.stringify({"music": music_on, "sfx": sfx_on, "checkpoint": checkpoint,
+		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01)})
+	return JSON.stringify({"version": SAVE_VERSION, "body": body, "sha256": body.sha256_text()})
+
+
+## Devolve {} se o texto estiver corrompido, adulterado ou fora dos limites.
+func decode(text: String) -> Dictionary:
+	var parser := JSON.new()
+	if text.is_empty() or parser.parse(text) != OK or not parser.data is Dictionary:
+		return {}
+	var box: Dictionary = parser.data
+	if not box.get("body") is String or not box.get("version") is float or int(box.version) != SAVE_VERSION:
+		return {}
+	if box.get("sha256") is not String or box.body.sha256_text() != box.sha256:
+		return {}
+	if parser.parse(box.body) != OK or not parser.data is Dictionary:
+		return {}
+	var d: Dictionary = parser.data
+	if not d.get("music") is bool or not d.get("sfx") is bool:
+		return {}
+	for key: String in ["checkpoint", "deaths", "time", "best"]:
+		if not d.get(key) is float or not is_finite(d[key]):
+			return {}
+	return {"music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
+		"deaths": clampi(int(d.deaths), 0, 99999), "time": clampf(d.time, 0.0, 359999.0), "best": clampf(d.best, 0.0, 359999.0)}
+
+
+static func clock(seconds: float) -> String:
+	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
+
+
+func _read(path: String) -> String:
+	var f := FileAccess.open(path, FileAccess.READ)
+	return "" if f == null or f.get_length() > MAX_BYTES else f.get_as_text()

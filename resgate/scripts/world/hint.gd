@@ -1,0 +1,43 @@
+class_name Hint
+extends Node2D
+## Placa de rua com a dica do controle em uso.
+
+const TEXTS := {
+	1: ["ANDAR: A/D ou setas", "ANDAR: alavanca à esquerda"],
+	2: ["PULAR: Espaço ou Z\nSegure para ir mais alto", "PULAR: botão azul\nSegure para ir mais alto"],
+	3: ["BOLSADA: J ou X\nTambém para cima e para baixo", "BOLSADA: botão rosa\nTambém para cima e para baixo"],
+	4: ["DASH: K, C ou Shift\nAtravessa golpes sem dano", "DASH: botão verde\nAtravessa golpes sem dano"],
+	5: ["No ar, baixo + bolsada\nquica até em espinhos", "No ar, alavanca para baixo\n+ rosa: quica em espinhos"],
+	6: ["CAFÉ: L ou V recupera vida\nBater enche o copo", "CAFÉ: botão amarelo cura\nBater enche o copo"],
+}
+
+var id := 1
+
+
+func _ready() -> void:
+	var panel := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("171033")
+	box.border_color = Color("4de3dc")
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(8)
+	box.set_content_margin_all(10)
+	panel.add_theme_stylebox_override("panel", box)
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", load("res://fonts/LilitaOne.ttf"))
+	label.add_theme_font_size_override("font_size", 19)
+	label.add_theme_color_override("font_color", Color("dffffb"))
+	panel.add_child(label)
+	add_child(panel)
+	var refresh := func() -> void:
+		label.text = TEXTS[id][1 if Game.touch else 0]
+		panel.reset_size()
+		panel.position = Vector2(-panel.get_combined_minimum_size().x / 2.0, -270)
+	refresh.call()
+	Game.touch_changed.connect(refresh)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(-5, -200, 10, 200), Color("08070a"))
+	draw_rect(Rect2(-2, -200, 4, 200), Color("6b6394"))

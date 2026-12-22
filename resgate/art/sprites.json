@@ -1,0 +1,264 @@
+{
+ "heroina": {
+  "idle": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 6,
+   "n": 8,
+   "fps": 8,
+   "loop": true
+  },
+  "run": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 6,
+   "n": 10,
+   "fps": 18,
+   "loop": true
+  },
+  "jump": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 2,
+   "n": 2,
+   "fps": 10,
+   "loop": false
+  },
+  "fall": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 2,
+   "n": 2,
+   "fps": 8,
+   "loop": true
+  },
+  "dash": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 2,
+   "n": 2,
+   "fps": 20,
+   "loop": true
+  },
+  "attack": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 5,
+   "n": 5,
+   "fps": 22,
+   "loop": false
+  },
+  "attack_up": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 5,
+   "n": 5,
+   "fps": 22,
+   "loop": false
+  },
+  "attack_down": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 4,
+   "n": 4,
+   "fps": 22,
+   "loop": false
+  },
+  "hurt": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 1,
+   "n": 1,
+   "fps": 8,
+   "loop": false
+  },
+  "heal": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 6,
+   "n": 6,
+   "fps": 10,
+   "loop": false
+  },
+  "dead": {
+   "cw": 420,
+   "ch": 414,
+   "cols": 4,
+   "n": 4,
+   "fps": 9,
+   "loop": false
+  }
+ },
+ "rato": {
+  "run": {
+   "cw": 220,
+   "ch": 160,
+   "cols": 6,
+   "n": 6,
+   "fps": 12,
+   "loop": true
+  },
+  "charge": {
+   "cw": 220,
+   "ch": 160,
+   "cols": 6,
+   "n": 6,
+   "fps": 20,
+   "loop": true
+  }
+ },
+ "pombo": {
+  "fly": {
+   "cw": 220,
+   "ch": 200,
+   "cols": 6,
+   "n": 6,
+   "fps": 14,
+   "loop": true
+  },
+  "dive": {
+   "cw": 220,
+   "ch": 200,
+   "cols": 2,
+   "n": 2,
+   "fps": 10,
+   "loop": true
+  }
+ },
+ "lixeira": {
+  "idle": {
+   "cw": 220,
+   "ch": 240,
+   "cols": 6,
+   "n": 6,
+   "fps": 6,
+   "loop": true
+  },
+  "throw": {
+   "cw": 220,
+   "ch": 240,
+   "cols": 4,
+   "n": 4,
+   "fps": 9,
+   "loop": false
+  }
+ },
+ "chefe": {
+  "idle": {
+   "cw": 560,
+   "ch": 510,
+   "cols": 4,
+   "n": 6,
+   "fps": 9,
+   "loop": true
+  },
+  "run": {
+   "cw": 560,
+   "ch": 510,
+   "cols": 4,
+   "n": 6,
+   "fps": 14,
+   "loop": true
+  },
+  "windup": {
+   "cw": 560,
+   "ch": 510,
+   "cols": 2,
+   "n": 2,
+   "fps": 8,
+   "loop": true
+  },
+  "jump": {
+   "cw": 560,
+   "ch": 510,
+   "cols": 1,
+   "n": 1,
+   "fps": 8,
+   "loop": false
+  },
+  "slam": {
+   "cw": 560,
+   "ch": 510,
+   "cols": 2,
+   "n": 2,
+   "fps": 8,
+   "loop": false
+  },
+  "throw": {
+   "cw": 560,
+   "ch": 510,
+   "cols": 4,
+   "n": 4,
+   "fps": 8,
+   "loop": false
+  },
+  "stun": {
+   "cw": 560,
+   "ch": 510,
+   "cols": 4,
+   "n": 4,
+   "fps": 8,
+   "loop": true
+  }
+ },
+ "namorado": {
+  "preso": {
+   "cw": 240,
+   "ch": 340,
+   "cols": 4,
+   "n": 4,
+   "fps": 5,
+   "loop": true
+  },
+  "livre": {
+   "cw": 240,
+   "ch": 340,
+   "cols": 4,
+   "n": 4,
+   "fps": 9,
+   "loop": true
+  }
+ },
+ "fx": {
+  "slash": {
+   "cw": 240,
+   "ch": 260,
+   "cols": 4,
+   "n": 4,
+   "fps": 20,
+   "loop": false
+  },
+  "poof": {
+   "cw": 160,
+   "ch": 160,
+   "cols": 4,
+   "n": 4,
+   "fps": 16,
+   "loop": false
+  },
+  "hit": {
+   "cw": 160,
+   "ch": 160,
+   "cols": 3,
+   "n": 3,
+   "fps": 20,
+   "loop": false
+  },
+  "vapor": {
+   "cw": 128,
+   "ch": 400,
+   "cols": 6,
+   "n": 6,
+   "fps": 12,
+   "loop": true
+  },
+  "onda": {
+   "cw": 124,
+   "ch": 124,
+   "cols": 2,
+   "n": 2,
+   "fps": 12,
+   "loop": true
+  }
+ }
+}

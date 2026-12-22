@@ -1,0 +1,388 @@
+class_name Level
+extends Node2D
+## Lê data/fase_XX.txt e monta a fase. Legenda dos caracteres no README.
+
+signal boss_started(boss: Boss)
+signal boss_defeated
+signal reached_boyfriend
+signal checkpoint_lit
+
+const T := 64
+const VIEW := Vector2(1280, 720)
+const TILES := preload("res://art/blocos.png")
+const CHUNK := 16
+
+var player: Player
+var targets: Array[Node2D] = [] ## tudo que a bolsa acerta
+var bottom := 0.0
+var width := 0
+var height := 0
+var checkpoints: Array[Vector2] = []
+var boss: Boss
+var boyfriend: AnimatedSprite2D
+var camera := Camera2D.new()
+
+var _rows: PackedStringArray = []
+var _lamps: Array[Sprite2D] = []
+var _coffees: Array[Sprite2D] = []
+var _pool: Array[Projectile] = []
+var _effects: Array[AnimatedSprite2D] = []
+var _gates: Array[Node2D] = []
+var _gate_x := 0.0
+var _shake := 0.0
+var _fight := false
+var _met := false
+var _fade: ColorRect
+var _stopping := false
+var _view := VIEW
+
+
+func build(text: String) -> void:
+	_rows = text.replace("\r", "").rstrip("\n").split("\n")
+	height = _rows.size()
+	for r in _rows:
+		width = maxi(width, r.length())
+	bottom = height * T
+	_build_solids()
+	for c in range(0, width, CHUNK):
+		var chunk := LevelChunk.new()
+		chunk.setup(self, c, mini(c + CHUNK, width))
+		add_child(chunk)
+	for i in 14:
+		var p := Projectile.new()
+		p.level = self
+		add_child(p)
+		_pool.append(p)
+	for i in 10:
+		var fx := Sprites.make("fx", "poof", Vector2(80, 80), 0.8)
+		fx.visible = false
+		fx.z_index = 8
+		fx.animation_finished.connect(fx.hide)
+		add_child(fx)
+		_effects.append(fx)
+	var start := Vector2.ZERO
+	for y in height:
+		for x in width:
+			var foot := Vector2((x + 0.5) * T, (y + 1) * T)
+			match cell(x, y):
+				"P": start = foot
+				"r": _enemy(Rat.new(), foot)
+				"p": _enemy(Pigeon.new(), foot - Vector2(0, 32))
+				"l": _enemy(Trashcan.new(), foot)
+				"C": _checkpoint(foot)
+				"c": _coffee(foot)
+				"S": _place(Vent.new(), foot)
+				"X": _place(FallingSign.new(), Vector2(x * T, y * T))
+				"G": _mover(foot, Vector2(T * 7, 0))
+				"E": _mover(foot, Vector2(0, -T * 6))
+				"D": _gate_x = foot.x
+				"B": boss = _enemy(Boss.new(), foot) as Boss
+				"N": _boyfriend(foot)
+				"1", "2", "3", "4", "5", "6": _hint(int(cell(x, y)), foot)
+	player = Player.new()
+	player.level = self
+	player.position = start if Game.checkpoint < 0 or Game.checkpoint >= checkpoints.size() else checkpoints[Game.checkpoint]
+	add_child(player)
+	for i in mini(Game.checkpoint + 1, checkpoints.size()):
+		_lamps[i].texture = Sprites.item("poste_on")
+	camera.limit_left = 0
+	camera.limit_right = width * T
+	_fit_view()
+	get_viewport().size_changed.connect(_fit_view)
+	camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
+	add_child(camera)
+	camera.make_current()
+	snap_camera()
+
+
+func set_fade(rect: ColorRect) -> void:
+	_fade = rect
+
+
+# --- Consultas ao mapa ---
+
+func cell(x: int, y: int) -> String:
+	if y < 0 or y >= height or x < 0 or x >= _rows[y].length():
+		return " "
+	return _rows[y][x]
+
+
+func is_solid(p: Vector2) -> bool:
+	return cell(floori(p.x / T), floori(p.y / T)) == "#"
+
+
+## Tem chão embaixo, está livre e sem espinho?
+func walkable(foot: Vector2) -> bool:
+	return is_solid(foot + Vector2(0, 6)) and not is_solid(foot - Vector2(0, 20)) and cell(floori(foot.x / T), floori((foot.y - 20) / T)) not in ["^", "S"]
+
+
+func is_safe(foot: Vector2) -> bool:
+	for dx in [-T, 0, T]:
+		if not walkable(foot + Vector2(dx, 0)):
+			return false
+	return true
+
+
+func on_platform(foot: Vector2) -> bool:
+	return not is_solid(foot + Vector2(-19, 6)) and not is_solid(foot + Vector2(19, 6))
+
+
+func spikes_in(r: Rect2) -> bool:
+	for y in range(floori(r.position.y / T), floori(r.end.y / T) + 1):
+		for x in range(floori(r.position.x / T), floori(r.end.x / T) + 1):
+			if cell(x, y) == "^" and r.intersects(Rect2(x * T + 6, y * T + 26, T - 12, T - 26)):
+				return true
+	return false
+
+
+# --- Efeitos ---
+
+func effect(anim: String, at: Vector2) -> void:
+	var fx: AnimatedSprite2D = _effects.pop_front()
+	_effects.append(fx)
+	fx.global_position = at
+	fx.reset_physics_interpolation()
+	fx.visible = true
+	fx.stop()
+	fx.play(anim)
+
+
+func shoot(at: Vector2, v: Vector2, kind: String) -> void:
+	for p in _pool:
+		if not p.active:
+			p.launch(at, v, kind)
+			return
+
+
+func shake(power: float) -> void:
+	_shake = maxf(_shake, power)
+
+
+func hit_stop(time: float) -> void:
+	if _stopping:
+		return
+	_stopping = true
+	Engine.time_scale = 0.05
+	await get_tree().create_timer(time, true, false, true).timeout
+	Engine.time_scale = 1.0
+	_stopping = false
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+func blink() -> void:
+	if _fade == null:
+		await get_tree().create_timer(0.2).timeout
+		return
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.16)
+	await tw.finished
+	create_tween().tween_property(_fade, "color:a", 0.0, 0.25).set_delay(0.1)
+
+
+## Em telas altas, sobe o chão para não ficar atrás dos dedos.
+func _fit_view() -> void:
+	_view = get_viewport_rect().size
+	camera.limit_bottom = int(bottom + maxf(0.0, _view.y - VIEW.y) * 0.55)
+
+
+func snap_camera() -> void:
+	camera.position = _camera_goal()
+	camera.reset_physics_interpolation()
+
+
+func _camera_goal() -> Vector2:
+	if _fight:
+		var x := _gate_x + 10.0 * T
+		var slack := 10.0 * T - _view.x / 2.0
+		if slack > 0.0: # tela estreita: acompanha dentro da arena
+			x = clampf(player.global_position.x + player.facing * 60.0, x - slack, x + slack)
+		return Vector2(x, camera.limit_bottom - _view.y / 2.0)
+	return player.global_position + Vector2(player.facing * 90.0, -130.0)
+
+
+func _physics_process(delta: float) -> void:
+	if player == null:
+		return
+	if not player.dead and not player.locked:
+		Game.time += delta
+	var goal := _camera_goal()
+	camera.position.x = lerpf(camera.position.x, goal.x, 1.0 - exp(-5.0 * delta))
+	camera.position.y = lerpf(camera.position.y, goal.y, 1.0 - exp(-7.0 * delta))
+	_shake = move_toward(_shake, 0.0, 40.0 * delta)
+	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake if _shake > 0.0 else Vector2.ZERO
+	var p := player.global_position
+	for i in checkpoints.size():
+		if i > Game.checkpoint and absf(p.x - checkpoints[i].x) < 50 and absf(p.y - checkpoints[i].y) < 80:
+			Game.checkpoint = i
+			Game.save()
+			player.hp = Player.MAX_HP
+			player.changed.emit()
+			_lamps[i].texture = Sprites.item("poste_on")
+			Sfx.play("lamp")
+			checkpoint_lit.emit()
+	for c in _coffees:
+		if c.visible and player.center().distance_to(c.global_position) < 62:
+			c.visible = false
+			player.give_coffee(Player.CUP)
+			Sfx.play("heal")
+	if boss != null and not _fight and boss.alive and _gate_x > 0.0 and p.x > _gate_x + 90:
+		_start_fight()
+	if boyfriend != null and not _met and boss != null and not boss.alive and p.x > boyfriend.position.x - 110:
+		_met = true
+		reached_boyfriend.emit()
+
+
+func _start_fight() -> void:
+	_fight = true
+	for x: float in [_gate_x, _gate_x + 20.0 * T]:
+		var gate := _box(Rect2(-24, -T * 8, 48, T * 8), 1)
+		gate.position = Vector2(x, boss.position.y)
+		for i in 2:
+			var s := Sprite2D.new()
+			s.texture = Sprites.item("portao")
+			s.position.y = -T * (1 + i * 2)
+			s.scale = Vector2(0.75, 0.5)
+			gate.add_child(s)
+		add_child(gate)
+		_gates.append(gate)
+	boss.left = _gate_x + 24
+	boss.right = _gate_x + 20.0 * T - 24
+	boss.defeated.connect(_end_fight)
+	Sfx.play("slam")
+	shake(8)
+	boss_started.emit(boss)
+
+
+func _end_fight() -> void:
+	_fight = false
+	for p in _pool:
+		p.stop()
+	for g in _gates:
+		effect("poof", g.global_position - Vector2(0, 80))
+		g.queue_free()
+	_gates.clear()
+	boss_defeated.emit()
+
+
+# --- Montagem ---
+
+## Junta blocos vizinhos em retângulos grandes: menos formas e sem emendas no chão.
+func _build_solids() -> void:
+	var used := {}
+	var body := StaticBody2D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	for y in height:
+		var x := 0
+		while x < width:
+			var ch := cell(x, y)
+			if ch == "-":
+				var n := x
+				while cell(n, y) == "-":
+					n += 1
+				var plat := _box(Rect2(x * T, y * T, (n - x) * T, 14), 2, true)
+				add_child(plat)
+				x = n
+				continue
+			if ch != "#" or used.has(Vector2i(x, y)):
+				x += 1
+				continue
+			var x1 := x
+			while cell(x1, y) == "#" and not used.has(Vector2i(x1, y)):
+				x1 += 1
+			var y1 := y + 1
+			while _row_free(x, x1, y1, used):
+				y1 += 1
+			for yy in range(y, y1):
+				for xx in range(x, x1):
+					used[Vector2i(xx, yy)] = true
+			_add_shape(body, Rect2(x * T, y * T, (x1 - x) * T, (y1 - y) * T))
+			x = x1
+	add_child(body)
+
+
+func _row_free(x0: int, x1: int, y: int, used: Dictionary) -> bool:
+	for x in range(x0, x1):
+		if cell(x, y) != "#" or used.has(Vector2i(x, y)):
+			return false
+	return true
+
+
+static func _add_shape(body: CollisionObject2D, r: Rect2, one_way := false) -> void:
+	var s := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = r.size
+	s.shape = box
+	s.position = r.get_center()
+	s.one_way_collision = one_way
+	body.add_child(s)
+
+
+static func _box(r: Rect2, layer: int, one_way := false) -> StaticBody2D:
+	var b := StaticBody2D.new()
+	b.collision_layer = layer
+	b.collision_mask = 0
+	_add_shape(b, r, one_way)
+	return b
+
+
+func _enemy(e: Enemy, at: Vector2) -> Enemy:
+	e.level = self
+	e.position = at
+	e.z_index = 3
+	add_child(e)
+	targets.append(e)
+	return e
+
+
+func _place(n: Node2D, at: Vector2) -> void:
+	n.set("level", self)
+	n.position = at
+	add_child(n)
+
+
+func _mover(at: Vector2, travel: Vector2) -> void:
+	var m := Gondola.new()
+	m.travel = travel
+	m.position = at
+	add_child(m)
+
+
+func _checkpoint(at: Vector2) -> void:
+	var s := Sprite2D.new()
+	s.texture = Sprites.item("poste_off")
+	s.scale = Vector2(0.6, 0.6)
+	s.position = at + Vector2(16, -96)
+	add_child(s)
+	_lamps.append(s)
+	checkpoints.append(at)
+
+
+func _coffee(at: Vector2) -> void:
+	var s := Sprite2D.new()
+	s.texture = Sprites.item("cafe")
+	s.scale = Vector2(0.7, 0.7)
+	s.position = at - Vector2(0, 40)
+	add_child(s)
+	_coffees.append(s)
+	var tw := s.create_tween().set_loops()
+	tw.tween_property(s, "offset:y", -10.0, 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(s, "offset:y", 4.0, 0.7).set_trans(Tween.TRANS_SINE)
+
+
+func _boyfriend(at: Vector2) -> void:
+	boyfriend = Sprites.make("namorado", "preso", Vector2(120, 326))
+	boyfriend.position = at
+	boyfriend.flip_h = true
+	add_child(boyfriend)
+
+
+func _hint(id: int, at: Vector2) -> void:
+	var h := Hint.new()
+	h.id = id
+	h.position = at
+	h.z_index = -1
+	add_child(h)

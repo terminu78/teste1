@@ -1,0 +1,369 @@
+class_name Player
+extends CharacterBody2D
+## Heroína: corrida, pulo, dash com invencibilidade, bolsada em quatro direções,
+## quique ao acertar para baixo e café para recuperar vida.
+
+signal changed
+signal died(cause: String)
+
+# --- Ajuste de sensação: mexa aqui ---
+const SPEED := 335.0
+const ACCEL := 3000.0
+const AIR_ACCEL := 2300.0
+const FRICTION := 3600.0
+const JUMP := 1010.0
+const GRAVITY_UP := 2500.0
+const GRAVITY_DOWN := 3000.0
+const MAX_FALL := 960.0
+const COYOTE := 0.1
+const BUFFER := 0.13
+const DASH_SPEED := 860.0
+const DASH_TIME := 0.19
+const DASH_COOLDOWN := 0.42
+const ATTACK_COOLDOWN := 0.32
+const ATTACK_ACTIVE := 0.13
+const POGO := 820.0
+const HEAL_TIME := 0.55
+const INVULNERABLE := 1.2
+const MAX_HP := 5
+const MAX_COFFEE := 9 ## 3 acertos enchem um copo; 1 copo recupera 1 coração
+const CUP := 3
+
+var hp := MAX_HP
+var coffee := 0
+var facing := 1.0
+var locked := false ## diálogo ou cena
+var dead := false
+var level: Level
+var god := false ## só para os testes
+
+var _coyote := 0.0
+var _buffer := 0.0
+var _dash := 0.0
+var _dash_cd := 0.0
+var _can_dash := true
+var _attack := 0.0
+var _attack_cd := 0.0
+var _attack_buffer := 0.0
+var _dir := Vector2.RIGHT
+var _hit_ids := {}
+var _heal := 0.0
+var _hurt := 0.0
+var _inv := 0.0
+var _drop := 0.0
+var _safe := Vector2.ZERO
+var _safe_t := 0.0
+var _was_floor := true
+var _ghost_t := 0.0
+var _ghosts: Array[Sprite2D] = []
+var _sprite: AnimatedSprite2D
+var _slash: AnimatedSprite2D
+
+
+func _ready() -> void:
+	collision_layer = 4
+	collision_mask = 1 | 2 # 1: sólido, 2: plataformas atravessáveis
+	floor_snap_length = 8.0
+	z_index = 5
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(38, 112)
+	shape.shape = box
+	shape.position.y = -56
+	add_child(shape)
+	_sprite = Sprites.make("heroina", "idle", Vector2(210, 384))
+	add_child(_sprite)
+	_slash = Sprites.make("fx", "slash", Vector2(120, 130), 0.72)
+	_slash.visible = false
+	_slash.animation_finished.connect(func() -> void: _slash.visible = false)
+	add_child(_slash)
+	for i in 4: # rastro do dash: quatro cópias reaproveitadas
+		var g := Sprite2D.new()
+		g.centered = false
+		g.offset = _sprite.offset
+		g.scale = _sprite.scale
+		g.top_level = true
+		g.z_index = 4
+		g.modulate.a = 0.0
+		g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(g)
+		_ghosts.append(g)
+	_safe = global_position
+
+
+func hurtbox() -> Rect2:
+	return Rect2(global_position + Vector2(-17, -104), Vector2(34, 98))
+
+
+func center() -> Vector2:
+	return global_position + Vector2(0, -60)
+
+
+func is_dashing() -> bool:
+	return _dash > 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if dead:
+		velocity.x = move_toward(velocity.x, 0, FRICTION * delta)
+		velocity.y = minf(velocity.y + GRAVITY_DOWN * delta, MAX_FALL)
+		move_and_slide()
+		return
+	_tick(delta)
+	var free := not locked and _hurt <= 0.0
+	var axis := Vector2(Input.get_axis("left", "right"), Input.get_axis("up", "down")) if free else Vector2.ZERO
+	if free:
+		_read_actions(axis)
+	else:
+		_heal = 0.0
+	if _dash > 0.0:
+		velocity = Vector2(facing * DASH_SPEED, 0)
+		_trail(delta)
+	else:
+		_move(axis.x, delta)
+	if _attack > 0.0:
+		_strike()
+	move_and_slide()
+	_after_move(delta)
+	_animate(axis.x)
+
+
+func _tick(delta: float) -> void:
+	_coyote = COYOTE if is_on_floor() else _coyote - delta
+	_buffer -= delta
+	_dash_cd -= delta
+	_attack -= delta
+	_attack_cd -= delta
+	_attack_buffer -= delta
+	_hurt -= delta
+	_inv -= delta
+	if is_on_floor():
+		_can_dash = true
+	if _dash > 0.0:
+		_dash -= delta
+		if _dash <= 0.0:
+			velocity.x = facing * SPEED
+	if _drop > 0.0:
+		_drop -= delta
+		if _drop <= 0.0:
+			set_collision_mask_value(2, true)
+	for g in _ghosts:
+		g.modulate.a = maxf(0.0, g.modulate.a - delta * 3.2)
+	# pisca enquanto está invencível
+	_sprite.modulate.a = 0.45 if _inv > 0.0 and fmod(_inv, 0.16) > 0.08 else 1.0
+
+
+func _read_actions(axis: Vector2) -> void:
+	if Input.is_action_just_pressed("jump"):
+		_buffer = BUFFER
+	if Input.is_action_just_pressed("attack"):
+		_attack_buffer = BUFFER
+	if Input.is_action_just_pressed("dash") and _dash_cd <= 0.0 and _can_dash:
+		if absf(axis.x) > 0.3:
+			facing = signf(axis.x)
+		_dash = DASH_TIME
+		_dash_cd = DASH_TIME + DASH_COOLDOWN
+		_can_dash = false
+		_heal = 0.0
+		_attack = 0.0
+		_ghost_t = 0.0
+		Sfx.play("dash")
+	if _attack_buffer > 0.0 and _attack_cd <= 0.0 and _dash <= 0.0:
+		_start_attack(axis)
+	if _buffer > 0.0 and _dash <= 0.0:
+		if axis.y > 0.5 and is_on_floor() and level.on_platform(global_position):
+			_drop = 0.22
+			set_collision_mask_value(2, false)
+			position.y += 2
+			_buffer = 0.0
+		elif _coyote > 0.0:
+			velocity.y = -JUMP
+			_buffer = 0.0
+			_coyote = 0.0
+			_heal = 0.0
+			Sfx.play("jump")
+	if Input.is_action_just_released("jump") and velocity.y < -JUMP * 0.4 and _coyote <= 0.0:
+		velocity.y *= 0.45 # soltar cedo dá um pulo baixo
+	if Input.is_action_just_pressed("heal") and _heal <= 0.0 and is_on_floor() and coffee >= CUP and hp < MAX_HP and _attack <= 0.0:
+		_heal = HEAL_TIME
+
+
+func _move(x: float, delta: float) -> void:
+	if _heal > 0.0:
+		x = 0.0
+		_heal -= delta
+		if _heal <= 0.0:
+			coffee -= CUP
+			hp = mini(hp + 1, MAX_HP)
+			Sfx.play("heal")
+			changed.emit()
+	if absf(x) > 0.25:
+		x = signf(x)
+		if _attack <= 0.0:
+			facing = x
+		velocity.x = move_toward(velocity.x, x * SPEED, (ACCEL if is_on_floor() else AIR_ACCEL) * delta)
+	elif _hurt <= 0.0:
+		velocity.x = move_toward(velocity.x, 0.0, (FRICTION if is_on_floor() else AIR_ACCEL) * delta)
+	velocity.y = minf(velocity.y + (GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN) * delta, MAX_FALL)
+
+
+func _start_attack(axis: Vector2) -> void:
+	_attack = ATTACK_ACTIVE
+	_attack_cd = ATTACK_COOLDOWN
+	_attack_buffer = 0.0
+	_heal = 0.0
+	_hit_ids.clear()
+	var anim := "attack"
+	_dir = Vector2(facing, 0)
+	if axis.y < -0.5:
+		_dir = Vector2.UP
+		anim = "attack_up"
+	elif axis.y > 0.5 and not is_on_floor():
+		_dir = Vector2.DOWN
+		anim = "attack_down"
+	_sprite.stop()
+	_sprite.play(anim)
+	_slash.position = Vector2(0, -72) + _dir * Vector2(38, 34)
+	_slash.rotation = _dir.angle() if _dir.x == 0.0 else 0.0
+	_slash.scale = Vector2(0.72 * (facing if _dir.x != 0.0 else 1.0), 0.72)
+	_slash.visible = true
+	_slash.reset_physics_interpolation()
+	_slash.stop()
+	_slash.play("slash")
+	Sfx.play("swing")
+
+
+func attack_rect() -> Rect2:
+	var c := center()
+	if _dir.x != 0.0:
+		return Rect2(c + Vector2(-10 if facing > 0 else -108, -56), Vector2(118, 104))
+	if _dir.y < 0.0:
+		return Rect2(c + Vector2(-54, -134), Vector2(108, 110))
+	return Rect2(c + Vector2(-50, 10), Vector2(100, 118))
+
+
+func _strike() -> void:
+	var area := attack_rect()
+	var bounced := false
+	for t: Node2D in level.targets:
+		if not is_instance_valid(t) or _hit_ids.has(t.get_instance_id()) or not area.intersects(t.call("hit_rect")):
+			continue
+		_hit_ids[t.get_instance_id()] = true
+		t.call("take_hit", _dir)
+		bounced = true
+		coffee = mini(coffee + 1, MAX_COFFEE)
+		changed.emit()
+		level.effect("hit", area.get_center().lerp((t.call("hit_rect") as Rect2).get_center(), 0.6))
+		Sfx.play("hit")
+		level.hit_stop(0.05)
+		if _dir.x != 0.0:
+			velocity.x = -facing * 170.0
+	if _dir.y > 0.0 and not is_on_floor() and (bounced or level.spikes_in(area)):
+		if not bounced:
+			Sfx.play("hit", 1.4)
+			level.effect("hit", global_position)
+		velocity.y = -POGO
+		_can_dash = true
+		_attack = 0.0
+
+
+func _after_move(delta: float) -> void:
+	if is_on_floor() and not _was_floor:
+		Sfx.play("land")
+	_was_floor = is_on_floor()
+	_safe_t -= delta
+	if is_on_floor() and _safe_t <= 0.0:
+		_safe_t = 0.15
+		if level.is_safe(global_position):
+			_safe = global_position
+	if level.spikes_in(Rect2(global_position + Vector2(-13, -30), Vector2(26, 30))) and _dash <= 0.0:
+		_fall_back("espinho")
+	elif global_position.y > level.bottom + 90:
+		_fall_back("queda")
+
+
+## Espinho e buraco tiram vida e devolvem ao último chão seguro.
+func _fall_back(cause: String) -> void:
+	if not _damage(cause, true):
+		return
+	velocity = Vector2.ZERO
+	if not dead:
+		_dash = 0.0
+		locked = true
+		await level.blink()
+		if not is_inside_tree():
+			return
+		global_position = _safe
+		velocity = Vector2.ZERO
+		reset_physics_interpolation()
+		level.snap_camera()
+		locked = false
+
+
+## Dano de inimigos. Dash atravessa ileso.
+func hurt(from: Vector2, cause: String) -> void:
+	if locked or _dash > 0.0 or _inv > 0.0 or dead:
+		return
+	if _damage(cause, false):
+		_hurt = 0.22
+		velocity = Vector2(signf(global_position.x - from.x + 0.01) * 420.0, -430.0)
+		level.hit_stop(0.09)
+
+
+func _damage(cause: String, force: bool) -> bool:
+	if dead or locked or (_inv > 0.0 and not force):
+		return false
+	_inv = INVULNERABLE
+	_heal = 0.0
+	_attack = 0.0
+	_slash.visible = false
+	if not god:
+		hp -= 1
+	Sfx.play("hurt")
+	level.shake(9.0)
+	changed.emit()
+	if hp <= 0:
+		dead = true
+		_sprite.play("dead")
+		_sprite.modulate.a = 1.0
+		died.emit(cause)
+	return true
+
+
+func give_coffee(amount: int) -> void:
+	coffee = mini(coffee + amount, MAX_COFFEE)
+	changed.emit()
+
+
+func _trail(delta: float) -> void:
+	_ghost_t -= delta
+	if _ghost_t > 0.0:
+		return
+	_ghost_t = 0.045
+	var g: Sprite2D = _ghosts.pop_front()
+	_ghosts.append(g)
+	g.texture = _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame)
+	g.flip_h = facing < 0
+	g.global_position = global_position
+	g.modulate = Color(1.0, 0.45, 0.75, 0.55)
+
+
+func _animate(x: float) -> void:
+	_sprite.flip_h = facing < 0
+	var anim := "idle"
+	if dead:
+		return
+	if _dash > 0.0:
+		anim = "dash"
+	elif _hurt > 0.0:
+		anim = "hurt"
+	elif _attack_cd > ATTACK_COOLDOWN - 0.24:
+		return # deixa o golpe terminar
+	elif _heal > 0.0:
+		anim = "heal"
+	elif not is_on_floor():
+		anim = "jump" if velocity.y < 120.0 else "fall"
+	elif absf(x) > 0.25 and absf(velocity.x) > 20.0:
+		anim = "run"
+	if _sprite.animation != anim:
+		_sprite.play(anim)

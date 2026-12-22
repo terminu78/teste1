@@ -1,0 +1,67 @@
+# De Novo, Amor? (nome provisório)
+
+Plataforma e ação 2D. Ela atravessa a cidade à noite, a bolsadas, para resgatar o namorado
+sequestrado por um guaxinim DJ. Godot **4.7.2**, GDScript, offline e sem coleta de dados.
+Projeto independente do que está na raiz do repositório.
+
+## Jogar
+Abra `resgate/project.godot` no Godot e pressione F5.
+
+| Ação | Teclado | Controle | Toque |
+|---|---|---|---|
+| Andar | A/D ou setas | direcional | alavanca |
+| Pular (segure para subir mais) | Espaço, Z | A | PULO |
+| Bolsada (com cima/baixo muda a direção) | J, X | X | BOLSA |
+| Dash, atravessa golpes sem dano | K, C, Shift | RB | DASH |
+| Café: 3 acertos enchem um copo, 1 copo cura 1 coração | L, V | B | CAFÉ |
+| Descer de toldo | baixo + pular | igual | igual |
+| Pausa | Esc, P | Start | II |
+
+## Trocar a arte
+Cada animação é uma folha em `art/<personagem>/<animação>.png`, em grade, lida da esquerda
+para a direita. As medidas ficam em `art/sprites.json`.
+
+**Para usar poses suas**, substitua o PNG mantendo a grade. Heroína: quadros de 420x414,
+até 6 por linha, virada para a direita, sola do pé em (210, 384), fundo transparente.
+Quadros: `idle` 8, `run` 10, `jump` 2, `fall` 2, `dash` 2, `attack` 5, `attack_up` 5,
+`attack_down` 4, `hurt` 1, `heal` 6, `dead` 4. Se mudar a quantidade, ajuste `n` no JSON.
+
+As folhas atuais são geradas (Node com Playwright, Python com numpy, ffmpeg):
+
+    node tools/build_heroina.cjs   # recorta art_source/heroina.png e anima (poses em heroina.cjs)
+    node tools/build_mundo.cjs     # inimigos, chefe, namorado, itens, blocos e fundo
+    python3 tools/build_audio.py   # efeitos e músicas
+
+Rodar `build_heroina.cjs` sobrescreve poses trocadas à mão.
+
+## Editar a fase
+`data/fase_01.txt`, um caractere por bloco de 64 px:
+
+| | | | |
+|---|---|---|---|
+| `#` sólido | `-` toldo atravessável | `^` espinho | `X` placa que cai (2 blocos) |
+| `G` andaime horizontal | `E` andaime vertical | `S` vapor | `c` café |
+| `r` rato | `p` pombo | `l` lixeira | `B` chefe |
+| `P` início | `C` poste (salva e cura) | `D` porta da arena (20 blocos) | `N` namorado |
+
+`1` a `6` são as placas de dica (`scripts/world/hint.gd`).
+O pulo alcança 3 blocos de altura e 4 de distância; com dash, cerca de 6.
+A sensação do movimento se ajusta nas constantes no topo de `scripts/actors/player.gd`.
+
+## Testes
+
+    godot --headless --path . --fixed-fps 60 res://tests/tests.tscn
+
+Cobrem save, combate e um robô que joga a fase até o resgate (sem perder vida: prova que
+dá para terminar, não que a dificuldade está boa). `tests/shots.tscn` fotografa a fase.
+
+## Gerar
+`tools/build.sh` cria `build/pagina` (web) e `build/windows/DeNovoAmor.exe`; precisa dos
+modelos de exportação oficiais. O perfil Android existe, mas ainda não foi testado:
+exige o SDK e uma chave de assinatura, que nunca deve entrar no repositório.
+
+## Decisões técnicas
+- **Desempenho:** arte pré-renderizada, projéteis e efeitos reaproveitados, inimigos dormem
+  fora da tela, contato por retângulos, blocos vizinhos fundidos em uma só colisão.
+- **Save:** JSON com versão, SHA-256, gravação atômica, cópia `.bak` e limites por campo.
+  Detecta corrupção e edição casual; não impede trapaça de quem estiver decidido.
