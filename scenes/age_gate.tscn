@@ -1,0 +1,93 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/age_gate.gd" id="1"]
+
+[node name="AgeGate" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 0.7
+
+[node name="Box" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(860, 0)
+layout_mode = 2
+theme_override_constants/separation = 48
+
+[node name="Title" type="Label" parent="Center/Box"]
+custom_minimum_size = Vector2(860, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 60
+text = "AGE_TITLE"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Body" type="Label" parent="Center/Box"]
+custom_minimum_size = Vector2(860, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 38
+text = "AGE_BODY"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Fields" type="HBoxContainer" parent="Center/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Day" type="LineEdit" parent="Center/Box/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 48
+placeholder_text = "AGE_DAY"
+alignment = 1
+max_length = 2
+virtual_keyboard_type = 2
+context_menu_enabled = false
+
+[node name="Month" type="LineEdit" parent="Center/Box/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 48
+placeholder_text = "AGE_MONTH"
+alignment = 1
+max_length = 2
+virtual_keyboard_type = 2
+context_menu_enabled = false
+
+[node name="Year" type="LineEdit" parent="Center/Box/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 48
+placeholder_text = "AGE_YEAR"
+alignment = 1
+max_length = 4
+virtual_keyboard_type = 2
+context_menu_enabled = false
+
+[node name="Confirm" type="Button" parent="Center/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 130)
+layout_mode = 2
+theme_override_font_sizes/font_size = 46
+text = "AGE_CONFIRM"
+
+[node name="Message" type="Label" parent="Center/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(860, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3

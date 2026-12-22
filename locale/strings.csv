@@ -1,0 +1,11 @@
+keys,pt_BR,en
+AGE_TITLE,Conteúdo para maiores de 18 anos,Content for adults 18+
+AGE_BODY,Informe sua data de nascimento. Ela não é salva nem enviada.,Enter your date of birth. It is not stored or sent.
+AGE_DAY,Dia,Day
+AGE_MONTH,Mês,Month
+AGE_YEAR,Ano,Year
+AGE_CONFIRM,Continuar,Continue
+AGE_INVALID,Data inválida. Confira os campos.,Invalid date. Check the fields.
+AGE_DENIED,Este jogo não está disponível para você.,This game is not available to you.
+HUD_FPS_60,60 FPS,60 FPS
+HUD_FPS_30,Economia 30 FPS,Saver 30 FPS
