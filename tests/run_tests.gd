@@ -713,7 +713,7 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	# Tapinha: só com o modo ligado, afeto alto e limite de repetição.
 	var slap: SlapController = rig.get_node("SlapController")
 	var touch: TouchSystem = rig.get_node("TouchSystem")
-	var bust: SpringBone = rig.get_node("SpringSystem").find(&"bust_l")
+	var slap_bust: SpringBone = rig.get_node("SpringSystem").find(&"bust_l")
 	var slaps: Array[StringName] = []
 	slap.slapped.connect(func(zone: StringName) -> void: slaps.append(zone))
 	slap.set_physics_process(false)
@@ -728,12 +728,12 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	_send_touch(chest, true)
 	_send_touch(chest, false)
 	_check(slaps == [&"chest"], "tapa no busto com afeto")
-	_check(bust.limit_scale > 1.0 and bust.velocity.length() > 0.0, "tapa balança as molas")
-	bust.overshoot(99.0)
-	_check(bust.limit_scale == SpringBone.MAX_LIMIT_SCALE, "alargamento tem teto")
+	_check(slap_bust.limit_scale > 1.0 and slap_bust.velocity.length() > 0.0, "tapa balança as molas")
+	slap_bust.overshoot(99.0)
+	_check(slap_bust.limit_scale == SpringBone.MAX_LIMIT_SCALE, "alargamento tem teto")
 	for i in 120:
-		bust.step(STEP, Vector2.ZERO)
-	_check(is_equal_approx(bust.limit_scale, 1.0) and bust.offset.length() <= bust.profile.max_offset + 0.01, "volta ao limite normal")
+		slap_bust.step(STEP, Vector2.ZERO)
+	_check(is_equal_approx(slap_bust.limit_scale, 1.0) and slap_bust.offset.length() <= slap_bust.profile.max_offset + 0.01, "volta ao limite normal")
 	slap._wait = 0.0
 	_send_touch(hips, true)
 	_send_touch(hips, false)
@@ -793,10 +793,11 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	grab.set_active(true)
 	_check(touch.grab_mode and not slap.active, "modo de agarrar liga")
 	var fringe := springs_sys.find(&"fringe")
-	_send_touch(screen * face, true)
-	_send_drag(screen * (face + Vector2(60, 0)))
+	var hair_spot := Vector2(-21.6, -1401.8)
+	_send_touch(screen * hair_spot, true)
+	_send_drag(screen * (hair_spot + Vector2(60, 0)))
 	_check(fringe != null and fringe.target.length() > 0.0, "cabelo acompanha o dedo")
-	_send_touch(screen * (face + Vector2(60, 0)), false)
+	_send_touch(screen * (hair_spot + Vector2(60, 0)), false)
 	_check(fringe.target == Vector2.ZERO, "soltar libera a mola")
 	mood.affection = 20.0
 	_send_touch(chest, true)
@@ -844,7 +845,8 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	_check(body_paint.save_slot(3) == OK, "salva a personagem")
 	body_paint.clear()
 	_check(body_paint.pick_color(spot).a == 0.0, "limpar apaga")
-	_check(body_paint.load_slot(3) == OK and body_paint.pick_color(spot).b > 0.9, "carrega a personagem")
+	var load_error := body_paint.load_slot(3)
+	_check(load_error == OK and body_paint.pick_color(spot).b > 0.9, "carrega a personagem")
 	for suffix in [".json", "_paint.png", "_props.png"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://custom/slot3" + suffix))
 	body_paint.clear()

@@ -392,7 +392,11 @@ func load_slot(slot: int) -> Error:
 	if not FileAccess.file_exists(base + ".json"):
 		return ERR_FILE_NOT_FOUND
 	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
-	if not (meta is Dictionary) or meta.get("version") != VERSION or meta.get("size") != [SIZE.x, SIZE.y]:
+	if not (meta is Dictionary) or meta.get("version") != VERSION:
+		return ERR_FILE_CORRUPT
+	var saved_size: Variant = meta.get("size")
+	# O JSON devolve números como float; compara por valor.
+	if not (saved_size is Array) or saved_size.size() != 2 or int(saved_size[0]) != SIZE.x or int(saved_size[1]) != SIZE.y:
 		return ERR_FILE_CORRUPT
 	var loaded: Array[Image] = []
 	for pair in [["_paint.png", "paint_sha"], ["_props.png", "props_sha"]]:

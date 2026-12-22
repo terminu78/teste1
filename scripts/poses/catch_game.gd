@@ -138,7 +138,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not playing:
 		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
-		var canvas := get_viewport().get_canvas_transform().affine_inverse() * event.position
+		var canvas: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * event.position
 		_target_x = clampf(stage.to_local(canvas).x, X_MIN, X_MAX)
 
 
