@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/stage_layout.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/character/character_rig.gd" id="2"]
@@ -6,6 +6,24 @@
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="4"]
 [ext_resource type="Resource" path="res://data/characters/leticia.tres" id="5"]
 [ext_resource type="Script" path="res://scripts/character/spring_system.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/reactions/mood_state.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/touch/touch_system.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/reactions/reaction_system.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/reactions/expression_controller.gd" id="10"]
+[ext_resource type="Script" path="res://scripts/reactions/look_controller.gd" id="11"]
+[ext_resource type="Script" path="res://scripts/reactions/arm_gesture.gd" id="12"]
+[ext_resource type="Script" path="res://scripts/ui/speech_box.gd" id="13"]
+
+[sub_resource type="StyleBoxFlat" id="speech"]
+content_margin_left = 40.0
+content_margin_top = 26.0
+content_margin_right = 40.0
+content_margin_bottom = 26.0
+bg_color = Color(0.13, 0.09, 0.18, 0.9)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
 
 [node name="Main" type="Node"]
 
@@ -60,9 +78,42 @@ rig = NodePath("..")
 script = ExtResource("6")
 rig = NodePath("..")
 
+[node name="MoodState" type="Node" parent="Stage/Character"]
+script = ExtResource("7")
+
+[node name="TouchSystem" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig")]
+script = ExtResource("8")
+rig = NodePath("..")
+
+[node name="ReactionSystem" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "touch", "mood")]
+script = ExtResource("9")
+rig = NodePath("..")
+touch = NodePath("../TouchSystem")
+mood = NodePath("../MoodState")
+
+[node name="ExpressionController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "idle", "mood", "reactions")]
+script = ExtResource("10")
+rig = NodePath("..")
+idle = NodePath("../IdleAnimator")
+mood = NodePath("../MoodState")
+reactions = NodePath("../ReactionSystem")
+
+[node name="LookController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "idle", "touch", "springs")]
+script = ExtResource("11")
+rig = NodePath("..")
+idle = NodePath("../IdleAnimator")
+touch = NodePath("../TouchSystem")
+springs = NodePath("../SpringSystem")
+
+[node name="ArmGesture" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "idle", "reactions")]
+script = ExtResource("12")
+rig = NodePath("..")
+idle = NodePath("../IdleAnimator")
+reactions = NodePath("../ReactionSystem")
+
 [node name="Interface" type="CanvasLayer" parent="."]
 
-[node name="HUD" type="Control" parent="Interface" node_paths=PackedStringArray("rig", "springs", "idle", "stage")]
+[node name="HUD" type="Control" parent="Interface" node_paths=PackedStringArray("rig", "springs", "idle", "mood", "stage")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -72,6 +123,7 @@ script = ExtResource("4")
 rig = NodePath("../../Stage/Character")
 springs = NodePath("../../Stage/Character/SpringSystem")
 idle = NodePath("../../Stage/Character/IdleAnimator")
+mood = NodePath("../../Stage/Character/MoodState")
 stage = NodePath("../../Stage")
 
 [node name="Top" type="HBoxContainer" parent="Interface/HUD"]
@@ -115,3 +167,53 @@ theme_override_font_sizes/font_size = 36
 [node name="FpsTimer" type="Timer" parent="Interface/HUD"]
 unique_name_in_owner = true
 wait_time = 0.5
+
+[node name="Debug" type="VBoxContainer" parent="Interface/HUD"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -268.0
+offset_top = 214.0
+offset_right = -48.0
+offset_bottom = 398.0
+theme_override_constants/separation = 16
+
+[node name="Mood" type="Button" parent="Interface/HUD/Debug"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(220, 84)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+
+[node name="Affection" type="Button" parent="Interface/HUD/Debug"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(220, 84)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+
+[node name="Speech" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("reactions")]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 60.0
+offset_top = -190.0
+offset_right = -60.0
+offset_bottom = -50.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("speech")
+script = ExtResource("13")
+reactions = NodePath("../../../Stage/Character/ReactionSystem")
+
+[node name="Text" type="Label" parent="Interface/HUD/Speech"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 42
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3

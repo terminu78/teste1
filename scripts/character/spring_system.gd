@@ -2,6 +2,8 @@ class_name SpringSystem
 extends Node
 ## Avança todas as molas no passo fixo de física e lê a inclinação do celular.
 
+const PUSH_RADIUS := 220.0
+
 @export var rig: CharacterRig
 
 ## Inclinação simulada pela tela de ajuste, de -1 a 1. Soma-se ao sensor.
@@ -35,6 +37,22 @@ func push_profile(profile: SpringProfile, impulse: Vector2) -> void:
 	for spring in springs:
 		if spring.profile == profile:
 			spring.push(impulse)
+
+
+## Empurra as molas de um perfil, com mais força perto do ponto.
+func push_near(profile_id: StringName, point: Vector2, impulse: Vector2) -> void:
+	for spring in springs:
+		if spring.profile.id == profile_id:
+			var strength := 1.0 - spring.middle().distance_to(point) / PUSH_RADIUS
+			if strength > 0.0:
+				spring.push(impulse * strength)
+
+
+func find(bone_id: StringName) -> SpringBone:
+	for spring in springs:
+		if spring.id == bone_id:
+			return spring
+	return null
 
 
 func reset() -> void:

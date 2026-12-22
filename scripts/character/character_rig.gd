@@ -8,6 +8,8 @@ signal built
 
 var skeleton: Skeleton2D
 var _bones: Dictionary[StringName, Bone2D] = {}
+var _pivots: Dictionary[StringName, Vector2] = {}
+var _tips: Dictionary[StringName, Vector2] = {}
 var _meshes: Dictionary[StringName, Polygon2D] = {}
 
 
@@ -29,10 +31,16 @@ func build(new_data: CharacterData) -> bool:
 		skeleton.queue_free()
 	_bones.clear()
 	_meshes.clear()
+	_pivots.clear()
+	_tips.clear()
 	data = new_data
 	_build_skeleton()
+	var groups := {}
 	for layer in data.layers:
 		_build_mesh(layer)
+		if not layer.variant_group.is_empty():
+			_meshes[layer.id].visible = not groups.has(layer.variant_group)
+			groups[layer.variant_group] = true
 	built.emit()
 	return true
 
@@ -46,20 +54,49 @@ func get_mesh(id: StringName) -> Polygon2D:
 	return _meshes.get(id)
 
 
+## Âncora do osso em repouso, no espaço da personagem.
+func get_pivot(id: StringName) -> Vector2:
+	return _pivots.get(id, Vector2.ZERO)
+
+
+func get_tip(id: StringName) -> Vector2:
+	return _tips.get(id, Vector2.ZERO)
+
+
+## Mostra uma camada do grupo e esconde as outras.
+func show_variant(group: StringName, id: StringName) -> void:
+	for layer in data.layers:
+		if layer.variant_group == group:
+			_meshes[layer.id].visible = layer.id == id
+
+
+## Move o centro da região que segue um osso. Recalcula pesos: use uma vez por toque.
+func recenter_binding(bone_id: StringName, center: Vector2) -> void:
+	for layer in data.layers:
+		for binding in layer.bindings:
+			if binding.bone_id == bone_id:
+				var mesh := _meshes[layer.id]
+				var weights := compute_weights(layer, mesh.polygon, bone_id, center)
+				for i in mesh.get_bone_count():
+					var id := StringName(mesh.get_bone_path(i).get_name(mesh.get_bone_path(i).get_name_count() - 1))
+					mesh.set_bone_weights(i, weights[id])
+				break
+
+
 func _build_skeleton() -> void:
 	skeleton = Skeleton2D.new()
-	var pivots: Dictionary[StringName, Vector2] = {}
 	for bone_data in data.bones:
 		var bone := Bone2D.new()
 		bone.name = bone_data.id
-		bone.position = bone_data.pivot - pivots.get(bone_data.parent_id, Vector2.ZERO)
+		bone.position = bone_data.pivot - _pivots.get(bone_data.parent_id, Vector2.ZERO)
 		bone.rest = Transform2D(0.0, bone.position)
 		bone.set_autocalculate_length_and_angle(false)
 		bone.set_length(maxf(bone_data.tip.length(), 10.0))
 		var parent: Node2D = _bones.get(bone_data.parent_id, skeleton)
 		parent.add_child(bone)
 		_bones[bone_data.id] = bone
-		pivots[bone_data.id] = bone_data.pivot
+		_pivots[bone_data.id] = bone_data.pivot
+		_tips[bone_data.id] = bone_data.tip
 	add_child(skeleton)
 
 
@@ -103,7 +140,7 @@ func _build_mesh(layer: CharacterLayer) -> void:
 
 
 ## Cada ligação toma sua parte do peso das anteriores, então a soma é sempre 1.
-static func compute_weights(layer: CharacterLayer, points: PackedVector2Array) -> Dictionary[StringName, PackedFloat32Array]:
+static func compute_weights(layer: CharacterLayer, points: PackedVector2Array, moved_bone := &"", moved_center := Vector2.ZERO) -> Dictionary[StringName, PackedFloat32Array]:
 	var result: Dictionary[StringName, PackedFloat32Array] = {}
 	var base := PackedFloat32Array()
 	base.resize(points.size())
@@ -113,7 +150,10 @@ static func compute_weights(layer: CharacterLayer, points: PackedVector2Array) -
 		var own := PackedFloat32Array()
 		own.resize(points.size())
 		for i in points.size():
-			own[i] = binding.weight_at(points[i])
+			var point := points[i]
+			if binding.bone_id == moved_bone:
+				point += binding.center - moved_center
+			own[i] = binding.weight_at(point)
 		for bone_id: StringName in result:
 			var previous := result[bone_id]
 			for i in points.size():

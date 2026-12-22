@@ -6,7 +6,7 @@ Personagem original da autoria do projeto.
 ## Situação
 - [x] 1. Projeto base e personagem provisória
 - [x] 2. Malha, ossos, molas e tela de ajuste
-- [ ] 3. Toque e expressões
+- [x] 3. Toque e expressões
 - [ ] 4. Necessidades, comida, banho, sono e save
 - [ ] 5. Afeto, diálogos, loja e roupas
 - [ ] 6. Otimização, testes em aparelho e exportação
@@ -27,6 +27,8 @@ Para rever a tela de idade, apague `settings.cfg` (Projeto > Abrir pasta de dado
 | `data/springs` | Perfis de mola em `.tres` |
 | `scripts/core` | Preferências, FPS, pausa e verificação de idade |
 | `scripts/character` | Montagem, molas, animação e ajustes salvos |
+| `scripts/touch` | Zonas de toque e reconhecimento de gestos |
+| `scripts/reactions` | Humor, reações, expressões, olhar e gesto da mão |
 | `scripts/ui` | Tela de idade, HUD, tela de ajuste e enquadramento |
 | `tools` | Gerador da arte provisória |
 
@@ -45,3 +47,11 @@ colocar a arte final.
 - Botão **Molas**, só em compilações de teste: ajusta em tempo real. No editor, "Salvar"
   grava em `data/springs`; no celular, fica no aparelho, e "Copiar valores" gera o texto
   para passar ao projeto.
+
+## Toque e reações
+Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
+- `zones`: elipses presas a ossos. Com `intimate`, ela afasta a mão do jogador e nenhuma
+  mola é acionada.
+- `reactions`: regras em ordem; vale a primeira que combinar zona, gesto, humor e afeto.
+- `expressions`: boca (camada do grupo `mouth`), pálpebras, sobrancelhas e rubor.
+- Os botões de humor e afeto na tela só existem em compilações de teste, até as etapas 4 e 5.

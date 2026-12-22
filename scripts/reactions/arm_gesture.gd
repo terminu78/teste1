@@ -1,0 +1,85 @@
+class_name ArmGesture
+extends Node
+## Gesto de afastar a mão do jogador, com o braço do lado tocado.
+
+const DURATION := 1.0
+const REACH_END := 0.22
+const SWEEP_END := 0.6
+## Distância horizontal entre o dedo e a mão dela, no início e no fim do gesto.
+const SWEEP := Vector2(110, 290)
+const LEAN_DEGREES := 1.8
+
+@export var rig: CharacterRig
+@export var idle: IdleAnimator
+@export var reactions: ReactionSystem
+
+var _time := -1.0
+var _side := 1.0
+var _point := Vector2.ZERO
+var _arm: Bone2D
+var _forearm: Bone2D
+var _hand := Vector2.ZERO
+
+
+func _ready() -> void:
+	process_physics_priority = -3
+	reactions.hand_refused.connect(play)
+	rig.built.connect(func() -> void: _time = -1.0)
+
+
+func play(point: Vector2) -> void:
+	_finish()
+	_side = -1.0 if point.x < 0.0 else 1.0
+	var suffix := "_l" if _side < 0.0 else "_r"
+	_arm = rig.get_bone("arm" + suffix)
+	_forearm = rig.get_bone("forearm" + suffix)
+	if _arm == null or _forearm == null:
+		return
+	_hand = rig.get_tip("forearm" + suffix)
+	_point = point
+	_time = 0.0
+
+
+func is_playing() -> bool:
+	return _time >= 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if _time < 0.0:
+		return
+	_time += delta
+	var progress := _time / DURATION
+	if progress >= 1.0:
+		_finish()
+		return
+	var weight := smoothstep(0.0, REACH_END, progress) * (1.0 - smoothstep(SWEEP_END, 1.0, progress))
+	var sweep := smoothstep(REACH_END, SWEEP_END, progress)
+	_pose(_point + Vector2(_side * lerpf(SWEEP.x, SWEEP.y, sweep), 0.0), weight)
+	idle.lean_degrees = -_side * LEAN_DEGREES * weight
+
+
+func _finish() -> void:
+	_time = -1.0
+	idle.lean_degrees = 0.0
+	if _arm and is_instance_valid(_arm):
+		_arm.rotation = 0.0
+		_forearm.rotation = 0.0
+
+
+## Cinemática inversa de dois ossos, com o cotovelo sempre para fora.
+func _pose(target: Vector2, weight: float) -> void:
+	var to_character := rig.global_transform.affine_inverse()
+	var shoulder := to_character * _arm.global_position
+	var upper := _forearm.rest.origin
+	var a := upper.length()
+	var b := _hand.length()
+	var reach := target - shoulder
+	var distance := clampf(reach.length(), absf(a - b) + 5.0, a + b - 5.0)
+	var bend := acos(clampf((a * a + distance * distance - b * b) / (2.0 * a * distance), -1.0, 1.0))
+	var elbow_angle := reach.angle() - _side * bend
+	var elbow := shoulder + Vector2.from_angle(elbow_angle) * a
+	var hand := shoulder + reach.normalized() * distance
+	var arm_rotation := wrapf(elbow_angle - upper.angle(), -PI, PI)
+	var forearm_rotation := wrapf((hand - elbow).angle() - _hand.angle() - arm_rotation, -PI, PI)
+	_arm.rotation = arm_rotation * weight
+	_forearm.rotation = forearm_rotation * weight

@@ -3,6 +3,7 @@ extends Control
 @export var rig: CharacterRig
 @export var springs: SpringSystem
 @export var idle: IdleAnimator
+@export var mood: MoodState
 @export var stage: StageLayout
 
 @onready var _name: Label = %CharacterName
@@ -23,6 +24,7 @@ func _ready() -> void:
 		_timer.timeout.connect(func() -> void: _fps.text = str(roundi(Engine.get_frames_per_second())))
 		_timer.start()
 		_create_tuner()
+		_create_mood_controls()
 
 
 func _create_tuner() -> void:
@@ -35,6 +37,23 @@ func _create_tuner() -> void:
 	button.toggled.connect(func(on: bool) -> void:
 		tuner.visible = on
 		stage.bottom_inset = tuner.get_combined_minimum_size().y if on else 0.0)
+
+
+## Só em compilações de teste: percorre humores e níveis de afeto.
+func _create_mood_controls() -> void:
+	%Debug.visible = true
+	%Mood.pressed.connect(func() -> void:
+		mood.calm_down()
+		mood.base_mood = wrapi(mood.base_mood + 1, 0, MoodState.Mood.ANNOYED) as MoodState.Mood)
+	%Affection.pressed.connect(func() -> void:
+		mood.affection = 90.0 if mood.affection < 60.0 and mood.affection >= 50.0 else (50.0 if mood.affection < 50.0 else 20.0))
+	mood.changed.connect(_show_mood)
+	_show_mood()
+
+
+func _show_mood() -> void:
+	%Mood.text = tr("MOOD_" + MoodState.Mood.keys()[mood.current()])
+	%Affection.text = tr("HUD_AFFECTION") % int(mood.affection)
 
 
 func _show_name() -> void:

@@ -11,6 +11,8 @@ const TILT_ACCELERATION := 900.0
 
 var id: StringName
 var profile: SpringProfile
+## Posição de equilíbrio; muda enquanto o dedo pressiona.
+var target := Vector2.ZERO
 var offset := Vector2.ZERO
 var velocity := Vector2.ZERO
 var angle := 0.0
@@ -21,6 +23,7 @@ var _parent: Node2D
 var _skeleton: Skeleton2D
 var _rest_position: Vector2
 var _tip: Vector2
+var _pivot: Vector2
 var _last_anchor: Vector2
 var _last_anchor_velocity: Vector2
 var _started := false
@@ -34,9 +37,11 @@ func _init(data: BoneData, bone: Bone2D, skeleton: Skeleton2D) -> void:
 	_skeleton = skeleton
 	_rest_position = bone.rest.origin
 	_tip = data.tip
+	_pivot = data.pivot
 
 
 func reset() -> void:
+	target = Vector2.ZERO
 	offset = Vector2.ZERO
 	velocity = Vector2.ZERO
 	angle = 0.0
@@ -70,7 +75,7 @@ func step(delta: float, tilt: Vector2) -> void:
 	var stiffness := minf(profile.stiffness / profile.mass, MAX_STIFFNESS)
 	var damping := minf(profile.damping / profile.mass, MAX_DAMPING)
 
-	velocity += (-stiffness * offset - damping * velocity + drive) * delta
+	velocity += (-stiffness * (offset - target) - damping * velocity + drive) * delta
 	offset += velocity * delta
 	if offset.length_squared() > profile.max_offset * profile.max_offset:
 		offset = offset.limit_length(profile.max_offset)
@@ -85,6 +90,11 @@ func step(delta: float, tilt: Vector2) -> void:
 		angle = clampf(angle, -limit, limit)
 		angular_velocity = 0.0
 	_apply()
+
+
+## Ponto médio do osso em repouso, no espaço da personagem.
+func middle() -> Vector2:
+	return _pivot + _tip * 0.5
 
 
 func _apply() -> void:

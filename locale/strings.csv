@@ -36,3 +36,46 @@ TUNE_RESTORED,Valores restaurados.,Values restored.
 TUNE_COPIED,Valores copiados.,Values copied.
 TUNE_SAVED,Ajustes salvos.,Settings saved.
 TUNE_SAVE_FAILED,Não foi possível salvar.,Could not save.
+LINE_REFUSE_LOW_1,"Opa! Essa mão se perdeu no caminho?","Whoa! Did that hand get lost?"
+LINE_REFUSE_LOW_2,"Mãozinha para cá, por favor. Isso, bem longe.","Hand over here, please. Yes, far away."
+LINE_REFUSE_LOW_3,"Calma lá! Primeiro me paga um café.","Easy there! Buy me a coffee first."
+LINE_REFUSE_HIGH_1,"Ei! Meu charme não vem com manual de toque.","Hey! My charm has no touch manual."
+LINE_REFUSE_HIGH_2,"Nã-nã-não. Mas a tentativa foi fofa.","Nuh-uh. Cute attempt, though."
+LINE_REFUSE_HIGH_3,"Mão boba detectada! Trocando por mão dada.","Sneaky hand detected! Swapping for hand-holding."
+LINE_REFUSE_ANNOYED_1,"Agora não. E aí, nunca sem convite.","Not now. And there, never uninvited."
+LINE_REFUSE_ANNOYED_2,"Hoje essa mão está de castigo.","That hand is grounded today."
+LINE_SLEEPY_1,"Hmm... só mais cinco minutinhos...","Mmm... just five more minutes..."
+LINE_SLEEPY_2,"Que carinho bom... vou acabar dormindo...","That feels nice... I might fall asleep..."
+LINE_SLEEPY_3,"Oi... eu estava quase sonhando.","Hi... I was almost dreaming."
+LINE_ANNOYED_1,"Tá bom, tá bom! Já entendi!","Okay, okay! I get it!"
+LINE_ANNOYED_2,"Eu não sou botão de elevador, viu?","I am not an elevator button, you know?"
+LINE_ANNOYED_3,"Hunf. Estou fazendo charme de brava.","Hmph. This is my charming angry face."
+LINE_FORGIVE_1,"Cafuné não vale... pronto, passou.","Head rubs are cheating... fine, all good."
+LINE_FORGIVE_2,"Assim fica difícil continuar brava.","You make it hard to stay mad."
+LINE_TICKLE_1,"Ha ha! Para, aí faz cócegas!","Ha ha! Stop, that tickles!"
+LINE_TICKLE_2,"Não vale! Barriga é golpe baixo!","No fair! The belly is a low blow!"
+LINE_TICKLE_3,"Ai, minha barriga! Ha ha ha!","Oh, my belly! Ha ha ha!"
+LINE_CHEEK_SHY_1,"Ah... você me pegou de surpresa.","Oh... you caught me off guard."
+LINE_CHEEK_SHY_2,"Fiquei vermelha? Deve ser o calor.","Am I blushing? Must be the heat."
+LINE_CHEEK_HAPPY_1,"Adoro quando você faz isso.","I love it when you do that."
+LINE_CHEEK_HAPPY_2,"Boing! Bochecha aprovada?","Boing! Cheek approved?"
+LINE_CHEEK_HOLD_1,"Se me olhar assim, eu derreto.","Look at me like that and I melt."
+LINE_CHEEK_HOLD_2,"Sua mão é quentinha. Pode ficar.","Your hand is warm. It can stay."
+LINE_FOREHEAD_1,"Conferindo se estou com febre? É só charme.","Checking for a fever? It is just charm."
+LINE_FOREHEAD_2,"Aí é lugar de beijinho, sabia?","That is a spot for kisses, you know?"
+LINE_HAIR_STROKE_1,"Hmm, cafuné... não para, não.","Mmm, head rubs... do not stop."
+LINE_HAIR_STROKE_2,"Agora meu cabelo tem o seu perfume.","Now my hair has your scent."
+LINE_HAIR_1,"Ei, demorei para arrumar isso!","Hey, that took me ages to style!"
+LINE_HAIR_2,"Gostou do penteado de hoje?","Like my hair today?"
+LINE_HAND_1,"De mãos dadas tudo fica melhor.","Everything is better holding hands."
+LINE_HAND_2,"Vem, me leva para passear.","Come on, take me for a walk."
+LINE_SHOULDER_1,"Uma massagem? Você lê pensamentos.","A massage? You read minds."
+LINE_SHOULDER_2,"Ah, bem aí... o dia foi longo.","Ah, right there... it was a long day."
+LINE_FACE_1,"Bip! Você apertou meu nariz.","Boop! You pressed my nose."
+LINE_FACE_2,"Oi! Estou bem aqui.","Hi! I am right here."
+SPRING_CHEEK,Bochechas,Cheeks
+MOOD_NEUTRAL,Tranquila,Calm
+MOOD_HAPPY,Feliz,Happy
+MOOD_SLEEPY,Com sono,Sleepy
+MOOD_ANNOYED,Irritada,Annoyed
+HUD_AFFECTION,Afeto %d,Affection %d

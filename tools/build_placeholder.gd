@@ -116,6 +116,9 @@ func _write_data() -> void:
 	data.age = 25
 	data.idle = IdleProfile.new()
 	data.bones = _bones
+	_define_zones(data)
+	_define_expressions(data)
+	_define_reactions(data)
 	for item in _art:
 		var layer := CharacterLayer.new()
 		layer.id = item.id
@@ -139,6 +142,7 @@ func _define_springs() -> void:
 	_spring("bust", [170, 13, 1, 7, 0, 0.6, 0.7])
 	_spring("thigh", [260, 18, 1, 4, 0, 0.5, 0.6])
 	_spring("jacket", [90, 8, 1, 6, 5, 0.9, 0.7])
+	_spring("cheek", [260, 9, 1, 10, 0, 0.2, 0.2])
 	_spring("tunic", [75, 7, 1, 10, 0, 0.9, 0.8])
 
 
@@ -159,7 +163,9 @@ func _define_bones() -> void:
 	_bone("torso", "body", Vector2(0, -760))
 	_bone("neck", "torso", Vector2(0, -1100))
 	_bone("head", "neck", Vector2(0, -1200))
-	_bone("mouth", "head", Vector2(0, -1225))
+	_bone("face", "head", Vector2(0, -1280))
+	_bone("nose", "face", Vector2(0, -1266))
+	_bone("mouth", "face", Vector2(0, -1225))
 	_bone("fringe", "head", Vector2(0, -1440), Vector2(0, 90), "fringe")
 	for side: int in [-1, 1]:
 		var s := "_l" if side < 0 else "_r"
@@ -170,11 +176,13 @@ func _define_bones() -> void:
 		_bone("bust" + s, "torso", Vector2(118 * side, -945), Vector2.ZERO, "bust")
 		_bone("jacket" + s, "torso", Vector2(235 * side, -1010), Vector2(-20 * side, 200), "jacket")
 		_bone("arm" + s, "torso", Vector2(205 * side, -1055))
-		_bone("forearm" + s, "arm" + s, Vector2(-365, -870) if side < 0 else Vector2(318, -840))
-		_bone("eye" + s, "head", Vector2(50 * side, -1305))
+		_bone("forearm" + s, "arm" + s, Vector2(-365, -870) if side < 0 else Vector2(318, -840),
+			Vector2(145, 115) if side < 0 else Vector2(22, 225))
+		_bone("eye" + s, "face", Vector2(50 * side, -1305))
 		_bone("iris" + s, "eye" + s, Vector2(50 * side, -1305))
 		_bone("eyelid" + s, "eye" + s, Vector2(50 * side, -1332))
-		_bone("brow" + s, "head", Vector2(50 * side, -1351))
+		_bone("cheek" + s, "head", Vector2(72 * side, -1250), Vector2.ZERO, "cheek")
+		_bone("brow" + s, "face", Vector2(50 * side, -1351))
 		_bone("earring" + s, "head", Vector2(122 * side, -1260), Vector2(0, 38), "earring")
 		_bone("hair" + s, "head", Vector2(170 * side, -1330), Vector2(35 * side, 120), "hair")
 		_bone("hair_tip" + s, "hair" + s, Vector2(205 * side, -1210), Vector2(20 * side, 110), "hair_tip")
@@ -222,11 +230,115 @@ func _bind(layer: CharacterLayer) -> void:
 				_gradient("strand" + s, Vector2(0, -1370), Vector2(0, -1255)), _gradient("strand_tip" + s, Vector2(0, -1265), Vector2(0, -1130))])
 		"hair_front":
 			_mesh(layer, "head", Vector2i(6, 5), [_gradient("fringe", Vector2(0, -1430), Vector2(0, -1330))])
-		"head", "cheeks":
-			layer.base_bone = "head"
+		"head":
+			_mesh(layer, "head", Vector2i(12, 12), _cheeks())
+		"cheeks":
+			_mesh(layer, "head", Vector2i(10, 2), _cheeks())
+		"mouth", "mouth_happy", "mouth_laugh", "mouth_shy", "mouth_annoyed", "mouth_sleepy":
+			layer.base_bone = "mouth"
+			layer.variant_group = "mouth"
 		_:
 			# Demais camadas usam o osso de mesmo nome.
 			layer.base_bone = id
+
+
+func _cheeks() -> Array:
+	return [_radial("cheek_l", Vector2(-72, -1250), Vector2(62, 58)), _radial("cheek_r", Vector2(72, -1250), Vector2(62, 58))]
+
+
+func _define_zones(data: CharacterData) -> void:
+	_zone(data, "face", "head", Vector2(0, -1285), Vector2(112, 105), 2)
+	_zone(data, "forehead", "head", Vector2(0, -1375), Vector2(85, 34), 4)
+	_zone(data, "hair", "head", Vector2(0, -1445), Vector2(170, 75), 3).drag_profiles.assign(["hair", "fringe"])
+	_zone(data, "belly", "torso", Vector2(0, -795), Vector2(140, 55), 6)
+	_zone(data, "chest", "torso", Vector2(0, -950), Vector2(240, 115), 5).intimate = true
+	_zone(data, "hips", "body", Vector2(0, -560), Vector2(305, 210), 5).intimate = true
+	for side: int in [-1, 1]:
+		var s := "_l" if side < 0 else "_r"
+		_zone(data, "cheek", "head", Vector2(72 * side, -1250), Vector2(50, 46), 4).press_bone = "cheek" + s
+		_zone(data, "hair", "head", Vector2(190 * side, -1240), Vector2(80, 150), 3).drag_profiles.assign(["hair", "hair_tip"])
+		_zone(data, "shoulder", "arm" + s, Vector2(225 * side, -1050), Vector2(80, 65), 6)
+		_zone(data, "hand", "forearm" + s, Vector2(-235, -765) if side < 0 else Vector2(340, -635), Vector2(62, 62), 7)
+
+
+func _zone(data: CharacterData, id: String, bone: String, center: Vector2, radius: Vector2, priority: int) -> TouchZone:
+	var zone := TouchZone.new()
+	zone.id = id
+	zone.bone_id = bone
+	zone.center = center
+	zone.radius = radius
+	zone.priority = priority
+	data.zones.append(zone)
+	return zone
+
+
+func _define_expressions(data: CharacterData) -> void:
+	# boca, pálpebra, altura e inclinação da sobrancelha, rubor, riso, duração
+	_expression(data, "neutral", "mouth", 0.3, 0, 0, 0.4, 0, 2)
+	_expression(data, "happy", "mouth_happy", 0.2, 7, 2, 0.55, 0, 2.2)
+	_expression(data, "content", "mouth", 0.92, 4, 6, 0.65, 0, 2.2)
+	_expression(data, "shy", "mouth_shy", 0.45, 4, 13, 1.0, 0, 2.6)
+	_expression(data, "laugh", "mouth_laugh", 0.88, 9, 5, 0.75, 1.1, 1.6)
+	_expression(data, "annoyed", "mouth_annoyed", 0.5, -7, -15, 0.45, 0, 2.4)
+	_expression(data, "teasing", "mouth", 0.42, 8, -4, 0.8, 0, 2.6)
+	_expression(data, "sleepy", "mouth_sleepy", 0.72, 1, 7, 0.4, 0, 2.6)
+	data.mood_expressions = {
+		MoodState.Mood.NEUTRAL: &"neutral", MoodState.Mood.HAPPY: &"happy",
+		MoodState.Mood.SLEEPY: &"sleepy", MoodState.Mood.ANNOYED: &"annoyed",
+	}
+
+
+func _expression(data: CharacterData, id: String, mouth: String, lid: float, brow_raise: float, tilt: float, blush: float, wiggle: float, duration: float) -> void:
+	var expression := ExpressionData.new()
+	expression.id = id
+	expression.mouth = mouth
+	expression.lid = lid
+	expression.brow_raise = brow_raise
+	expression.brow_tilt = tilt
+	expression.blush = blush
+	expression.wiggle = wiggle
+	expression.duration = duration
+	data.expressions.append(expression)
+
+
+func _define_reactions(data: CharacterData) -> void:
+	data.reactions = ReactionSet.new()
+	data.reactions.touch_rules.assign([
+		_rule("annoyed", "ANNOYED", 3, ["hair", "cheek", "forehead", "face", "hand", "shoulder"], [GestureRecognizer.Gesture.REPEATED], [], 0, 100, ReactionRule.MoodEffect.ANNOY),
+		_rule("happy", "FORGIVE", 2, ["hair"], [GestureRecognizer.Gesture.STROKE], [MoodState.Mood.ANNOYED], 0, 100, ReactionRule.MoodEffect.CALM),
+		_rule("annoyed", "ANNOYED", 3, [], [], [MoodState.Mood.ANNOYED], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("sleepy", "SLEEPY", 3, [], [], [MoodState.Mood.SLEEPY], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("laugh", "TICKLE", 3, ["belly"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("shy", "CHEEK_HOLD", 2, ["cheek"], [GestureRecognizer.Gesture.LONG_PRESS, GestureRecognizer.Gesture.STROKE], [], 30, 100, ReactionRule.MoodEffect.NONE),
+		_rule("shy", "CHEEK_SHY", 2, ["cheek"], [], [], 0, 29, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "CHEEK_HAPPY", 2, ["cheek"], [], [], 30, 100, ReactionRule.MoodEffect.NONE),
+		_rule("shy", "FOREHEAD", 2, ["forehead"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("content", "HAIR_STROKE", 2, ["hair"], [GestureRecognizer.Gesture.STROKE, GestureRecognizer.Gesture.LONG_PRESS], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "HAIR", 2, ["hair"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("shy", "HAND", 2, ["hand"], [], [], 0, 29, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "HAND", 2, ["hand"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("content", "SHOULDER", 2, ["shoulder"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("happy", "FACE", 2, ["face"], [], [], 0, 100, ReactionRule.MoodEffect.NONE),
+	])
+	data.reactions.refusal_rules.assign([
+		_rule("annoyed", "REFUSE_ANNOYED", 2, [], [], [MoodState.Mood.ANNOYED], 0, 100, ReactionRule.MoodEffect.NONE),
+		_rule("teasing", "REFUSE_LOW", 3, [], [], [], 0, 49, ReactionRule.MoodEffect.NONE),
+		_rule("teasing", "REFUSE_HIGH", 3, [], [], [], 50, 100, ReactionRule.MoodEffect.NONE),
+	])
+
+
+func _rule(expression: String, line: String, line_count: int, zones: Array, gestures: Array, moods: Array, low: int, high: int, effect: ReactionRule.MoodEffect) -> ReactionRule:
+	var rule := ReactionRule.new()
+	rule.expression = expression
+	for i in line_count:
+		rule.lines.append(StringName("LINE_%s_%d" % [line, i + 1]))
+	rule.zones.assign(zones)
+	rule.gestures.assign(gestures)
+	rule.moods.assign(moods)
+	rule.min_affection = low
+	rule.max_affection = high
+	rule.mood_effect = effect
+	return rule
 
 
 func _mesh(layer: CharacterLayer, bone: String, grid: Vector2i, bindings: Array) -> void:
@@ -310,16 +422,27 @@ func _arms() -> void:
 
 func _head() -> void:
 	_layer("head", 20, [
-		_smooth(_sym([[80, -1440], [120, -1350], [110, -1265], [62, -1202], [22, -1182]]), SKIN),
-		_line(PackedVector2Array([Vector2(-6, -1272), Vector2(4, -1262), Vector2(12, -1270)]), SKIN_DARK, 5)])
+		_smooth(_sym([[80, -1440], [120, -1350], [110, -1265], [62, -1202], [22, -1182]]), SKIN)])
+	_layer("nose", 22, [_line(PackedVector2Array([Vector2(-6, -1272), Vector2(4, -1262), Vector2(12, -1270)]), SKIN_DARK, 5)])
 	_layer("hair_back", -5, [
 		_smooth(_sym([[70, -1488], [150, -1440], [192, -1350], [205, -1250], [262, -1160], [205, -1100], [110, -1120]]), HAIR_DARK)])
 	_layer("cheeks", 21, [
-		_ellipse(Vector2(-74, -1252), Vector2(22, 13), Color(0.95, 0.45, 0.45, 0.35), 0),
-		_ellipse(Vector2(74, -1252), Vector2(22, 13), Color(0.95, 0.45, 0.45, 0.35), 0)])
+		_ellipse(Vector2(-74, -1252), Vector2(22, 13), Color(0.95, 0.45, 0.45, 0.85), 0),
+		_ellipse(Vector2(74, -1252), Vector2(22, 13), Color(0.95, 0.45, 0.45, 0.85), 0)])
 	_layer("mouth", 22, [
 		_smooth(PackedVector2Array([Vector2(-36, -1232), Vector2(-10, -1236), Vector2(0, -1232), Vector2(10, -1236), Vector2(38, -1236), Vector2(14, -1213), Vector2(-14, -1212)]), Color("b8475f"), 0),
 		_line(PackedVector2Array([Vector2(-40, -1234), Vector2(-14, -1226), Vector2(12, -1226), Vector2(44, -1240)]), INK, 5)])
+	_layer("mouth_happy", 22, [
+		_smooth(PackedVector2Array([Vector2(-40, -1240), Vector2(0, -1232), Vector2(42, -1241), Vector2(26, -1210), Vector2(0, -1202), Vector2(-24, -1210)]), Color("7a2338"), 5),
+		_line(PackedVector2Array([Vector2(-25, -1231), Vector2(0, -1226), Vector2(26, -1231)]), Color("fffaf5"), 8)])
+	_layer("mouth_laugh", 22, [
+		_smooth(PackedVector2Array([Vector2(-46, -1246), Vector2(0, -1240), Vector2(46, -1246), Vector2(34, -1206), Vector2(0, -1192), Vector2(-34, -1206)]), Color("7a2338"), 5),
+		_line(PackedVector2Array([Vector2(-31, -1236), Vector2(0, -1232), Vector2(31, -1236)]), Color("fffaf5"), 10)])
+	_layer("mouth_shy", 22, [
+		_line(PackedVector2Array([Vector2(-22, -1228), Vector2(-10, -1222), Vector2(0, -1227), Vector2(10, -1222), Vector2(22, -1229)]), Color("b8475f"), 8)])
+	_layer("mouth_annoyed", 22, [
+		_line(PackedVector2Array([Vector2(-28, -1216), Vector2(-4, -1229), Vector2(26, -1222)]), Color("b8475f"), 9)])
+	_layer("mouth_sleepy", 22, [_ellipse(Vector2(2, -1222), Vector2(11, 8), Color("7a2338"), 6)])
 	for side: int in [-1, 1]:
 		var suffix := "l" if side < 0 else "r"
 		var eye := Vector2(50 * side, -1305)

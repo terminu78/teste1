@@ -43,7 +43,7 @@ func _create_controls() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.07, 0.14, 0.88)
+	style.bg_color = Color(0.1, 0.07, 0.14, 1.0)
 	style.set_content_margin_all(28)
 	style.content_margin_bottom = 60
 	add_theme_stylebox_override(&"panel", style)

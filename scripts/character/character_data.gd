@@ -11,6 +11,11 @@ const MAX_VERTICES := 1500
 ## Um osso-pai deve vir antes dos filhos.
 @export var bones: Array[BoneData] = []
 @export var layers: Array[CharacterLayer] = []
+@export var zones: Array[TouchZone] = []
+@export var expressions: Array[ExpressionData] = []
+## Expressão de repouso de cada humor.
+@export var mood_expressions: Dictionary[MoodState.Mood, StringName] = {}
+@export var reactions: ReactionSet
 
 
 func vertex_count() -> int:
@@ -64,6 +69,34 @@ func validate() -> PackedStringArray:
 		for binding in layer.bindings:
 			if binding == null or not known.has(binding.bone_id):
 				errors.append("Camada %s: ligação com osso inexistente." % layer.id)
+	_validate_reactions(known, errors)
 	if vertices > MAX_VERTICES:
 		errors.append("%d vértices; o limite é %d." % [vertices, MAX_VERTICES])
 	return errors
+
+
+func _validate_reactions(bone_ids: Dictionary, errors: PackedStringArray) -> void:
+	for zone in zones:
+		if zone == null or not bone_ids.has(zone.bone_id):
+			errors.append("Zona de toque com osso inexistente: %s" % (zone.id if zone else &"?"))
+		elif not zone.press_bone.is_empty() and not bone_ids.has(zone.press_bone):
+			errors.append("Zona %s: osso de pressão inexistente." % zone.id)
+	var layer_ids := {}
+	for layer in layers:
+		if layer:
+			layer_ids[layer.id] = true
+	var expression_ids := {}
+	for expression in expressions:
+		if expression == null or not layer_ids.has(expression.mouth):
+			errors.append("Expressão sem boca válida: %s" % (expression.id if expression else &"?"))
+			continue
+		expression_ids[expression.id] = true
+	if expression_ids.is_empty() or reactions == null:
+		errors.append("Faltam expressões ou reações.")
+		return
+	for id: StringName in mood_expressions.values():
+		if not expression_ids.has(id):
+			errors.append("Humor usa expressão inexistente: %s" % id)
+	for rule: ReactionRule in reactions.touch_rules + reactions.refusal_rules:
+		if rule == null or not expression_ids.has(rule.expression):
+			errors.append("Reação usa expressão inexistente.")

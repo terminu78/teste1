@@ -3,6 +3,7 @@ extends Node
 ## Respiração, piscadas e balanço. Roda no passo fixo, junto com as molas.
 
 const TEST_SWAY_PIXELS := 45.0
+const WIGGLE_SPEED := 32.0
 const TEST_SWAY_PERIOD := 1.1
 
 @export var rig: CharacterRig
@@ -14,6 +15,12 @@ var test_sway := false:
 		_test_phase = 0.0
 		if _body:
 			_body.position = _body.rest.origin
+## Valores somados por outros sistemas (expressão, olhar e gestos).
+var lid_rest := 0.3
+var look_degrees := 0.0
+var lean_degrees := 0.0
+var wiggle := 0.0
+var _wiggle_phase := 0.0
 var _profile: IdleProfile
 var _body: Bone2D
 var _torso: Bone2D
@@ -41,8 +48,9 @@ func _bind() -> void:
 	_lid_left = rig.get_bone(&"eyelid_l")
 	_lid_right = rig.get_bone(&"eyelid_r")
 	_blink_time = -1.0
+	lid_rest = _profile.lid_open
 	_schedule_blink()
-	_set_lids(_profile.lid_open)
+	_set_lids(lid_rest)
 
 
 func _physics_process(delta: float) -> void:
@@ -50,13 +58,14 @@ func _physics_process(delta: float) -> void:
 		return
 	_breath_phase = fposmod(_breath_phase + delta * TAU / _profile.breath_period, TAU)
 	_sway_phase = fposmod(_sway_phase + delta * TAU / _profile.sway_period, TAU)
+	_wiggle_phase = fposmod(_wiggle_phase + delta * WIGGLE_SPEED, TAU)
 	var breath := sin(_breath_phase)
 	var sway := sin(_sway_phase)
 	if _torso:
 		_torso.scale = Vector2(1.0 + breath * _profile.breath_scale * 0.6, 1.0 + breath * _profile.breath_scale)
-		_torso.rotation_degrees = sway * _profile.torso_sway_degrees
+		_torso.rotation_degrees = sway * _profile.torso_sway_degrees + lean_degrees + sin(_wiggle_phase) * wiggle
 	if _head:
-		_head.rotation_degrees = sin(_sway_phase + 0.8) * _profile.sway_degrees
+		_head.rotation_degrees = sin(_sway_phase + 0.8) * _profile.sway_degrees + look_degrees
 	if test_sway and _body:
 		_test_phase = fposmod(_test_phase + delta * TAU / TEST_SWAY_PERIOD, TAU)
 		_body.position.x = _body.rest.origin.x + sin(_test_phase) * TEST_SWAY_PIXELS
@@ -72,15 +81,16 @@ func _update_blink(delta: float) -> void:
 		_until_blink -= delta
 		if _until_blink <= 0.0:
 			_blink_time = 0.0
+		_set_lids(lid_rest)
 		return
 	_blink_time += delta
 	var progress := _blink_time / _profile.blink_duration
 	if progress >= 1.0:
 		_blink_time = -1.0
-		_set_lids(_profile.lid_open)
+		_set_lids(lid_rest)
 		_schedule_blink()
 		return
-	_set_lids(lerpf(_profile.lid_open, 1.0, sin(progress * PI)))
+	_set_lids(lerpf(lid_rest, 1.0, sin(progress * PI)))
 
 
 func _schedule_blink() -> void:

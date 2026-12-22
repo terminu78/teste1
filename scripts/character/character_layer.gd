@@ -13,6 +13,8 @@ extends Resource
 @export var base_bone: StringName
 ## Divisões da malha. 1x1 basta para camadas rígidas.
 @export var grid := Vector2i.ONE
+## Camadas do mesmo grupo se alternam (por exemplo, bocas). A primeira começa visível.
+@export var variant_group: StringName
 @export var bindings: Array[BoneBinding] = []
 
 

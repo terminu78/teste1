@@ -29,3 +29,8 @@ func _draw() -> void:
 		draw_circle(pose.origin, 8, color)
 		if bone_data.tip != Vector2.ZERO:
 			draw_line(pose.origin, pose * bone_data.tip, color, 4)
+	for zone in rig.data.zones:
+		var pose := to_local_space * rig.get_bone(zone.bone_id).global_transform
+		draw_set_transform(pose * (zone.center - rig.get_pivot(zone.bone_id)), 0.0, zone.radius)
+		draw_arc(Vector2.ZERO, 1.0, 0, TAU, 32, Color.ORANGE_RED if zone.intimate else Color.LIME_GREEN)
+	draw_set_transform(Vector2.ZERO)
