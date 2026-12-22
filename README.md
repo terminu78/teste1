@@ -107,4 +107,7 @@ Novas comidas entram em `data/items/catalog.tres`, sem mudar código.
   guerra de travesseiros, 3. Em 100, libera o espacate para sempre.
 - As poses ficam em `CharacterData.poses` (`PoseData` + `PoseLayer`), recortadas por
   `tools/cut_poses.py` a partir de `art_source/leticia_back.jpg` e `leticia_split.jpg`.
+- **Selfie** e **Espacate costas:** poses de camada única (`art/leticia_poses/selfie.png` e
+  `split_back.png`), sem descida animada; tocar nela volta de frente. O espacate de costas
+  também exige agilidade 100.
 - O botão **+25 agil.** só existe na versão de teste.

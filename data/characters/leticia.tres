@@ -65,6 +65,8 @@
 [ext_resource type="Script" path="res://scripts/reactions/reaction_set.gd" id="63_bslco"]
 [ext_resource type="Script" path="res://scripts/character/character_data.gd" id="64_nbv4s"]
 [ext_resource type="Script" path="res://scripts/touch/touch_zone.gd" id="65_kqepi"]
+[ext_resource type="Texture2D" path="res://art/leticia_poses/split_back.png" id="pose_split_back"]
+[ext_resource type="Texture2D" path="res://art/leticia_poses/selfie.png" id="pose_selfie"]
 
 [sub_resource type="Resource" id="Resource_0yot0"]
 script = ExtResource("1_w3gje")
@@ -946,6 +948,32 @@ scale = 0.95
 camera_zoom = 0.68
 layers = Array[ExtResource("51_j4rm3")]([SubResource("Resource_tpi14"), SubResource("Resource_fkvr6"), SubResource("Resource_diybg"), SubResource("Resource_e6cia"), SubResource("Resource_2uttw"), SubResource("Resource_ns7ov"), SubResource("Resource_a7a3i")])
 
+[sub_resource type="Resource" id="Resource_sbl"]
+script = ExtResource("51_j4rm3")
+id = &"split_back_body"
+texture = ExtResource("pose_split_back")
+pivot = Vector2(600, 785)
+
+[sub_resource type="Resource" id="Resource_sbp"]
+script = ExtResource("50_d2m6v")
+id = &"split_back"
+origin = Vector2(600, 785)
+scale = 0.88
+layers = Array[ExtResource("51_j4rm3")]([SubResource("Resource_sbl")])
+
+[sub_resource type="Resource" id="Resource_sfl"]
+script = ExtResource("51_j4rm3")
+id = &"selfie_body"
+texture = ExtResource("pose_selfie")
+pivot = Vector2(424, 1200)
+
+[sub_resource type="Resource" id="Resource_sfp"]
+script = ExtResource("50_d2m6v")
+id = &"selfie"
+origin = Vector2(424, 1200)
+scale = 1.2
+layers = Array[ExtResource("51_j4rm3")]([SubResource("Resource_sfl")])
+
 [sub_resource type="Resource" id="Resource_0q8v3"]
 script = ExtResource("62_77r30")
 zones = Array[StringName]([&"pose_back"])
@@ -1439,10 +1467,28 @@ expression = &"annoyed"
 lines = Array[StringName]([&"LINE_PRANK_RAGE_1", &"LINE_PRANK_RAGE_2"])
 mood_effect = 1
 
+[sub_resource type="Resource" id="Resource_selfie_start"]
+script = ExtResource("62_77r30")
+zones = Array[StringName]([&"selfie_start"])
+expression = &"teasing"
+lines = Array[StringName]([&"LINE_SELFIE_START_1", &"LINE_SELFIE_START_2"])
+
+[sub_resource type="Resource" id="Resource_selfie_end"]
+script = ExtResource("62_77r30")
+zones = Array[StringName]([&"selfie_end"])
+expression = &"cheerful"
+lines = Array[StringName]([&"LINE_SELFIE_END_1"])
+
+[sub_resource type="Resource" id="Resource_split_back_start"]
+script = ExtResource("62_77r30")
+zones = Array[StringName]([&"split_back_start"])
+expression = &"teasing"
+lines = Array[StringName]([&"LINE_SPLIT_BACK_START_1", &"LINE_SPLIT_BACK_START_2"])
+
 [sub_resource type="Resource" id="Resource_lr446"]
 script = ExtResource("63_bslco")
 touch_rules = Array[ExtResource("62_77r30")]([SubResource("Resource_fe3iy"), SubResource("Resource_q5c8h"), SubResource("Resource_hdg4m"), SubResource("Resource_kjf3m"), SubResource("Resource_whm3d"), SubResource("Resource_dp0i3"), SubResource("Resource_h6j4q"), SubResource("Resource_0ft5g"), SubResource("Resource_m1xbe"), SubResource("Resource_ahkgx"), SubResource("Resource_p1vvm"), SubResource("Resource_cr6um"), SubResource("Resource_db4ak"), SubResource("Resource_48k33"), SubResource("Resource_8qaqj")])
-event_rules = Array[ExtResource("62_77r30")]([SubResource("Resource_0q8v3"), SubResource("Resource_5400h"), SubResource("Resource_55qav"), SubResource("Resource_hevps"), SubResource("Resource_7w3dp"), SubResource("Resource_iua4w"), SubResource("Resource_v5nxr"), SubResource("Resource_k78wr"), SubResource("Resource_qslax"), SubResource("Resource_pn73m"), SubResource("Resource_rm5ph"), SubResource("Resource_ewsa6"), SubResource("Resource_owhjo"), SubResource("Resource_c485i"), SubResource("Resource_5vdb7"), SubResource("Resource_u4w6t"), SubResource("Resource_3mbg0"), SubResource("Resource_atxfa"), SubResource("Resource_mtm0s"), SubResource("Resource_crsum"), SubResource("Resource_f2dw2"), SubResource("Resource_rfgy5"), SubResource("Resource_bulu4"), SubResource("Resource_8rln2"), SubResource("Resource_iwiid"), SubResource("Resource_owd7b"), SubResource("Resource_y40gj"), SubResource("Resource_r2nbw"), SubResource("Resource_182yr"), SubResource("Resource_xyknr"), SubResource("Resource_3yk3b"), SubResource("Resource_obexl"), SubResource("Resource_st3nk"), SubResource("Resource_ms6vb"), SubResource("Resource_wpdud"), SubResource("Resource_snjf0"), SubResource("Resource_1hb45"), SubResource("Resource_mx3o5"), SubResource("Resource_hp3rs"), SubResource("Resource_cfbsi"), SubResource("Resource_5cyy7"), SubResource("Resource_e50mp"), SubResource("Resource_bx4pp"), SubResource("Resource_vcvda"), SubResource("Resource_16f7g"), SubResource("Resource_slapc"), SubResource("Resource_slaph"), SubResource("Resource_slape"), SubResource("Resource_prank_mallet"), SubResource("Resource_prank_pie"), SubResource("Resource_prank_water"), SubResource("Resource_prank_anvil"), SubResource("Resource_prank_sulk"), SubResource("Resource_grab_head"), SubResource("Resource_grab_chest"), SubResource("Resource_grab_hips"), SubResource("Resource_grab_legs"), SubResource("Resource_grab_rough"), SubResource("Resource_prank_rage")])
+event_rules = Array[ExtResource("62_77r30")]([SubResource("Resource_0q8v3"), SubResource("Resource_5400h"), SubResource("Resource_55qav"), SubResource("Resource_hevps"), SubResource("Resource_7w3dp"), SubResource("Resource_iua4w"), SubResource("Resource_v5nxr"), SubResource("Resource_k78wr"), SubResource("Resource_qslax"), SubResource("Resource_pn73m"), SubResource("Resource_rm5ph"), SubResource("Resource_ewsa6"), SubResource("Resource_owhjo"), SubResource("Resource_c485i"), SubResource("Resource_5vdb7"), SubResource("Resource_u4w6t"), SubResource("Resource_3mbg0"), SubResource("Resource_atxfa"), SubResource("Resource_mtm0s"), SubResource("Resource_crsum"), SubResource("Resource_f2dw2"), SubResource("Resource_rfgy5"), SubResource("Resource_bulu4"), SubResource("Resource_8rln2"), SubResource("Resource_iwiid"), SubResource("Resource_owd7b"), SubResource("Resource_y40gj"), SubResource("Resource_r2nbw"), SubResource("Resource_182yr"), SubResource("Resource_xyknr"), SubResource("Resource_3yk3b"), SubResource("Resource_obexl"), SubResource("Resource_st3nk"), SubResource("Resource_ms6vb"), SubResource("Resource_wpdud"), SubResource("Resource_snjf0"), SubResource("Resource_1hb45"), SubResource("Resource_mx3o5"), SubResource("Resource_hp3rs"), SubResource("Resource_cfbsi"), SubResource("Resource_5cyy7"), SubResource("Resource_e50mp"), SubResource("Resource_bx4pp"), SubResource("Resource_vcvda"), SubResource("Resource_16f7g"), SubResource("Resource_slapc"), SubResource("Resource_slaph"), SubResource("Resource_slape"), SubResource("Resource_prank_mallet"), SubResource("Resource_prank_pie"), SubResource("Resource_prank_water"), SubResource("Resource_prank_anvil"), SubResource("Resource_prank_sulk"), SubResource("Resource_grab_head"), SubResource("Resource_grab_chest"), SubResource("Resource_grab_hips"), SubResource("Resource_grab_legs"), SubResource("Resource_grab_rough"), SubResource("Resource_prank_rage"), SubResource("Resource_selfie_start"), SubResource("Resource_selfie_end"), SubResource("Resource_split_back_start")])
 refusal_rules = Array[ExtResource("62_77r30")]([SubResource("Resource_vjw62"), SubResource("Resource_gp033"), SubResource("Resource_pyb55")])
 
 [sub_resource type="Resource" id="Resource_rqbun"]
@@ -1591,5 +1637,7 @@ reactions = SubResource("Resource_lr446")
 fist_point = Vector2(253.8, -1126.4401)
 poses = Dictionary[StringName, ExtResource("50_d2m6v")]({
 &"back": SubResource("Resource_advey"),
-&"split": SubResource("Resource_h6qx5")
+&"split": SubResource("Resource_h6qx5"),
+&"split_back": SubResource("Resource_sbp"),
+&"selfie": SubResource("Resource_sfp")
 })

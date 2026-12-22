@@ -214,3 +214,10 @@ LINE_GRAB_LEGS_2,"Pode soltar, eu não vou fugir.","You can let go, I am not run
 LINE_GRAB_LEGS_3,"Hihi, está me balançando!","Hehe, you are shaking me!"
 LINE_GRAB_ROUGH_1,"Ai, não puxa assim! Mais jeito!","Ow, do not pull like that! Be gentle!"
 LINE_GRAB_ROUGH_2,"Chega, isso foi forte demais.","That is enough, that was too rough."
+TRAY_SELFIE,Selfie,Selfie
+TRAY_SPLIT_BACK,Espacate costas,Splits back
+LINE_SELFIE_START_1,"Sorria! Ângulo de cima é o meu melhor.","Smile! The high angle is my best."
+LINE_SELFIE_START_2,"Selfie! Esse enquadramento ficou bom.","Selfie! That framing works."
+LINE_SELFIE_END_1,"Foto tirada. Depois eu mostro.","Photo taken. I will show you later."
+LINE_SPLIT_BACK_START_1,"Agora de costas. Pode olhar, mas com respeito.","Now from behind. You can look, but be respectful."
+LINE_SPLIT_BACK_START_2,"Espacate de costas! Isso exige foco.","Splits from behind! That takes focus."

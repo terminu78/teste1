@@ -16,6 +16,8 @@ const MIN_ENERGY := 15.0
 const FRONT := &""
 const BACK := &"back"
 const SPLIT := &"split"
+const SPLIT_BACK := &"split_back"
+const SELFIE := &"selfie"
 
 @export var rig: CharacterRig
 @export var puppet: PosePuppet
@@ -50,7 +52,7 @@ func is_busy() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if current != FRONT and not moving and event is InputEventScreenTouch and event.pressed:
 		get_viewport().set_input_as_handled()
-		reactions.trigger(&"pose_back_touched" if current == BACK else &"split_end")
+		reactions.trigger(&"pose_back_touched" if current == BACK else (&"selfie_end" if current == SELFIE else &"split_end"))
 		go(FRONT)
 
 
@@ -66,6 +68,14 @@ func _on_pressed(id: StringName) -> void:
 				reactions.trigger(&"pose_back" if current == BACK else &"pose_front")
 		&"stretch":
 			stretch()
+		&"selfie":
+			if go(SELFIE if current != SELFIE else FRONT):
+				reactions.trigger(&"selfie_start" if current == SELFIE else &"selfie_end")
+		&"split_back":
+			if not agility.is_unlocked():
+				reactions.trigger(&"split_locked")
+			elif go(SPLIT_BACK if current != SPLIT_BACK else FRONT):
+				reactions.trigger(&"split_back_start" if current == SPLIT_BACK else &"split_end")
 		&"split":
 			if not agility.is_unlocked():
 				reactions.trigger(&"split_locked")

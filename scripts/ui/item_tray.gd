@@ -16,6 +16,7 @@ const SLOT := Vector2(120, 124)
 
 var _slots: Dictionary[Button, ItemData] = {}
 var _split: Button
+var _split_back: Button
 var _slap_button: Button
 var _grab_button: Button
 var _rows: Dictionary[StringName, HBoxContainer] = {}
@@ -62,6 +63,9 @@ func _ready() -> void:
 	_button(&"pose", preload("res://art/items/stretch.png"), "TRAY_STRETCH").pressed.connect(pose_pressed.emit.bind(&"stretch"))
 	_split = _button(&"pose", preload("res://art/items/split.png"), "TRAY_SPLIT")
 	_split.pressed.connect(pose_pressed.emit.bind(&"split"))
+	_split_back = _button(&"pose", preload("res://art/items/split.png"), "TRAY_SPLIT_BACK")
+	_split_back.pressed.connect(pose_pressed.emit.bind(&"split_back"))
+	_button(&"pose", preload("res://art/items/pose.png"), "TRAY_SELFIE").pressed.connect(pose_pressed.emit.bind(&"selfie"))
 	_button(&"pose", null, "TRAY_BACK").pressed.connect(pose_pressed.emit.bind(&"leave"))
 	show_row(&"main")
 
@@ -71,6 +75,8 @@ func show_agility(value: float) -> void:
 	var ready := value >= AgilitySystem.FULL
 	_split.text = "TRAY_SPLIT" if ready else "%s %d%%" % [tr("TRAY_SPLIT"), floori(value)]
 	_split.self_modulate.a = 1.0 if ready else 0.55
+	_split_back.text = "TRAY_SPLIT_BACK" if ready else "%s %d%%" % [tr("TRAY_SPLIT_BACK"), floori(value)]
+	_split_back.self_modulate.a = 1.0 if ready else 0.55
 
 
 func show_row(id: StringName) -> void:
