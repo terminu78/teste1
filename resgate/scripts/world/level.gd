@@ -38,6 +38,7 @@ var theme := "" ## definir antes de build(): "", sonho, parque, lixao (arena) ou
 var dream: bool:
 	get: return theme == "sonho"
 var home: Home ## só na casa
+var focus: Node2D ## a câmera segue isto em vez dela (o namorado, em casa)
 var beds: Array[Node2D] = []
 var sheep_count := 0
 var camera := Camera2D.new()
@@ -338,6 +339,8 @@ func snap_camera() -> void:
 
 
 func _camera_goal() -> Vector2:
+	if focus != null:
+		return focus.global_position + Vector2(float(focus.get("facing")) * 90.0, -130.0)
 	if player.look != Vector2.ZERO:
 		return player.center() + player.look * _view * Vector2(0.45, 0.48)
 	if _fight:

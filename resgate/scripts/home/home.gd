@@ -13,6 +13,7 @@ var guests: Array[Guest] = []
 var carrying := -1
 var near := {} ## ponto de interação ao alcance: {id, slot, at}
 var boyfriend: AnimatedSprite2D
+var buddy: Buddy ## o namorado, quando é ele que se joga
 var _points: Array[Dictionary] = []
 var _decor: Array[Sprite2D] = []
 var _marks: Array[Sprite2D] = []
@@ -109,13 +110,52 @@ func refresh() -> void:
 	purse_changed.emit()
 
 
+## Joga com ele ou volta para ela. Ela fica parada no lugar; ele sai de onde estava.
+func swap() -> void:
+	var her := level.player
+	if buddy == null:
+		buddy = Buddy.new()
+		buddy.level = level
+		buddy.home = self
+		buddy.position = boyfriend.position
+		buddy.facing = -1.0
+		level.add_child(buddy)
+		boyfriend.visible = false
+		her.benched = true
+		her.hands.stop()
+		level.focus = buddy
+		level.floating_text("Minha vez!", buddy.global_position - Vector2(0, 190))
+	else:
+		boyfriend.position = buddy.position
+		boyfriend.visible = true
+		buddy.queue_free()
+		buddy = null
+		her.benched = false
+		level.focus = null
+		level.floating_text("Voltei.", her.global_position - Vector2(0, 150))
+	level.effect("poof", (boyfriend.position if buddy == null else buddy.position) - Vector2(0, 80))
+	Sfx.play("swing", 1.0)
+	refresh()
+
+
+## Quem está sendo jogado agora.
+func actor() -> CharacterBody2D:
+	return buddy if buddy != null else level.player
+
+
 func _physics_process(_delta: float) -> void:
-	var p := level.player
-	if p == null:
+	var her := level.player
+	if her == null:
 		return
+	if Input.is_action_just_pressed("trocar") and not her.locked and not her.sleeping and not her.rag.active and her.is_on_floor():
+		swap()
+	var p := actor()
+	for q in _points: # brincar: com ela, quando se joga com ele
+		if q.id == "quarto":
+			q.at = her.global_position if buddy != null else boyfriend.position
 	_tray.position = p.global_position + Vector2(p.facing * 34.0, -96.0)
 	near = {}
-	if not p.locked and not p.sleeping:
+	if not her.locked and not her.sleeping and not (buddy != null and buddy.limp):
 		near = _find(p.global_position)
 	_tip.visible = not near.is_empty()
 	if near.is_empty():
@@ -123,6 +163,10 @@ func _physics_process(_delta: float) -> void:
 	var at: Vector2 = near.at
 	_tip.text = "%s: %s" % [near.text, "botão amarelo" if Game.touch else "E"]
 	_tip.position = Vector2(at.x - 150.0, p.global_position.y - 200.0)
+	if buddy != null and near.id == "servir_ele":
+		near = {}
+		_tip.visible = false
+		return
 	if Input.is_action_just_pressed("heal") and p.is_on_floor():
 		use(near)
 
@@ -156,7 +200,7 @@ func use(q: Dictionary) -> void:
 			carrying = -1
 			Game.earn(tip)
 			if tip > 0:
-				level.floating_text("+%d moedas" % tip, level.player.global_position - Vector2(0, 170))
+				level.floating_text("+%d moedas" % tip, actor().global_position - Vector2(0, 170))
 			refresh()
 		"servir_ele":
 			carrying = -1

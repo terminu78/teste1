@@ -125,8 +125,10 @@ func _exit_tree() -> void:
 
 
 func _pause_menu() -> void:
-	var options := [["resume", "Continuar"], ["fone", "Telefone"] if level.home != null else ["wake", "Acordar"] if level.dream else ["retry", "Recomeçar a onda" if level.arena != null else "Voltar ao último poste"]]
+	var options := [["resume", "Continuar"], ["trocar", "Jogar com ela" if level.home != null and level.home.buddy != null else "Jogar com ele"]] if level.home != null else [["resume", "Continuar"]]
+	options.append(["fone", "Telefone"] if level.home != null else ["wake", "Acordar"] if level.dream else ["retry", "Recomeçar a onda" if level.arena != null else "Voltar ao último poste"])
 	options.append_array(_sound_options())
+	options.append_array(_feel_options())
 	options.append(["title", "Menu" if level.home != null else "Desistir dele"])
 	hud.open_menu("PAUSA", "Moedas: %d" % Game.purse if level.home != null else "%s   |   %d derrotas" % [Game.clock(Game.time), Game.deaths], options)
 
@@ -140,6 +142,10 @@ func _on_choice(id: String) -> void:
 			go_home()
 		"fechar":
 			_close_home_menu()
+		"trocar":
+			_on_choice("resume")
+			if level != null and level.home != null:
+				level.home.swap()
 		"fone":
 			if _mode == "pause":
 				_on_choice("resume")
@@ -657,6 +663,7 @@ func go_home(arriving := false) -> void:
 	level.home.menu_wanted.connect(_home_menu)
 	level.home.purse_changed.connect(_home_status)
 	if arriving:
+		hud.toast("%s: jogar com ele" % ("Botão TROCA" if Game.touch else "Tab"), 3.0)
 		_say([["NAMORADO", "Lar, doce lar! Tem comida?", TEAL], ["ELA", "Tem telefone, cozinha e parede vazia. Se vira.", PINK], ["NAMORADO", "Vou te esperar lá em cima, no quarto.", TEAL]])
 
 

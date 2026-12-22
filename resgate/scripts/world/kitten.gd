@@ -18,6 +18,7 @@ func _ready() -> void:
 	_sprite = Sprites.make("gatinho", "idle", Vector2(62, 124), 0.55)
 	_sprite.modulate = Color(COATS[int(position.x / Level.T) % COATS.size()])
 	add_child(_sprite)
+	Jiggle.wrap(_sprite)
 	add_child(_tip)
 
 

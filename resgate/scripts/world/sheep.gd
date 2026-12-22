@@ -15,6 +15,7 @@ func _ready() -> void:
 	_sprite = Sprites.make("ovelha", "idle", Vector2(110, 150), 0.56)
 	_sprite.frame = int(position.x / Level.T) % 6
 	add_child(_sprite)
+	Jiggle.wrap(_sprite)
 
 
 func _physics_process(delta: float) -> void:

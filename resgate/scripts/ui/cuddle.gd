@@ -2,7 +2,7 @@ class_name Cuddle
 extends Toy
 ## Quarto: o namorado cuida da namorada. Ela pede, ele atende: dengo, "toca aqui", comida e bagunça.
 ## Os refris coletados abrem brincadeiras novas. Ela pode virar de costas (outro desenho, mesmos ossos).
-## Carinho e tapa valem na cabeça, nas mãos e nos pés; em qualquer outro lugar ela desvia.
+## Carinho e tapa valem na cabeça, nas mãos, nos joelhos, nas canelas e nos pés; em qualquer outro lugar ela desvia.
 
 signal menu_changed ## abriu brincadeira nova
 signal loved ## encheu a barra
@@ -12,13 +12,14 @@ const ACTS := [
 	{"id": "tapa", "text": "Toca aqui!", "asks": "Toca aqui! Com força!", "can": -1},
 	{"id": "comida", "text": "Dar comida", "asks": "Tô com fome.", "can": -1},
 	{"id": "travesseiro", "text": "Travesseirada", "asks": "Guerra de travesseiro!", "can": -1},
+	{"id": "perna", "text": "Tapinha na perna", "asks": "Tapinha na perna! Pra acordar.", "can": -1},
 	{"id": "abraco", "text": "Abraço de dengo", "asks": "Quero dengo!", "can": 0},
 	{"id": "cocegas", "text": "Cócegas no pé", "asks": "Duvido você me fazer rir.", "can": 1},
 	{"id": "dancar", "text": "Dançar", "asks": "Dança comigo?", "can": 2},
 	{"id": "beijo", "text": "Beijo na bochecha", "asks": "Cadê meu beijinho?", "can": 3},
 	{"id": "boneca", "text": "Boneca de pano", "asks": "Me joga no chão molinha!", "can": 4},
 ]
-const GRABS := [Puppet.TOP, Puppet.ELB_L, Puppet.HAND_L, Puppet.ELB_R, Puppet.HAND_R, Puppet.FOOT_L, Puppet.FOOT_R, Puppet.EXTRA, Puppet.EXTRA + 1]
+const GRABS := [Puppet.TOP, Puppet.ELB_L, Puppet.HAND_L, Puppet.ELB_R, Puppet.HAND_R, Puppet.KNEE_L, Puppet.KNEE_R, Puppet.FOOT_L, Puppet.FOOT_R, Puppet.EXTRA, Puppet.EXTRA + 1]
 const MOUTH := Vector2(582, 305)
 const FACE := ["comida", "abraco", "beijo"] ## precisam dela de frente
 const HIS_FOOT := Vector2(415, 1100) ## pés do namorado no desenho dele
@@ -41,6 +42,7 @@ var _front: Puppet
 var _back: Puppet
 var _him: Puppet
 var _reach := 0.0
+var _leg := Puppet.KNEE_R ## perna do próximo tapinha
 var _him_hop := 0.0
 var _hug := 0.0
 
@@ -150,6 +152,9 @@ func tapped(at: Vector2) -> void:
 	match doll.nearest(at, GRABS, 190.0):
 		Puppet.HAND_R, Puppet.HAND_L: do("tapa")
 		Puppet.FOOT_L, Puppet.FOOT_R: do("cocegas")
+		Puppet.KNEE_L, Puppet.KNEE_R:
+			_leg = doll.nearest(at, [Puppet.KNEE_L, Puppet.KNEE_R], 999.0)
+			do("perna")
 		Puppet.TOP: do("carinho")
 
 
@@ -219,6 +224,27 @@ func _do_tapa() -> void:
 			speak(["Isso foi um tapa ou um carinho?", "Mais força, amor."].pick_random())
 		elif force > 0.85:
 			speak(["AI! Mão pesada!", "Essa ardeu. De novo!"].pick_random()))
+
+
+## Tapinha na canela, logo abaixo do joelho: estala, amassa e a perna balança.
+func _do_perna() -> void:
+	var force := power()
+	var knee := _leg
+	var foot := Puppet.FOOT_L if knee == Puppet.KNEE_L else Puppet.FOOT_R
+	var at := doll.pos[knee].lerp(doll.pos[foot], 0.3)
+	swing("luva", to_screen(at), Vector2(-240, 40), 120.0, 0.5, func() -> void:
+		doll.dent(knee, doll.pos[knee].lerp(doll.pos[foot], 0.3), Vector2(1, 0.2), force, 120.0)
+		doll.kick(foot, Vector2(14.0 + 40.0 * force, -6.0 - 20.0 * force))
+		doll.kick(knee, Vector2(6.0 + 16.0 * force, 0))
+		_jolt = 3.0 + 10.0 * force
+		word("PLEC!" if force < 0.6 else "PLÉÉÉC!", to_screen(at))
+		burst("estrelinha", to_screen(at), 3 + int(force * 12.0), 30.0, Color("ffe24d"))
+		Sfx.play("hit", 1.8 - force * 0.5)
+		if force > 0.85:
+			speak(["Ai! Acordei!", "Perna de pau, é? Toma!"].pick_random())
+		elif randf() < 0.3:
+			speak(["Hihi, faz de novo.", "Isso é massagem?"].pick_random()))
+	_leg = Puppet.KNEE_R if randf() < 0.5 else Puppet.KNEE_L
 
 
 func _do_travesseiro() -> void:

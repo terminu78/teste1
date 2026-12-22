@@ -17,11 +17,11 @@ const KEYS := {
 	"jump": [KEY_SPACE, KEY_Z], "attack": [KEY_J, KEY_X], "dash": [KEY_K, KEY_C, KEY_SHIFT],
 	"walk": [KEY_Q],
 	"heal": [KEY_L, KEY_E], "look": [KEY_V], "ragdoll": [KEY_R], "sleep": [KEY_F],
-	"call_0": [KEY_1, KEY_KP_1], "call_1": [KEY_2, KEY_KP_2], "call_2": [KEY_3, KEY_KP_3], "call": [], "call_next": [], "pause": [KEY_ESCAPE, KEY_P],
+	"call_0": [KEY_1, KEY_KP_1], "call_1": [KEY_2, KEY_KP_2], "call_2": [KEY_3, KEY_KP_3], "call": [], "call_next": [], "pause": [KEY_ESCAPE, KEY_P], "trocar": [KEY_TAB, KEY_T],
 }
 const PAD := {
 	"left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "up": JOY_BUTTON_DPAD_UP, "down": JOY_BUTTON_DPAD_DOWN,
-	"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_RIGHT_SHOULDER, "heal": JOY_BUTTON_B, "ragdoll": JOY_BUTTON_Y, "sleep": JOY_BUTTON_BACK, "call": JOY_BUTTON_LEFT_SHOULDER, "pause": JOY_BUTTON_START,
+	"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_RIGHT_SHOULDER, "heal": JOY_BUTTON_B, "ragdoll": JOY_BUTTON_Y, "sleep": JOY_BUTTON_BACK, "call": JOY_BUTTON_LEFT_SHOULDER, "pause": JOY_BUTTON_START, "trocar": JOY_BUTTON_RIGHT_STICK,
 }
 const AXES := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0], "call_next": [JOY_AXIS_TRIGGER_LEFT, 1.0]}
 

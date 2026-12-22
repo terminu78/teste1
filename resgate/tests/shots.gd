@@ -226,6 +226,37 @@ func _casa(m: Node) -> void:
 	await _snap("k_j", 120)
 	lv.player.global_position = Vector2(21, 8) * 64
 	await _snap("k_j2", 120)
+	lv.player.global_position = Vector2(12, 14) * 64
+	await frames(30)
+	h.swap()
+	var bud: Buddy = h.buddy
+	bud.global_position = Vector2(14, 14) * 64
+	await _snap("b_0", 40)
+	Input.action_press("right")
+	await _snap("b_1", 14)
+	Input.action_release("right")
+	bud.velocity.y = -900.0
+	await _snap("b_2", 12)
+	await frames(60)
+	var gst: Guest = h.guests[0]
+	gst.position.x = bud.global_position.x + 70.0
+	gst._goal = gst.position.x
+	gst._wait = 99.0
+	await frames(3)
+	bud.aim_override = gst.global_position - Vector2(0, 40)
+	Input.action_press("hand_l")
+	await frames(25)
+	bud.aim_override = bud.center() + Vector2(30, -200)
+	await _snap("b_3", 20)
+	Input.action_release("hand_l")
+	bud.aim_override = Vector2.INF
+	await frames(40)
+	bud._go_limp(true)
+	await _snap("b_4", 50)
+	bud._go_limp(false)
+	await frames(40)
+	h.swap()
+	await frames(10)
 	h.menu_wanted.emit("fone", 0)
 	await _snap("k_k", 10)
 	m._on_choice("fechar")
@@ -246,6 +277,13 @@ func _casa(m: Node) -> void:
 		await frames(40)
 	await _snap("k_o", 20)
 	await frames(240)
+	c._t = PI / 3.4
+	c._busy = 0.0
+	c._leg = Puppet.KNEE_R
+	c.do("perna")
+	await _snap("k_l1", 13)
+	await _snap("k_l2", 4)
+	await frames(90)
 	c._t = PI / 3.4
 	c._busy = 0.0
 	c.do("tapa")

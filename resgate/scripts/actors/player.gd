@@ -63,6 +63,7 @@ var look := Vector2.ZERO ## olhando ao redor: -1 a 1 em cada eixo
 var rag: Ragdoll
 var hands: Hands
 var god := false ## só para os testes
+var benched := false ## em casa, enquanto se joga com o namorado
 
 var _coyote := 0.0
 var _buffer := 0.0
@@ -113,6 +114,7 @@ func _ready() -> void:
 	_fit(STAND)
 	_sprite = Sprites.make("heroina", "idle", Vector2(210, 384))
 	add_child(_sprite)
+	Jiggle.wrap(_sprite)
 	_slash = Sprites.make("fx", "slash", Vector2(120, 130), 0.72)
 	_slash.visible = false
 	_slash.animation_finished.connect(func() -> void: _slash.visible = false)
@@ -192,7 +194,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick(delta)
 	_look_around()
-	if not locked and _hug <= 0.0 and Input.is_action_just_pressed("ragdoll"):
+	if not locked and not benched and _hug <= 0.0 and Input.is_action_just_pressed("ragdoll"):
 		if rag.active:
 			_stand_up()
 		else:
@@ -203,11 +205,11 @@ func _physics_process(delta: float) -> void:
 	if sleeping:
 		_doze(delta)
 		return
-	if not locked and _hurt <= 0.0 and _hug <= 0.0 and _dash <= 0.0 and is_on_floor() and Input.is_action_just_pressed("sleep"):
+	if not locked and not benched and _hurt <= 0.0 and _hug <= 0.0 and _dash <= 0.0 and is_on_floor() and Input.is_action_just_pressed("sleep"):
 		_lie_down()
 		return
 	_low = _ceiling()
-	var free := not locked and _hurt <= 0.0 and _hug <= 0.0
+	var free := not locked and not benched and _hurt <= 0.0 and _hug <= 0.0
 	var axis := Vector2(Input.get_axis("left", "right"), Input.get_axis("up", "down")) if free else Vector2.ZERO
 	if free:
 		_read_actions(axis)

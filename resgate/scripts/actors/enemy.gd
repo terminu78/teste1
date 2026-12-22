@@ -22,6 +22,12 @@ var _bumped := {}
 var _flash := 0.0
 
 
+
+func _init() -> void:
+	ready.connect(func() -> void: # depois do _ready de cada inimigo, que cria o desenho
+		if sprite != null:
+			Jiggle.wrap(sprite))
+
 func hit_rect() -> Rect2:
 	return Rect2(global_position + body.position, body.size)
 

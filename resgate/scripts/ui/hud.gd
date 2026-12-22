@@ -209,6 +209,8 @@ func _make_talk() -> void:
 
 func show_status(on: bool, at_home := false) -> void:
 	_at_home = at_home
+	touch.off["trocar"] = not at_home
+	touch.queue_redraw()
 	for c: CanvasItem in _hearts + _cups + _sodas + [_face, _lives]:
 		c.visible = not at_home
 	_status.visible = on

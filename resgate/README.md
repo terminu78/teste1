@@ -27,6 +27,7 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Descer de toldo | baixo + pular | igual | igual |
 | Chamar gatinho de armadura (fase 3) | 1, 2 e 3 | LB chama, LT troca | tocar na carta |
 | Interagir (casa, bruxa caída) | E, L | B | botão amarelo |
+| Trocar de personagem (casa) | Tab, T | R3 | botão TROCA |
 | Pausa | Esc, P | Start | II |
 
 ## Vidas
@@ -80,8 +81,10 @@ Fase `data/casa.txt`, tema `casa`, lógica em `scripts/home/`. Tabelas de comida
 `pantry.gd` (a ordem é a do save: só acrescente no fim). Telefone (também no menu de pausa) chama até 5 visitas,
 a cozinha serve o que elas pedem em troca de gorjeta, e a porta volta a qualquer fase. As moedas que sobram da fase 3 vão para casa.
 
+Em casa dá para jogar com o namorado (Tab ou "Jogar com ele" na pausa): `Buddy` (`scripts/home/buddy.gd`) é o boneco com ossos dele, que anda, pula, fica mole (R) e usa as mãos como ela: botão esquerdo e direito do mouse (no toque e no controle, o botão da bolsa). Clique rápido é tapa; segurar agarra uma visita e soltar arremessa; segurar nela é cafuné.
+
 No quarto, `Cuddle` (`scripts/ui/cuddle.gd`) é o minigame de dengo. `ACTS` lista as brincadeiras; `can` diz qual refri abre cada uma.
-Carinho e tapa valem na cabeça, nas mãos e nos pés; em outro lugar ela desvia, de frente ou de costas.
+Carinho e tapa valem na cabeça, nas mãos, nas canelas (tapinha na perna) e nos pés; em outro lugar ela desvia, de frente ou de costas.
 "Virar de costas" troca o desenho (`ela_costas`, mesmos ossos). A primeira barra cheia dá o casaco.
 
 Golpes (tapa, travesseirada, smash) usam o medidor FORÇA, que sobe e desce sozinho: quanto mais alto, mais a pele
@@ -89,6 +92,9 @@ amassa (`Puppet.dent`) e mais o corpo balança. As barras "Distorção" e "Balan
 
 `Puppet` (`scripts/ui/puppet.gd`) anima qualquer desenho com ossos. Recorte e articulações: `tools/recorta_bonecos.py`, `tools/recorta_casal.py` (namorado, costas, finais)
 e `tools/ossos.py`. Móveis, comidas e quarto: `tools/build_casa.cjs`.
+
+## Molejo
+`Jiggle` (`scripts/actors/jiggle.gd`) embrulha o desenho de cada personagem (heroína, inimigos, chefes, gatinhos, visitas) e o estica, amassa e balança conforme ele acelera: pouso amassa, pulo estica, arrancada inclina. A barra "Distorção" (pausa e minigames) regula o tamanho; "Balanço", quanto tempo treme. Com Distorção no zero, desliga.
 
 ## Mundo dos sonhos
 Dormir numa cama (`Z` no mapa) abre `data/sonho_01.txt`: gravidade leve, ovelhas-trampolim (`o`), nuvens

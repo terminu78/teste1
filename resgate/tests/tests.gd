@@ -1366,6 +1366,100 @@ func _house() -> void:
 	check(h.decorate(1, 1) and Game.purse == 12, "de novo é de graça")
 	check(not h.decorate(5, 2) and not h.decorate(0, Pantry.COAT), "planta não vai na parede, casaco só com dengo")
 	check(h.decorate(5, Pantry.HAT), "chapéu da bruxa vira troféu")
+	# jogar com ele
+	p.global_position = Vector2(12, 14) * 64
+	await frames(20)
+	await _press("trocar")
+	await frames(5)
+	var b := h.buddy
+	check(b != null and p.benched and lv.focus == b and not h.boyfriend.visible, "Tab troca para o namorado")
+	b.global_position = Vector2(10, 14) * 64
+	await frames(30)
+	var x0 := b.global_position.x
+	var px := p.global_position.x
+	_axis(1.0)
+	await frames(30)
+	_axis(0)
+	check(b.global_position.x > x0 + 60.0 and absf(p.global_position.x - px) < 2.0, "ele anda, ela fica parada")
+	Input.action_press("jump")
+	await frames(10)
+	Input.action_release("jump")
+	check(b.global_position.y < 14 * 64 - 40.0, "ele pula")
+	await frames(70)
+	check(b.is_on_floor(), "e volta ao chão")
+	var bend2 := 0.0
+	for bone: Array in b.doll._bones:
+		bend2 = maxf(bend2, absf(b.doll.pos[bone[0]].distance_to(b.doll.pos[bone[1]]) / b.doll.gap(bone[0], bone[1]) - 1.0))
+	check(bend2 < 0.1, "ossos dele não esticam (%.3f)" % bend2)
+	# mãos: tapa numa visita, agarra, arremessa
+	var v: Guest = h.guests[1]
+	v._goal = b.global_position.x + 70.0
+	v.position.x = v._goal
+	v._wait = 99.0
+	v._hop = 0.0
+	v._vy = 0.0
+	await frames(5)
+	b.aim_override = v.global_position - Vector2(0, 40)
+	Input.action_press("hand_r")
+	await frames(3)
+	Input.action_release("hand_r")
+	await frames(8)
+	check(v._vy != 0.0 or v._hop < 0.0, "tapa dele faz a visita pular (mão em %s)" % b.hand(1))
+	await frames(60)
+	b.aim_override = v.global_position - Vector2(0, 40)
+	Input.action_press("hand_l")
+	await frames(25)
+	check(b._held[0] == v and v.lifted, "segurar agarra a visita")
+	b.aim_override = b.center() + Vector2(0, -200)
+	await frames(20)
+	check(v._hop < -40.0, "a visita sobe com a mão")
+	Input.action_release("hand_l")
+	await frames(3)
+	check(not v.lifted, "soltar larga")
+	await frames(80)
+	check(v._hop == 0.0, "a visita cai no chão")
+	# cafuné nela
+	b.global_position = p.global_position + Vector2(-90, 0)
+	await frames(20)
+	b.aim_override = p.global_position - Vector2(0, 80)
+	var hearts := lv.get_child_count()
+	Input.action_press("hand_r")
+	await frames(30)
+	Input.action_release("hand_r")
+	check(lv.get_child_count() > hearts, "segurar nela é cafuné")
+	b.aim_override = Vector2.INF
+	# mole
+	await _press("ragdoll")
+	await frames(60)
+	var low := true
+	for i in b.doll.pos.size():
+		low = low and b.doll.pos[i].y <= Buddy.FOOT.y + 26.0
+	check(b.limp and b.doll.mode == Puppet.FALL and low, "R deixa ele mole no chão")
+	await _press("ragdoll")
+	await frames(90)
+	check(not b.limp and b.doll.pos[Puppet.TOP].distance_to(b.doll.rest[Puppet.TOP]) < 80.0, "R de novo levanta")
+	# brincar com ela a partir dele
+	b.global_position = p.global_position
+	await frames(5)
+	check(h.near.get("id") == "quarto", "perto dela, E abre a brincadeira")
+	await _press("trocar")
+	await frames(3)
+	check(h.buddy == null and not p.benched and h.boyfriend.visible and lv.focus == null, "Tab volta para ela")
+	h.boyfriend.position = Vector2(8.6, 8) * 64
+	# molejo: pouso amassa
+	p.global_position = Vector2(12, 11) * 64
+	p.velocity = Vector2(0, 600)
+	var jig: Jiggle = p._sprite.get_parent()
+	var squashed := 1.0
+	for i in 40:
+		await frames(1)
+		squashed = minf(squashed, jig.scale.y)
+	check(squashed < 0.95, "pouso amassa a heroína (%.2f)" % squashed)
+	Game.squash = 0.0
+	p.global_position = Vector2(12, 11) * 64
+	await frames(40)
+	check(is_equal_approx(jig.scale.y, 1.0), "distorção zero desliga o molejo")
+	Game.squash = 0.5
 	# subir a escada pulando
 	p.global_position = Vector2(17.5, 14) * 64
 	await frames(5)
@@ -1422,6 +1516,17 @@ func _house() -> void:
 	_mouse(paw + Vector2(120, 60), false)
 	await frames(150)
 	check(far > 50.0 and c.doll.pos[Puppet.HAND_R].distance_to(c.doll.rest[Puppet.HAND_R]) < 40.0, "a mão puxada volta (%d px)" % far)
+	# tapinha na perna
+	c._busy = 0.0
+	c._same = 0
+	var shin := c.to_screen(c.doll.pos[Puppet.KNEE_R].lerp(c.doll.pos[Puppet.FOOT_R], 0.1))
+	before = c.love
+	_mouse(shin, true)
+	await frames(3)
+	_mouse(shin, false)
+	await frames(14)
+	check(c.love > before and c._last == "perna" and not c.doll.dents.is_empty(), "tapinha na perna amassa a canela")
+	await frames(120)
 	# força: tapa no alto do medidor amassa e balança mais que tapa fraco
 	var moved := []
 	for top: bool in [false, true]:

@@ -10,8 +10,10 @@ const BUTTONS := {
 	"heal": [Vector2(-235, -215), 42.0, Color("ffc53d"), "CAFÉ"],
 	"ragdoll": [Vector2(-345, -205), 34.0, Color("a06bff"), "MOLE"],
 	"sleep": [Vector2(-385, -80), 34.0, Color("7f8bff"), "SONO"],
+	"trocar": [Vector2(-400, -320), 34.0, Color("ff8f3d"), "TROCA"],
 }
 
+var off := {"trocar": true} ## botões que não valem agora
 var _stick := -1
 var _origin := Vector2.ZERO
 var _tip := Vector2.ZERO
@@ -45,6 +47,8 @@ func _press(finger: int, at: Vector2) -> void:
 	if grab.is_valid() and grab.call(at):
 		return
 	for action: String in BUTTONS:
+		if off.get(action, false):
+			continue
 		var b: Array = BUTTONS[action]
 		if at.distance_to(size + b[0]) < b[1] * 1.25:
 			_held[finger] = action
@@ -98,6 +102,8 @@ func _draw() -> void:
 	draw_arc(base, RADIUS, 0, TAU, 40, Color(1, 1, 1, 0.45), 3.0, true)
 	draw_circle(base + _tip, 34, Color(1, 1, 1, 0.45))
 	for action: String in BUTTONS:
+		if off.get(action, false):
+			continue
 		var b: Array = BUTTONS[action]
 		var p: Vector2 = size + b[0]
 		var c: Color = b[2]

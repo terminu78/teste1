@@ -5,6 +5,7 @@ extends Node2D
 var level: Level
 var home: Home
 var who := 0
+var lifted := false ## na mão do namorado
 var wants := -1
 var _d: Dictionary
 var _sprite: AnimatedSprite2D
@@ -12,6 +13,7 @@ var _goal := 0.0
 var _wait := 1.0
 var _ask := 0.0
 var _vy := 0.0
+var _vx := 0.0
 var _hop := 0.0
 var _bubble := Sprite2D.new()
 var _food := Sprite2D.new()
@@ -22,6 +24,7 @@ func _ready() -> void:
 	z_index = 3
 	_sprite = Sprites.make(_d.set, _d.idle, _d.foot, _d.size)
 	add_child(_sprite)
+	Jiggle.wrap(_sprite)
 	_bubble.texture = Sprites.item("pedido")
 	_bubble.scale = Vector2(0.62, 0.62)
 	_bubble.position.y = -tall() - 46.0
@@ -45,11 +48,19 @@ func _physics_process(delta: float) -> void:
 		_ask -= delta
 		if _ask <= 0.0:
 			ask(_d.food if randf() < 0.65 else randi() % Pantry.FOODS.size())
+	if lifted:
+		_sprite.position.y = _hop
+		_sprite.rotation = sin(Time.get_ticks_msec() * 0.02) * 0.2 # esperneia
+		return
+	_sprite.rotation = 0.0
 	if _hop < 0.0 or _vy != 0.0:
 		_vy += 1700.0 * delta
 		_hop = minf(0.0, _hop + _vy * delta)
+		position.x = clampf(position.x + _vx * delta, 1.6 * Level.T, (home.level.width - 1.6) * Level.T)
 		if _hop == 0.0:
 			_vy = 0.0
+			_vx = 0.0
+			_goal = position.x
 	_sprite.position.y = _hop
 	var dx := _goal - position.x
 	if absf(dx) < 6.0:
@@ -102,6 +113,19 @@ func feed(food: int) -> int:
 	say("MEU FAVORITO!" if loved else "Delícia!")
 	Sfx.play("heal", 1.2)
 	return (Pantry.FOODS[food][2] as int) + (3 if loved else 2)
+
+
+## Pendurado na mão: a altura do corpo segue a mão, o chão continua o mesmo.
+func hang(y: float) -> void:
+	_hop = minf(0.0, y - global_position.y)
+
+
+## Solto no ar: cai até o chão com o empurrão que levou.
+func toss(vx: float) -> void:
+	_vx = vx
+	_vy = -200.0
+	if _hop == 0.0:
+		_vy = 0.0
 
 
 func jump(v: float) -> void:

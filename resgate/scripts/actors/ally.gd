@@ -34,6 +34,7 @@ func _ready() -> void:
 	_sprite = Sprites.make("gato_" + kind, "idle", Vector2(80, 160), 0.62)
 	_sprite.animation_finished.connect(func() -> void: _sprite.play("idle"))
 	add_child(_sprite)
+	Jiggle.wrap(_sprite)
 	_heart.texture = Sprites.item("amor")
 	_heart.position.y = -112
 	_heart.scale = Vector2(0.7, 0.7)
