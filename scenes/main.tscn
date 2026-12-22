@@ -36,6 +36,8 @@
 [ext_resource type="Script" path="res://scripts/interactions/prank_controller.gd" id="64"]
 [ext_resource type="Script" path="res://scripts/interactions/grab_controller.gd" id="65"]
 [ext_resource type="Script" path="res://scripts/ui/room_controller.gd" id="66"]
+[ext_resource type="Script" path="res://scripts/interactions/noodle_controller.gd" id="68"]
+[ext_resource type="Script" path="res://scripts/interactions/twerk_controller.gd" id="69"]
 [ext_resource type="Texture2D" path="res://art/room/bedroom.jpg" id="67"]
 
 [sub_resource type="StyleBoxFlat" id="speech"]
@@ -256,6 +258,16 @@ springs = NodePath("../SpringSystem")
 mood = NodePath("../MoodState")
 reactions = NodePath("../ReactionSystem")
 
+[node name="NoodleController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("rig", "drag", "touch", "body", "mood", "reactions", "effects")]
+script = ExtResource("68")
+rig = NodePath("..")
+drag = NodePath("../../../Interface/ItemDrag")
+touch = NodePath("../TouchSystem")
+body = NodePath("../BodyReaction")
+mood = NodePath("../MoodState")
+reactions = NodePath("../ReactionSystem")
+effects = NodePath("../Effects")
+
 [node name="NeedsSystem" type="Node" parent="Stage/Character"]
 script = ExtResource("40")
 
@@ -296,6 +308,17 @@ agility = NodePath("../AgilitySystem")
 reactions = NodePath("../ReactionSystem")
 effects = NodePath("../Effects")
 stage = NodePath("../..")
+
+[node name="TwerkController" type="Node" parent="Stage/Character" node_paths=PackedStringArray("touch", "springs", "idle", "needs", "mood", "reactions", "effects", "rig")]
+script = ExtResource("69")
+touch = NodePath("../TouchSystem")
+springs = NodePath("../SpringSystem")
+idle = NodePath("../IdleAnimator")
+needs = NodePath("../NeedsSystem")
+mood = NodePath("../MoodState")
+reactions = NodePath("../ReactionSystem")
+effects = NodePath("../Effects")
+rig = NodePath("..")
 
 [node name="GameSession" type="Node" parent="Stage/Character" node_paths=PackedStringArray("poses", "agility", "needs", "mood", "touch", "feed", "kiss", "pillow", "fist", "bath", "sleep", "tray", "reactions")]
 script = ExtResource("43")
@@ -448,7 +471,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="Tray" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("fist", "slap", "grab", "room")]
+[node name="Tray" type="PanelContainer" parent="Interface/HUD" node_paths=PackedStringArray("fist", "slap", "grab", "room", "twerk")]
 script = ExtResource("27")
 unique_name_in_owner = true
 layout_mode = 1
@@ -466,6 +489,7 @@ fist = NodePath("../../../Stage/Character/FistBump")
 slap = NodePath("../../../Stage/Character/SlapController")
 grab = NodePath("../../../Stage/Character/GrabController")
 room = NodePath("../../../Stage/Room")
+twerk = NodePath("../../../Stage/Character/TwerkController")
 
 [node name="DragSprite" type="Sprite2D" parent="Interface"]
 visible = false

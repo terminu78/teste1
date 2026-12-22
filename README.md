@@ -83,6 +83,11 @@ Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
 - **Agarrar (Brincar > Agarrar):** o dedo segura cabeça/cabelo, pernas (afeto 40), busto ou
   quadril (afeto 60); as molas seguem a mão e voltam balançando. Movimento brusco por mais
   de 1,2 s a irrita e o modo desliga. Zonas: campo `grabbable`; tabela em `GrabController.PARTS`.
+- **Macarrão de piscina (Travessuras):** balançado rápido dá uma batida mole (leve tranco,
+  estrela); devagar sobre ela, uma cutucada. O macarrão pende conforme o movimento. Em busto
+  e quadril só com afeto 60; mais de 5 batidas em 6 s e ela reclama.
+- **Dançar (Brincar > Dançar):** por 15 s, quadril e busto balançam no ritmo (molas). Exige
+  afeto 50 e energia 20; gasta 8 de energia ao terminar. Constantes em `TwerkController`.
 - **Quarto (Brincar > Quarto):** alterna o cenário. A imagem fica em `art/room/bedroom.jpg`
   (provisória); os nós da sala ficam no grupo `living_room`.
 

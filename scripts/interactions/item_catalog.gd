@@ -10,3 +10,4 @@ extends Resource
 @export var pie: ItemData
 @export var bucket: ItemData
 @export var anvil: ItemData
+@export var noodle: ItemData

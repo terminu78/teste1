@@ -14,6 +14,7 @@
 [ext_resource type="Texture2D" path="res://art/items/sponge.png" id="12_s1jf3"]
 [ext_resource type="Texture2D" path="res://art/items/pie.png" id="13_pie"]
 [ext_resource type="Texture2D" path="res://art/items/salami.png" id="17_salami"]
+[ext_resource type="Texture2D" path="res://art/items/noodle.png" id="18_noodle"]
 [ext_resource type="Texture2D" path="res://art/items/bucket.png" id="14_bucket"]
 [ext_resource type="Texture2D" path="res://art/items/anvil.png" id="15_anvil"]
 [ext_resource type="Texture2D" path="res://art/items/mallet.png" id="16_mallet"]
@@ -114,6 +115,12 @@ texture = ExtResource("17_salami")
 nutrition = 22
 energy = 2
 
+[sub_resource type="Resource" id="Resource_noodle"]
+script = ExtResource("1_odksi")
+id = &"noodle"
+kind = 10
+texture = ExtResource("18_noodle")
+
 [resource]
 script = ExtResource("10_ud1ck")
 foods = Array[ExtResource("1_odksi")]([SubResource("Resource_xscti"), SubResource("Resource_wml6m"), SubResource("Resource_2bhyd"), SubResource("Resource_u2arw"), SubResource("Resource_g4h0i"), SubResource("Resource_1mguq"), SubResource("Resource_salami")])
@@ -125,3 +132,4 @@ mallet = SubResource("Resource_mallet")
 pie = SubResource("Resource_pie")
 bucket = SubResource("Resource_bucket")
 anvil = SubResource("Resource_anvil")
+noodle = SubResource("Resource_noodle")

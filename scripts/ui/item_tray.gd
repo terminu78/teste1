@@ -12,6 +12,7 @@ const SLOT := Vector2(120, 124)
 @export var fist: FistBump
 @export var slap: SlapController
 @export var grab: GrabController
+@export var twerk: TwerkController
 @export var room: RoomController
 
 var _slots: Dictionary[Button, ItemData] = {}
@@ -45,12 +46,14 @@ func _ready() -> void:
 	_grab_button.toggled.connect(_on_grab_toggled)
 	grab.mode_changed.connect(func(on: bool) -> void: _grab_button.set_pressed_no_signal(on))
 	_button(&"play", preload("res://art/items/pillow.png"), "TRAY_PRANK").pressed.connect(show_row.bind(&"prank"))
+	_button(&"play", preload("res://art/items/heart.png"), "TRAY_TWERK").pressed.connect(func() -> void: twerk.toggle())
 	_button(&"play", preload("res://art/items/tile.png"), "TRAY_ROOM").pressed.connect(func() -> void: room.toggle())
 	_button(&"play", null, "TRAY_BACK").pressed.connect(show_row.bind(&"main"))
 	_slot(&"prank", catalog.mallet, "TRAY_MALLET")
 	_slot(&"prank", catalog.pie, "TRAY_PIE")
 	_slot(&"prank", catalog.bucket, "TRAY_BUCKET")
 	_slot(&"prank", catalog.anvil, "TRAY_ANVIL")
+	_slot(&"prank", catalog.noodle, "TRAY_NOODLE")
 	_button(&"prank", null, "TRAY_BACK").pressed.connect(show_row.bind(&"play"))
 	for food in catalog.foods:
 		_slot(&"food", food, "")
