@@ -12,6 +12,9 @@ signal gesture_finished
 signal intimate_touched(zone: TouchZone, point: Vector2)
 ## Toque numa zona `slappable` com `slap_mode` ligado.
 signal slap_made(zone: TouchZone, point: Vector2)
+signal grab_started(zone: TouchZone, point: Vector2)
+signal grab_moved(point: Vector2, motion: Vector2)
+signal grab_ended
 
 const ZONE_LAYER := 1 << 8
 const ELLIPSE_POINTS := 14
@@ -28,6 +31,9 @@ var enabled := true:
 var lower_limit := INF
 ## Ligado só pelo SlapController; fora dele, zona íntima sempre recusa.
 var slap_mode := false
+## Ligado só pelo GrabController.
+var grab_mode := false
+var _grabbing := false
 var _recognizer := GestureRecognizer.new()
 var _query := PhysicsPointQueryParameters2D.new()
 var _zones: Dictionary[int, TouchZone] = {}
@@ -107,6 +113,9 @@ func zone_at(canvas_point: Vector2) -> TouchZone:
 func cancel() -> void:
 	_recognizer.cancel()
 	_zone = null
+	if _grabbing:
+		_grabbing = false
+		grab_ended.emit()
 	if _finger != -1:
 		_finger = -1
 		touch_ended.emit()
@@ -139,6 +148,10 @@ func _press(event: InputEventScreenTouch) -> void:
 		slap_made.emit(slapped, _point)
 		return
 	_finger = event.index
+	if grab_mode and _zone.grabbable:
+		_grabbing = true
+		grab_started.emit(_zone, _point)
+		return
 	if _zone.intimate:
 		_refuse()
 		return
@@ -147,6 +160,12 @@ func _press(event: InputEventScreenTouch) -> void:
 
 
 func _drag(event: InputEventScreenDrag) -> void:
+	if _grabbing:
+		var held := to_character(event.position)
+		var shift := held - _point
+		_point = held
+		grab_moved.emit(held, shift)
+		return
 	var zone := zone_at(_to_canvas(event.position))
 	var point := to_character(event.position)
 	var motion := point - _point
@@ -163,6 +182,14 @@ func _drag(event: InputEventScreenDrag) -> void:
 
 
 func _release() -> void:
+	if _grabbing:
+		_grabbing = false
+		_finger = -1
+		_zone = null
+		grab_ended.emit()
+		touch_ended.emit()
+		gesture_finished.emit()
+		return
 	_finger = -1
 	_recognizer.release(_now())
 	_zone = null

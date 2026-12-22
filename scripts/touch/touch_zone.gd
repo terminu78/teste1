@@ -13,6 +13,8 @@ extends Resource
 @export var intimate := false
 ## Com o modo de tapa ligado, o toque vira tapa em vez de recusa.
 @export var slappable := false
+## Com o modo de agarrar ligado, o dedo segura esta zona e as molas seguem a mão.
+@export var grabbable := false
 ## Bochecha: osso que cede no ponto tocado.
 @export var press_bone: StringName
 ## Perfis de mola que o dedo arrasta (por exemplo, cabelo).

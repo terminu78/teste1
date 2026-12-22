@@ -11,10 +11,13 @@ const SLOT := Vector2(120, 124)
 @export var catalog: ItemCatalog
 @export var fist: FistBump
 @export var slap: SlapController
+@export var grab: GrabController
+@export var room: RoomController
 
 var _slots: Dictionary[Button, ItemData] = {}
 var _split: Button
 var _slap_button: Button
+var _grab_button: Button
 var _rows: Dictionary[StringName, HBoxContainer] = {}
 
 
@@ -22,7 +25,7 @@ func _ready() -> void:
 	var stack := MarginContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(stack)
-	for id: StringName in [&"main", &"food", &"play", &"bath", &"sleep", &"pose"]:
+	for id: StringName in [&"main", &"food", &"play", &"prank", &"bath", &"sleep", &"pose"]:
 		_rows[id] = _row(stack)
 	_button(&"main", preload("res://art/items/cheese_bread.png"), "TRAY_FOOD").pressed.connect(show_row.bind(&"food"))
 	_slot(&"main", catalog.kiss, "TRAY_KISS")
@@ -34,9 +37,20 @@ func _ready() -> void:
 	_button(&"play", preload("res://art/items/fist.png"), "TRAY_FIST").pressed.connect(func() -> void: fist.ask())
 	_slap_button = _button(&"play", preload("res://art/items/star.png"), "TRAY_SLAP")
 	_slap_button.toggle_mode = true
-	_slap_button.toggled.connect(slap.set_active)
+	_slap_button.toggled.connect(_on_slap_toggled)
 	slap.mode_changed.connect(func(on: bool) -> void: _slap_button.set_pressed_no_signal(on))
+	_grab_button = _button(&"play", preload("res://art/items/heart.png"), "TRAY_GRAB")
+	_grab_button.toggle_mode = true
+	_grab_button.toggled.connect(_on_grab_toggled)
+	grab.mode_changed.connect(func(on: bool) -> void: _grab_button.set_pressed_no_signal(on))
+	_button(&"play", preload("res://art/items/pillow.png"), "TRAY_PRANK").pressed.connect(show_row.bind(&"prank"))
+	_button(&"play", preload("res://art/items/tile.png"), "TRAY_ROOM").pressed.connect(func() -> void: room.toggle())
 	_button(&"play", null, "TRAY_BACK").pressed.connect(show_row.bind(&"main"))
+	_slot(&"prank", catalog.mallet, "TRAY_MALLET")
+	_slot(&"prank", catalog.pie, "TRAY_PIE")
+	_slot(&"prank", catalog.bucket, "TRAY_BUCKET")
+	_slot(&"prank", catalog.anvil, "TRAY_ANVIL")
+	_button(&"prank", null, "TRAY_BACK").pressed.connect(show_row.bind(&"play"))
 	for food in catalog.foods:
 		_slot(&"food", food, "")
 	_button(&"food", null, "TRAY_BACK").pressed.connect(show_row.bind(&"main"))
@@ -63,8 +77,22 @@ func show_row(id: StringName) -> void:
 	# O modo de tapa não sobrevive fora da linha "Brincar".
 	if id != &"play":
 		slap.set_active(false)
+		grab.set_active(false)
 	for key in _rows:
 		_rows[key].visible = key == id
+
+
+# Tapinha e agarrar não ficam ligados ao mesmo tempo.
+func _on_slap_toggled(on: bool) -> void:
+	if on:
+		grab.set_active(false)
+	slap.set_active(on)
+
+
+func _on_grab_toggled(on: bool) -> void:
+	if on:
+		slap.set_active(false)
+	grab.set_active(on)
 
 
 func current_row() -> StringName:

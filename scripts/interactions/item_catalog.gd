@@ -6,3 +6,7 @@ extends Resource
 @export var pillow: ItemData
 @export var sponge: ItemData
 @export var shower: ItemData
+@export var mallet: ItemData
+@export var pie: ItemData
+@export var bucket: ItemData
+@export var anvil: ItemData

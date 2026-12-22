@@ -77,6 +77,15 @@ Tudo fica em `data/characters/leticia.tres`; os textos, em `locale/strings.csv`.
   a cansam. O modo desliga sozinho após 20 s, ao sair da linha ou ao dormir/banhar/virar.
   Zonas liberadas: campo `slappable` em `TouchZone`. Nenhuma interação a machuca.
 
+- **Travessuras (Brincar > Travessuras):** marreta, torta, balde e bigorna, arrastados até ela.
+  Cada uma irrita; com 4 pontos de raiva ela revida com uma torta, perde 2 de afeto e fica
+  25 s emburrada (recusa travessuras, tapinha e agarrar). A raiva cai 0,12 por segundo.
+- **Agarrar (Brincar > Agarrar):** o dedo segura cabeça/cabelo, pernas (afeto 40), busto ou
+  quadril (afeto 60); as molas seguem a mão e voltam balançando. Movimento brusco por mais
+  de 1,2 s a irrita e o modo desliga. Zonas: campo `grabbable`; tabela em `GrabController.PARTS`.
+- **Quarto (Brincar > Quarto):** alterna o cenário. A imagem fica em `art/room/bedroom.jpg`
+  (provisória); os nós da sala ficam no grupo `living_room`.
+
 As falas ficam em `reactions.event_rules`, com o nome do evento em `zones`
 (por exemplo, `eat_coffee`). Os desenhos vêm de `tools/make_items.py`.
 Novas comidas entram em `data/items/catalog.tres`, sem mudar código.

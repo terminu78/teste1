@@ -761,6 +761,51 @@ func _test_items(main: Node, rig: CharacterRig) -> void:
 	mood.calm_down()
 	expressions.release()
 
+	# Travessuras: cada uma irrita; passando do limite, ela revida e emburra.
+	var prank: PrankController = rig.get_node("PrankController")
+	var springs_sys: SpringSystem = rig.get_node("SpringSystem")
+	prank.set_physics_process(false)
+	var face := Vector2(10.8, -1216.0)
+	var pranked: Array[ItemData.Kind] = []
+	prank.pranked.connect(func(kind: ItemData.Kind) -> void: pranked.append(kind))
+	mood.calm_down()
+	mood.affection = 90.0
+	drag.dropped.emit(tray.catalog.mallet, Vector2(900, -300), Vector2.ZERO)
+	_check(pranked.is_empty(), "travessura fora do corpo não conta")
+	drag.dropped.emit(tray.catalog.mallet, face, Vector2(800, 0))
+	_check(pranked == [ItemData.Kind.MALLET] and mood.current() == MoodState.Mood.ANNOYED, "marreta irrita")
+	drag.dropped.emit(tray.catalog.pie, face, Vector2.ZERO)
+	drag.dropped.emit(tray.catalog.bucket, face, Vector2.ZERO)
+	_check(prank._splat != null and rig.modulate != Color.WHITE or prank._wet_tween != null, "torta e água deixam marca")
+	drag.dropped.emit(tray.catalog.anvil, face, Vector2.ZERO)
+	_check(prank.is_sulking() and is_equal_approx(mood.affection, 88.0), "muita travessura: revide e bico")
+	var before := pranked.size()
+	drag.dropped.emit(tray.catalog.mallet, face, Vector2.ZERO)
+	_check(pranked.size() == before, "emburrada, recusa travessuras")
+	prank._sulk = 0.0
+	rig.modulate = Color.WHITE
+
+	# Agarrar: segura a parte, as molas seguem o dedo e voltam ao soltar.
+	var grab: GrabController = rig.get_node("GrabController")
+	grab.set_physics_process(false)
+	mood.calm_down()
+	mood.affection = 90.0
+	grab.set_active(true)
+	_check(touch.grab_mode and not slap.active, "modo de agarrar liga")
+	var fringe := springs_sys.find(&"fringe")
+	_send_touch(screen * face, true)
+	_send_drag(screen * (face + Vector2(60, 0)))
+	_check(fringe != null and fringe.target.length() > 0.0, "cabelo acompanha o dedo")
+	_send_touch(screen * (face + Vector2(60, 0)), false)
+	_check(fringe.target == Vector2.ZERO, "soltar libera a mola")
+	mood.affection = 20.0
+	_send_touch(chest, true)
+	_send_touch(chest, false)
+	_check(not grab.active and not touch.grab_mode, "sem afeto não agarra o busto e desliga")
+	mood.affection = 50.0
+	mood.calm_down()
+	expressions.release()
+
 
 func _slot_center(tray: ItemTray, item: ItemData) -> Vector2:
 	for slot: Button in tray._slots:

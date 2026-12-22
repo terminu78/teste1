@@ -12,6 +12,10 @@
 [ext_resource type="Script" path="res://scripts/interactions/item_catalog.gd" id="10_ud1ck"]
 [ext_resource type="Texture2D" path="res://art/items/shower.png" id="11_du3vj"]
 [ext_resource type="Texture2D" path="res://art/items/sponge.png" id="12_s1jf3"]
+[ext_resource type="Texture2D" path="res://art/items/pie.png" id="13_pie"]
+[ext_resource type="Texture2D" path="res://art/items/bucket.png" id="14_bucket"]
+[ext_resource type="Texture2D" path="res://art/items/anvil.png" id="15_anvil"]
+[ext_resource type="Texture2D" path="res://art/items/mallet.png" id="16_mallet"]
 
 [sub_resource type="Resource" id="Resource_xscti"]
 script = ExtResource("1_odksi")
@@ -78,6 +82,30 @@ id = &"sponge"
 kind = 4
 texture = ExtResource("12_s1jf3")
 
+[sub_resource type="Resource" id="Resource_pie"]
+script = ExtResource("1_odksi")
+id = &"pie"
+kind = 6
+texture = ExtResource("13_pie")
+
+[sub_resource type="Resource" id="Resource_bucket"]
+script = ExtResource("1_odksi")
+id = &"bucket"
+kind = 7
+texture = ExtResource("14_bucket")
+
+[sub_resource type="Resource" id="Resource_anvil"]
+script = ExtResource("1_odksi")
+id = &"anvil"
+kind = 8
+texture = ExtResource("15_anvil")
+
+[sub_resource type="Resource" id="Resource_mallet"]
+script = ExtResource("1_odksi")
+id = &"mallet"
+kind = 9
+texture = ExtResource("16_mallet")
+
 [resource]
 script = ExtResource("10_ud1ck")
 foods = Array[ExtResource("1_odksi")]([SubResource("Resource_xscti"), SubResource("Resource_wml6m"), SubResource("Resource_2bhyd"), SubResource("Resource_u2arw"), SubResource("Resource_g4h0i"), SubResource("Resource_1mguq")])
@@ -85,3 +113,7 @@ kiss = SubResource("Resource_0vcg8")
 pillow = SubResource("Resource_0on6y")
 sponge = SubResource("Resource_fxc1e")
 shower = SubResource("Resource_b7d3v")
+mallet = SubResource("Resource_mallet")
+pie = SubResource("Resource_pie")
+bucket = SubResource("Resource_bucket")
+anvil = SubResource("Resource_anvil")
