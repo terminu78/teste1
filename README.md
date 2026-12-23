@@ -55,3 +55,11 @@ Em qualquer ferramenta, marque **Mostrar grade** e ajuste **Pixels por célula**
 
 ### Paleta limitada (Editor de GIF)
 **Reduzir cores** (2–256) usa uma única paleta para todos os quadros afetados (respeita “Aplicar em TODOS”), evitando cintilação; o **pontilhado** ordenado dá textura de pixel-art. Em **Exportar GIF com** você limita a paleta na saída (256…4 cores) para arquivos menores. Tudo com undo.
+
+### Movimento e cenário automáticos (Editor de GIF)
+Seção **Movimento e cenário**: **Analisar movimento** compara todos os quadros; pixels que quase não mudam (mediana no tempo) viram **cenário**, o resto é **movimento** (máscara por quadro com limpeza de ruído e borda expansível). Ajustes: tolerância de cor, expandir borda, limiar de “parado”.
+- **Ver:** máscara de movimento (com caixa), só cenário ou só movimento. Barras vermelhas nos quadros mostram a quantidade de movimento.
+- **✨ Automático:** analisa e já **separa em duas camadas** (Cenário e Movimento). Em **Editar camada** você escolhe em qual pintar/apagar/usar varinha; **Mostrar cenário/movimento** liga e desliga cada uma; **Mesclar camadas** volta ao normal. Exportar GIF/MP4/PNG e enviar quadro já combinam as duas.
+- **Sequência:** mostra trechos parados ■ e em movimento ▶; **Remover quadros parados** (soma o tempo ao anterior), **Cortar pontas paradas** e **Cortar ao ciclo** (detecta quando o movimento volta ao início).
+- **🦴 Criar ossos e poses (do movimento):** cria uma cadeia de 2–10 ossos ao longo do eixo principal do objeto em movimento no quadro atual e gera a pose de todos os quadros automaticamente.
+- **Enviar cenário + movimento → Animador:** cenário como imagem de fundo e os quadros de movimento recortados à área ativa, com a animação em loop.

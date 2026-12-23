@@ -41,7 +41,7 @@ body.exporting #pv{display:none}
 #gside{overflow:auto;padding:8px;background:#151522;border-left:1px solid #2a2a44}
 .gstrip{grid-column:1/4;display:flex;gap:8px;align-items:center;background:#151522;border-top:1px solid #2a2a44;padding:6px}
 #gframes{display:flex;gap:6px;overflow-x:auto;flex:1;padding-bottom:2px}.gf{flex:none;text-align:center;border:2px solid #33335a;border-radius:4px;padding:2px;cursor:pointer;background:#1a1a2c;font-size:10px;color:#99a}
-.gf canvas{display:block;background:#222}.gf.sel{border-color:#8a6cff}
+.gf{position:relative}.gact{position:absolute;left:3px;bottom:20px;width:4px;background:#ff5a5a;opacity:.85;border-radius:1px;pointer-events:none}.gf canvas{display:block;background:#222}.gf.sel{border-color:#8a6cff}
 #gstatus{grid-column:1/4;padding:3px 10px;background:#101018;color:#99a;font-size:12px;min-height:20px}
 button:disabled{opacity:.4;cursor:default}
 #gifed.hide{display:none}
@@ -1533,13 +1533,13 @@ class Hist{
  undo(){const e=this.u.pop();if(!e)return;e.undo();this.r.push(e);this.onchange&&this.onchange()}
  redo(){const e=this.r.pop();if(!e)return;e.redo();this.u.push(e);this.onchange&&this.onchange()}
 }
-const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,pixel:false,ncols:16,dither:0,expCols:0,grid:false,cell:8,gsnap:true,gline:true,all:false,tol:32,contig:true,wand:'erase',
+const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,scn:null,scnF:null,layer:'fg',mot:null,view:'all',mtol:24,mexp:1,still:.004,showScn:true,showFg:true,nb:4,pixel:false,ncols:16,dither:0,expCols:0,grid:false,cell:8,gsnap:true,gline:true,all:false,tol:32,contig:true,wand:'erase',
  onion:false,onionN:1,diff:false,playing:false,speed:1,sel:null,clip:null,drag:null,hover:null,hist:new Hist(),bg:'#ffffff',name:'quadros',
  bones:[],bseq:0,boneSel:null,boneMode:'create',showBones:true,refFrame:null};
 const gcv=$('gcv'),gov=$('gov'),gctx=gcv.getContext('2d');
 const mkCv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const mkFrame=(cv,delay)=>({cv,ctx:cv.getContext('2d',{willReadFrequently:true}),delay});
-const gIdxs=()=>g.all?g.frames.map((_,i)=>i):[g.cur];
+const gIdxs=()=>g.layer==='scn'&&g.scn?[-1]:g.all?g.frames.map((_,i)=>i):[g.cur];
 const clampN=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // ---- decodificador de GIF (entrada não confiável: tudo com limites) ----
@@ -1608,7 +1608,7 @@ function decodeGIF(buf){
 // ---- carregar / abrir ----
 function gLoad(w,h,list,name){
  g.w=w;g.h=h;g.frames=list.map(f=>{const c=mkCv(w,h);const fr=mkFrame(c,f.delay);if(f.data)fr.ctx.putImageData(new ImageData(f.data,w,h),0,0);else if(f.draw)f.draw(fr.ctx);return fr});
- g.cur=0;g.sel=null;g.hist=new Hist();g.hist.onchange=gUndoBtns;g.name=name||'quadros';g.bones=[];g.bseq=0;g.boneSel=null;g.refFrame=g.frames[0];
+ g.cur=0;g.sel=null;g.hist=new Hist();g.hist.onchange=gUndoBtns;g.name=name||'quadros';g.bones=[];g.bseq=0;g.boneSel=null;g.refFrame=g.frames[0];g.scn=null;g.scnF=null;g.layer='fg';g.mot=null;g.view='all';
  g.zoom=[.25,.5,1,2,3,4,6,8].reduce((b,z)=>(z*w<=760&&z*h<=470&&z>b?z:b),.25);
  gUndoBtns();gBuildStrip();gSide();gRender();gPalette();
 }
@@ -1637,13 +1637,13 @@ function gDemo(){
 }
 
 // ---- desenho / histórico de pixels ----
-const gCur=()=>g.frames[g.cur];
+const gCur=()=>g.layer==='scn'&&g.scn?g.scnF:g.frames[g.cur];
 const snapFrames=idxs=>idxs.map(i=>({i,d:g.frames[i].ctx.getImageData(0,0,g.w,g.h)}));
-const putFrame=(i,d)=>{g.frames[i].ctx.putImageData(d,0,0);gThumb(i)};
+const putFrame=(i,d)=>{g.frames[i].ctx.putImageData(d,0,0);if(i<0)g.frames.forEach((_,k)=>gThumb(k));else gThumb(i)};
 function pushPixels(before){
  const after=snapFrames(before.map(b=>b.i));
  g.hist.push({undo(){before.forEach(b=>putFrame(b.i,b.d));gAfter()},redo(){after.forEach(b=>putFrame(b.i,b.d));gAfter()}});
- before.forEach(b=>gThumb(b.i));gAfter();
+ before.forEach(b=>b.i<0?g.frames.forEach((_,k)=>gThumb(k)):gThumb(b.i));gAfter();
 }
 function gAfter(){gRender();gPalette()}
 function applyStroke(ctx,pts,erase){
@@ -1714,21 +1714,21 @@ function editSel(kind){
 
 // ---- operações estruturais (undo via troca de arrays) ----
 function structOp(fn){
- const oldF=g.frames.slice(),oldW=g.w,oldH=g.h,oldCur=g.cur,oldB=JSON.stringify(g.bones);fn();
- const newF=g.frames.slice(),newW=g.w,newH=g.h,newCur=g.cur,newB=JSON.stringify(g.bones);
- const set=(f,w,h,c,b)=>{g.frames=f.slice();g.w=w;g.h=h;g.bones=JSON.parse(b);g.cur=Math.min(c,g.frames.length-1);g.sel=null;gBuildStrip();gSide();gRender();gPalette()};
- g.hist.push({undo(){set(oldF,oldW,oldH,oldCur,oldB)},redo(){set(newF,newW,newH,newCur,newB)}});
+ const oldF=g.frames.slice(),oldW=g.w,oldH=g.h,oldCur=g.cur,oldB=JSON.stringify(g.bones),oldS=[g.scn,g.scnF,g.mot];fn();
+ const newF=g.frames.slice(),newW=g.w,newH=g.h,newCur=g.cur,newB=JSON.stringify(g.bones),newS=[g.scn,g.scnF,g.mot];
+ const set=(f,w,h,c,b,S)=>{g.scn=S[0];g.scnF=S[1];g.mot=S[2];g.frames=f.slice();g.w=w;g.h=h;g.bones=JSON.parse(b);g.cur=Math.min(c,g.frames.length-1);g.sel=null;gBuildStrip();gSide();gRender();gPalette()};
+ g.hist.push({undo(){set(oldF,oldW,oldH,oldCur,oldB,oldS)},redo(){set(newF,newW,newH,newCur,newB,newS)}});
  gBuildStrip();gRender();gPalette();
 }
 function cropAll(){
  const b=selBBox();if(!b){alert('Faça uma seleção para cortar a tela.');return}
- structOp(()=>{const fx=q=>({x:q.x-b.x,y:q.y-b.y});g.frames=g.frames.map(f=>{const c=mkCv(b.w,b.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,-b.x,-b.y);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,1);g.w=b.w;g.h=b.h;g.sel=null});
+ structOp(()=>{const fx=q=>({x:q.x-b.x,y:q.y-b.y});g.frames=g.frames.map(f=>{const c=mkCv(b.w,b.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,-b.x,-b.y);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,1);if(g.scn){const c2=mkCv(b.w,b.h);c2.getContext('2d').drawImage(g.scn,-b.x,-b.y);g.scn=c2;g.scnF=mkFrame(c2,0);if(g.mot)g.mot={...g.mot,bgc:c2}}else g.mot=null;g.w=b.w;g.h=b.h;g.sel=null});
 }
 function scaleAll(pct){
  const nw=clampN(Math.round(g.w*pct/100),1,4096),nh=clampN(Math.round(g.h*pct/100),1,4096);if(nw===g.w&&nh===g.h)return;
- structOp(()=>{const kx=nw/g.w,ky=nh/g.h,fx=q=>({x:q.x*kx,y:q.y*ky});g.frames=g.frames.map(f=>{const c=mkCv(nw,nh),n=mkFrame(c,f.delay);n.ctx.imageSmoothingEnabled=!g.pixel;n.ctx.drawImage(f.cv,0,0,nw,nh);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,(kx+ky)/2);g.w=nw;g.h=nh;g.sel=null});
+ structOp(()=>{const kx=nw/g.w,ky=nh/g.h,fx=q=>({x:q.x*kx,y:q.y*ky});g.frames=g.frames.map(f=>{const c=mkCv(nw,nh),n=mkFrame(c,f.delay);n.ctx.imageSmoothingEnabled=!g.pixel;n.ctx.drawImage(f.cv,0,0,nw,nh);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,(kx+ky)/2);if(g.scn){const c2=mkCv(nw,nh),x2=c2.getContext('2d');x2.imageSmoothingEnabled=!g.pixel;x2.drawImage(g.scn,0,0,nw,nh);g.scn=c2;g.scnF=mkFrame(c2,0);if(g.mot)g.mot={...g.mot,bgc:c2}}else g.mot=null;g.w=nw;g.h=nh;g.sel=null});
 }
-const cloneFrame=f=>{const c=mkCv(g.w,g.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,0,0);if(f.pose)n.pose=JSON.parse(JSON.stringify(f.pose));return n};
+const cloneFrame=f=>{const c=mkCv(g.w,g.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,0,0);if(f.pose)n.pose=JSON.parse(JSON.stringify(f.pose));if(f.mask)n.mask=f.mask;n.act=f.act;return n};
 const frameOps={
  dup:()=>structOp(()=>{if(g.frames.length>=500)return;g.frames.splice(g.cur+1,0,cloneFrame(gCur()));g.cur++}),
  del:()=>{if(g.frames.length<2)return;structOp(()=>{g.frames.splice(g.cur,1);g.cur=Math.min(g.cur,g.frames.length-1)})},
@@ -1749,8 +1749,8 @@ function sendLayer(cv,name){
  proj.layers.push(l);return l;
 }
 function afterSend(l){ed.sel=l.id;gSetOpen(false);setTab('rig');rebuild();refreshAll()}
-function sendFrame(){const l=sendLayer(gCur().cv,g.name+' '+(g.cur+1));if(l)afterSend(l)}
-function sendSel(){const c=selCut(g.cur);if(!c){alert('Faça uma seleção primeiro.');return}const l=sendLayer(c.cv,'Recorte '+g.name);if(l)afterSend(l)}
+function sendFrame(){const l=sendLayer(gComp(g.cur),g.name+' '+(g.cur+1));if(l)afterSend(l)}
+function sendSel(){const c=selCut(gCI());if(!c){alert('Faça uma seleção primeiro.');return}const l=sendLayer(c.cv,'Recorte '+g.name);if(l)afterSend(l)}
 function sendAll(){
  const n=g.frames.length;if(n>60){alert('Máximo de 60 quadros por envio (cada um vira uma camada). Use "1 a cada N" para reduzir.');return}
  if(L().length+n>200){alert('Camadas demais no projeto.');return}
@@ -1853,11 +1853,11 @@ function gSide(){
  }
  if(t==='pick')box.append(h('p',{className:'muted',textContent:'Clique na imagem para pegar a cor (vira a cor do pincel).'}));
  if(t==='bone')gBoneSide(box);
- gGridBox(box);gPaletteBox(box);
+ gMotionBox(box);gGridBox(box);gPaletteBox(box);
  gchk(box,'Aplicar em TODOS os quadros',g,'all');
  box.append(h('h4',{textContent:'Seleção'}));
  box.append(h('div',{className:'row'},btn('Apagar dentro',()=>editSel('in')),btn('Apagar fora',()=>editSel('out'))));
- box.append(h('div',{className:'row'},btn('Copiar',()=>{const c=selCut(g.cur);if(!c)return alert('Faça uma seleção primeiro.');g.clip=c}),
+ box.append(h('div',{className:'row'},btn('Copiar',()=>{const c=selCut(gCI());if(!c)return alert('Faça uma seleção primeiro.');g.clip=c}),
   btn('Colar',()=>{if(!g.clip)return;const idxs=gIdxs(),b=snapFrames(idxs);for(const i of idxs)g.frames[i].ctx.drawImage(g.clip.cv,g.clip.x,g.clip.y);pushPixels(b)}),
   btn('Desmarcar',()=>{g.sel=null;gRender()})));
  box.append(h('div',{className:'row'},btn('✂ Cortar tela à seleção',cropAll)));
@@ -1894,22 +1894,30 @@ function gBuildStrip(){
  const box=$('gframes');box.replaceChildren();
  g.frames.forEach((f,i)=>{
   const c=mkCv(Math.max(1,Math.round(56*g.w/g.h)),56);
-  box.append(h('div',{className:'gf'+(i===g.cur?' sel':''),dataset:{i},on:{click:()=>gGo(i)}},c,h('span',{textContent:(f.pose?'🦴 ':'')+(i+1)+' · '+f.delay+'ms'})));
+  box.append(h('div',{className:'gf'+(i===g.cur?' sel':''),dataset:{i},on:{click:()=>gGo(i)}},c,f.act!=null?h('i',{className:'gact',title:'movimento '+(f.act*100).toFixed(1)+'%',style:'height:'+Math.round(Math.min(1,Math.sqrt(f.act)*1.6)*56)+'px'}):'',h('span',{textContent:(f.pose?'🦴 ':'')+(i+1)+' · '+f.delay+'ms'})));
   gThumb(i);
  });
  $('gInfo').textContent=g.frames.length?`${g.w}×${g.h} · ${g.frames.length} quadros · ${(g.frames.reduce((s,f)=>s+f.delay,0)/1000).toFixed(2)} s`:'';
 }
 function gThumb(i){
  const el=$('gframes').children[i];if(!el)return;const c=el.querySelector('canvas'),x=c.getContext('2d');
- x.clearRect(0,0,c.width,c.height);x.drawImage(g.frames[i].cv,0,0,c.width,c.height);
+ x.clearRect(0,0,c.width,c.height);x.drawImage(gComp(i),0,0,c.width,c.height);
 }
 function gGo(i){
  g.cur=clampN(i,0,g.frames.length-1);[...$('gframes').children].forEach((e,k)=>e.classList.toggle('sel',k===g.cur));
  const sel=$('gframes').children[g.cur];if(sel)sel.scrollIntoView({block:'nearest',inline:'nearest'});
  const d=$('gDelay');if(d)d.value=gCur().delay;gRender();gPalette();
 }
+function gDrawMain(){
+ const f=g.frames[g.cur];
+ if(g.scn){if(g.showScn)gctx.drawImage(g.scn,0,0);if(g.showFg)gctx.drawImage(f.cv,0,0)}
+ else if(g.mot&&g.view==='scn')gctx.drawImage(g.mot.bgc,0,0);
+ else if(g.mot&&g.view==='fg'&&f.mask){const d=f.ctx.getImageData(0,0,g.w,g.h);for(let p=0;p<f.mask.length;p++)if(!f.mask[p])d.data[p*4+3]=0;gctx.putImageData(d,0,0)}
+ else gctx.drawImage(f.cv,0,0);
+ if(g.mot&&g.view==='mask'){const m=gMaskOf(g.cur);if(m){const o=gctx.getImageData(0,0,g.w,g.h);for(let p=0;p<m.length;p++)if(m[p]){o.data[p*4]=Math.min(255,o.data[p*4]*.4+160);o.data[p*4+1]*=.5;o.data[p*4+2]*=.5;o.data[p*4+3]=255}gctx.putImageData(o,0,0)}}
+}
 function gRender(){
- if(!g.frames.length)return;const W=g.w,H=g.h;
+ if(!g.frames.length)return;if(g.scn)g.frames[-1]=g.scnF;else delete g.frames[-1];const W=g.w,H=g.h;
  if(gcv.width!==W||gcv.height!==H){gcv.width=W;gcv.height=H}
  gcv.style.width=W*g.zoom+'px';gcv.style.height=H*g.zoom+'px';
  gctx.clearRect(0,0,W,H);
@@ -1918,7 +1926,7 @@ function gRender(){
   if(g.cur-k>=0){gctx.globalAlpha=a;gctx.drawImage(g.frames[g.cur-k].cv,0,0)}
   if(g.cur+k<g.frames.length){gctx.globalAlpha=a*.8;gctx.drawImage(g.frames[g.cur+k].cv,0,0)}
  }
- gctx.globalAlpha=1;gctx.drawImage(gCur().cv,0,0);
+ gctx.globalAlpha=1;gDrawMain();
  if(g.diff&&g.cur>0){
   const a=gCur().ctx.getImageData(0,0,W,H),b=g.frames[g.cur-1].ctx.getImageData(0,0,W,H),o=gctx.getImageData(0,0,W,H);
   for(let p=0;p<a.data.length;p+=4){const df=Math.abs(a.data[p]-b.data[p])+Math.abs(a.data[p+1]-b.data[p+1])+Math.abs(a.data[p+2]-b.data[p+2])+Math.abs(a.data[p+3]-b.data[p+3]);if(df>24){o.data[p]=255;o.data[p+1]=40;o.data[p+2]=80;o.data[p+3]=255}}
@@ -1943,6 +1951,7 @@ function gOverlay(){
   for(let y=g.cell+1/z;y<g.h;y+=g.cell){c.moveTo(0,y);c.lineTo(g.w,y)}
   c.stroke();
  }
+ if(g.mot&&g.view==='mask'){const m=gMaskOf(g.cur);if(m){let x0=1e9,y0=1e9,x1=-1,y1=-1;for(let p=0;p<m.length;p++)if(m[p]){const x=p%g.w,y=(p/g.w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}if(x1>=0){c.strokeStyle='#ffe066';c.lineWidth=1.5/z;c.strokeRect(x0,y0,x1-x0+1,y1-y0+1)}}}
  gDrawBones(c);
  if(g.hover&&(g.tool==='brush'||g.tool==='eraser')){
   c.strokeStyle='#fff';c.lineWidth=1/z;c.beginPath();
@@ -1976,7 +1985,7 @@ gov.addEventListener('pointermove',e=>{
  if(d&&d.mode==='stroke'){
   const last=d.pts[d.pts.length-1];if(Math.hypot(x-last[0],y-last[1])<.5)return;
   if(d.pts.length<20000)d.pts.push([x,y]);
-  gCur().ctx.putImageData(d.before[d.idxs.indexOf(g.cur)].d,0,0);applyStroke(gCur().ctx,d.pts,g.tool==='eraser');gRender();
+  gCur().ctx.putImageData(d.before[d.idxs.indexOf(gCI())].d,0,0);applyStroke(gCur().ctx,d.pts,g.tool==='eraser');gRender();
  }else if(d&&d.mode==='rect'){g.sel=[[d.x0,d.y0],[x,d.y0],[x,y],[d.x0,y]];gOverlay()}
  else if(d&&d.mode==='lasso'){if(g.sel.length<5000)g.sel.push([x,y]);gOverlay()}
  else if(d&&d.mode.startsWith('b'))boneMove(d,x,y);
@@ -1985,7 +1994,7 @@ gov.addEventListener('pointermove',e=>{
 gov.addEventListener('pointerup',()=>{
  const d=g.drag;g.drag=null;if(!d)return;
  if(d.mode==='stroke'){
-  for(const i of d.idxs)if(i!==g.cur){g.frames[i].ctx.putImageData(d.before[d.idxs.indexOf(i)].d,0,0);applyStroke(g.frames[i].ctx,d.pts,g.tool==='eraser')}
+  for(const i of d.idxs)if(i!==gCI()){g.frames[i].ctx.putImageData(d.before[d.idxs.indexOf(i)].d,0,0);applyStroke(g.frames[i].ctx,d.pts,g.tool==='eraser')}
   pushPixels(d.before);
  }else if(d.mode.startsWith('b'))boneUp(d);
  else if(g.sel&&(!selBBox()||g.sel.length<3))g.sel=null;
@@ -1993,6 +2002,187 @@ gov.addEventListener('pointerup',()=>{
 });
 gov.addEventListener('pointerleave',()=>{g.hover=null;gOverlay()});
 
+// ---- movimento / cenário / sequências ----
+const gCI=()=>g.layer==='scn'&&g.scn?-1:g.cur;
+let _comp=null;
+function gComp(i){
+ const f=g.frames[i];if(!g.scn)return f.cv;
+ if(!_comp||_comp.width!==g.w||_comp.height!==g.h)_comp=mkCv(g.w,g.h);
+ const x=_comp.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,g.w,g.h);x.drawImage(g.scn,0,0);x.drawImage(f.cv,0,0);return _comp;
+}
+const mdf=(a,ai,b,bi,tol)=>{const aa=a[ai+3],ba=b[bi+3];if(aa<128&&ba<128)return 0;if((aa<128)!==(ba<128))return 1;return Math.max(Math.abs(a[ai]-b[bi]),Math.abs(a[ai+1]-b[bi+1]),Math.abs(a[ai+2]-b[bi+2]))>tol?1:0};
+function cleanMask(m,W,H,exp){
+ const t=new Uint8Array(W*H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=y*W+x;if(!m[k])continue;let c=0;
+  for(let dy=-1;dy<=1;dy++){const yy=y+dy;if(yy<0||yy>=H)continue;for(let dx=-1;dx<=1;dx++){const xx=x+dx;if(xx>=0&&xx<W)c+=m[yy*W+xx]}}
+  if(c>=4)t[k]=1}
+ let cur=t;
+ for(let r=0;r<exp;r++){const nx=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!cur[y*W+x])continue;for(let dy=-1;dy<=1;dy++){const yy=y+dy;if(yy<0||yy>=H)continue;for(let dx=-1;dx<=1;dx++){const xx=x+dx;if(xx>=0&&xx<W)nx[yy*W+xx]=1}}}
+  cur=nx}
+ return cur;
+}
+async function gAnalyze(quiet){
+ if(g.scn){alert('Mescle as camadas antes de analisar de novo.');return false}
+ const n=g.frames.length,W=g.w,H=g.h,N=W*H,st=$('gstatus');
+ if(n<3){alert('Precisa de pelo menos 3 quadros.');return false}
+ st.textContent='Analisando movimento…';await sleep(0);
+ const S=[];const ns=Math.min(n,33);for(let k=0;k<ns;k++)S.push(Math.round(k*(n-1)/Math.max(1,ns-1)));
+ const ds=S.map(i=>g.frames[i].ctx.getImageData(0,0,W,H).data),bg=new Uint8ClampedArray(N*4),vals=new Uint8Array(ns);
+ for(let o=0;o<N*4;o+=4)for(let c=0;c<4;c++){for(let s=0;s<ns;s++)vals[s]=ds[s][o+c];vals.sort();bg[o+c]=vals[ns>>1]}
+ for(let o=0;o<N*4;o+=4)if(bg[o+3]<128)bg[o+3]=0;else bg[o+3]=255;
+ const tol=g.mtol,acts=[];let prev=null,union=new Uint8Array(N),moving=0;
+ for(let i=0;i<n;i++){
+  const d=g.frames[i].ctx.getImageData(0,0,W,H).data,raw=new Uint8Array(N);
+  for(let p=0;p<N;p++)raw[p]=mdf(d,p*4,bg,p*4,tol);
+  const m=cleanMask(raw,W,H,g.mexp);g.frames[i].mask=m;for(let p=0;p<N;p++)if(m[p])union[p]=1;
+  let a=0;if(prev){for(let p=0;p<N;p++)a+=mdf(d,p*4,prev,p*4,tol);a/=N}
+  g.frames[i].act=a;acts.push(a);prev=d;if(a>=g.still)moving++;
+  if(i%8===0){st.textContent='Analisando… '+Math.round((i+1)/n*100)+'%';await sleep(0)}
+ }
+ const bgc=mkCv(W,H);bgc.getContext('2d').putImageData(new ImageData(bg,W,H),0,0);
+ let u=0;for(let p=0;p<N;p++)u+=union[p];
+ // ciclo: primeiro quadro k parecido com o quadro 0, depois de ter se afastado dele
+ const d0=g.frames[0].ctx.getImageData(0,0,W,H).data,fr=[0];let cycle=0,maxSoFar=0;
+ for(let k=1;k<n;k++){const d=g.frames[k].ctx.getImageData(0,0,W,H).data;let c=0;for(let p=0;p<N;p+=2)c+=mdf(d,p*4,d0,p*4,tol);c/=N/2;fr.push(c);
+  if(k>=2&&!cycle&&c<.02&&maxSoFar>.03)cycle=k;maxSoFar=Math.max(maxSoFar,c)}
+ g.mot={bgc,scnPct:Math.round((1-u/N)*100),moving,cycle};g.view='mask';
+ if(!quiet)st.textContent='Análise pronta.';
+ gBuildStrip();gSide();gRender();return true;
+}
+function gSegments(){
+ const segs=[];g.frames.forEach((f,i)=>{const mv=i>0?(f.act??0)>=g.still:(g.frames[1]?.act??0)>=g.still;const L=segs[segs.length-1];if(L&&L.mv===mv)L.b=i;else segs.push({a:i,b:i,mv})});
+ return segs;
+}
+function gSeparate(){
+ if(!g.mot){alert('Analise o movimento primeiro.');return}
+ if(g.scn)return;
+ const all=g.frames.map((_,i)=>i),before=snapFrames(all),W=g.w,H=g.h,scn=mkCv(W,H);
+ scn.getContext('2d').drawImage(g.mot.bgc,0,0);const scnF=mkFrame(scn,0);
+ for(let i=0;i<g.frames.length;i++){
+  const f=g.frames[i],d=f.ctx.getImageData(0,0,W,H),m=f.mask;
+  for(let p=0;p<W*H;p++)if(!m[p])d.data[p*4+3]=0;
+  f.ctx.putImageData(d,0,0);
+ }
+ const after=snapFrames(all);g.scn=scn;g.scnF=scnF;g.layer='fg';g.view='all';
+ const upd=()=>{gBuildStrip();gSide();gRender();gPalette()};
+ g.hist.push({undo(){before.forEach(b=>g.frames[b.i].ctx.putImageData(b.d,0,0));g.scn=null;g.scnF=null;g.layer='fg';upd()},
+  redo(){after.forEach(b=>g.frames[b.i].ctx.putImageData(b.d,0,0));g.scn=scn;g.scnF=scnF;g.layer='fg';upd()}});
+ upd();
+}
+function gMerge(){
+ if(!g.scn)return;const all=g.frames.map((_,i)=>i),before=snapFrames(all),scn=g.scn,scnF=g.scnF,W=g.w,H=g.h;
+ for(const f of g.frames){const c=mkCv(W,H),x=c.getContext('2d');x.drawImage(scn,0,0);x.drawImage(f.cv,0,0);f.ctx.clearRect(0,0,W,H);f.ctx.drawImage(c,0,0)}
+ const after=snapFrames(all);g.scn=null;g.scnF=null;g.layer='fg';
+ const upd=()=>{gBuildStrip();gSide();gRender();gPalette()};
+ g.hist.push({undo(){before.forEach(b=>g.frames[b.i].ctx.putImageData(b.d,0,0));g.scn=scn;g.scnF=scnF;upd()},
+  redo(){after.forEach(b=>g.frames[b.i].ctx.putImageData(b.d,0,0));g.scn=null;g.scnF=null;g.layer='fg';upd()}});
+ upd();
+}
+async function gAuto(){
+ if(!g.mot&&!(await gAnalyze(true)))return;
+ if(!g.scn)gSeparate();
+ $('gstatus').textContent='Cenário separado ('+g.mot.scnPct+'% parado). Camadas: Cenário e Movimento.';
+}
+function gMaskOf(i){
+ const f=g.frames[i];if(g.scn){const d=f.ctx.getImageData(0,0,g.w,g.h).data,m=new Uint8Array(g.w*g.h);for(let p=0;p<m.length;p++)m[p]=d[p*4+3]>0?1:0;return m}
+ return f.mask||null;
+}
+function gDropStill(trimOnly){
+ if(!g.mot){alert('Analise o movimento primeiro.');return}
+ structOp(()=>{
+  if(trimOnly){let a=0,b=g.frames.length-1;while(a<b&&(g.frames[a+1].act??1)<g.still&&a<b-1)a++;
+   while(b>a&&(g.frames[b].act??1)<g.still)b--;g.frames=g.frames.slice(a,b+1)}
+  else{const out=[];for(const f of g.frames){if(out.length&&(f.act??1)<g.still)out[out.length-1].delay+=f.delay;else out.push(f)}g.frames=out}
+  g.cur=Math.min(g.cur,g.frames.length-1);
+ });
+}
+function gCutCycle(){
+ if(!g.mot?.cycle)return;const k=g.mot.cycle;
+ structOp(()=>{g.frames=g.frames.slice(0,k);g.cur=Math.min(g.cur,k-1)});
+}
+function gFeat(i){
+ const m=gMaskOf(i);if(!m)return null;const W=g.w;let cnt=0;for(let k=0;k<m.length;k++)cnt+=m[k];
+ if(cnt<30)return null;const stride=Math.max(1,Math.floor(cnt/6000)),xs=[],ys=[];let c=0;
+ for(let k=0;k<m.length;k++)if(m[k]){if((c++)%stride)continue;xs.push(k%W+.5);ys.push(((k/W)|0)+.5)}
+ const n=xs.length;let sx=0,sy=0;for(let j=0;j<n;j++){sx+=xs[j];sy+=ys[j]}const mx=sx/n,my=sy/n;let a=0,b=0,d=0;
+ for(let j=0;j<n;j++){const dx=xs[j]-mx,dy=ys[j]-my;a+=dx*dx;b+=dx*dy;d+=dy*dy}
+ const th=.5*Math.atan2(2*b,a-d);return{xs,ys,ax:Math.cos(th),ay:Math.sin(th)};
+}
+function gJoints(f,axis,NB){
+ let ax=f.ax,ay=f.ay;if(ax*axis[0]+ay*axis[1]<0){ax=-ax;ay=-ay}
+ const n=f.xs.length,ord=Array.from({length:n},(_,j)=>j).sort((p,q)=>(f.xs[p]*ax+f.ys[p]*ay)-(f.xs[q]*ax+f.ys[q]*ay)),J=[];
+ for(let b=0;b<=NB;b++){const lo=Math.floor(b*n/(NB+1)),hi=Math.max(lo+1,Math.floor((b+1)*n/(NB+1)));let x=0,y=0;for(let j=lo;j<hi;j++){x+=f.xs[ord[j]];y+=f.ys[ord[j]]}J.push([x/(hi-lo),y/(hi-lo)])}
+ return J;
+}
+function gAutoBones(){
+ if(!g.mot&&!g.scn){alert('Analise o movimento (ou separe as camadas) primeiro.');return}
+ const NB=g.nb,n=g.frames.length,ref=gFeat(g.cur);
+ if(!ref){alert('O quadro atual não tem movimento detectado suficiente para criar ossos. Escolha um quadro em que o objeto em movimento apareça.');return}
+ if(g.bones.length&&!confirm('Substituir os ossos e poses atuais pelos ossos automáticos?'))return;
+ let axis=[ref.ax,ref.ay];if(Math.abs(axis[1])>=Math.abs(axis[0])?axis[1]>0:axis[0]<0)axis=[-axis[0],-axis[1]];
+ const RJ=gJoints(ref,axis,NB),ang=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,wrap=v=>{while(v>180)v-=360;while(v<-180)v+=360;return v};
+ const beforeB=JSON.stringify(g.bones),beforeP=g.frames.map(f=>JSON.stringify(f.pose||null)),beforeS=g.bseq;
+ g.bones=[];const ids=[];
+ for(let b=0;b<NB;b++){
+  const id='k'+(++g.bseq),a=ang(RJ[b],RJ[b+1]),pa=b?ang(RJ[b-1],RJ[b]):0;ids.push(id);
+  g.bones.push({id,name:'Auto '+(b+1),parent:b?ids[b-1]:null,len:Math.max(3,Math.hypot(RJ[b+1][0]-RJ[b][0],RJ[b+1][1]-RJ[b][1])),rest:b?{x:0,y:0,rot:wrap(a-pa)}:{x:RJ[0][0],y:RJ[0][1],rot:a}});
+ }
+ g.refFrame=gCur();let ok=0;
+ for(let i=0;i<n;i++){
+  const f=g.frames[i],ft=gFeat(i);if(!ft){delete f.pose;continue}
+  const J=gJoints(ft,axis,NB),P={};
+  for(let b=0;b<NB;b++){const a=ang(J[b],J[b+1]);P[ids[b]]=b?{x:0,y:0,rot:wrap(a-ang(J[b-1],J[b]))}:{x:J[0][0],y:J[0][1],rot:a}}
+  f.pose=P;ok++;
+ }
+ const afterB=JSON.stringify(g.bones),afterP=g.frames.map(f=>JSON.stringify(f.pose||null));
+ const set=(b,ps)=>{g.bones=JSON.parse(b);g.frames.forEach((f,i)=>{const v=JSON.parse(ps[i]);v?f.pose=v:delete f.pose});g.boneSel=null;gBuildStrip();gRender();gSide()};
+ g.hist.push({undo(){set(beforeB,beforeP)},redo(){set(afterB,afterP)}});
+ g.tool='bone';g.boneMode='pose';gBuildTools();gBuildStrip();gRender();gSide();
+ $('gstatus').textContent='Ossos automáticos criados: '+NB+' ossos, pose em '+ok+' de '+n+' quadros.';
+}
+function gSendLayers(){
+ if(!g.scn){alert('Separe as camadas primeiro (botão ✨ Automático ou "Separar camadas").');return}
+ const n=g.frames.length;if(n>60){alert('Máximo de 60 quadros por envio. Use "Remover quadros parados" ou "1 a cada N".');return}
+ if(L().length+n+1>200){alert('Camadas demais no projeto.');return}
+ let x0=1e9,y0=1e9,x1=-1,y1=-1;
+ for(let i=0;i<n;i++){const m=gMaskOf(i);for(let p=0;p<m.length;p++)if(m[p]){const x=p%g.w,y=(p/g.w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+ if(x1<0){alert('Não há movimento para enviar.');return}
+ const bw=x1-x0+1,bh=y1-y0+1,bl=sendLayer(g.scn,g.name+' cenário');if(!bl)return;
+ const s=bl.w/g.w,ls=[];
+ for(let i=0;i<n;i++){
+  const c=mkCv(bw,bh);c.getContext('2d').drawImage(g.frames[i].cv,-x0,-y0);
+  const l=sendLayer(c,g.name+' mov '+(i+1));if(!l)return;
+  l.w=Math.max(1,Math.round(bw*s));l.h=Math.max(1,Math.round(bh*s));l.x=bl.x+((x0+bw/2)-g.w/2)*s;l.y=bl.y+((y0+bh/2)-g.h/2)*s;ls.push(l);
+ }
+ let name=(g.name.slice(0,24)||'gif')+'-mov',k=1;const base=name;while(animOf(name))name=base+(++k);
+ const T=gTimes(),dur=Math.min(120,Math.max(.1,T[n]/1000)),pose=l=>({x:l.x,y:l.y,rot:0,sx:1,sy:1});
+ const tracks=ls.map((l,i)=>{const K=(t,op)=>({t:Math.min(120,t),...pose(l),op,ease:'step'});
+  const keys=[K(0,i===0?1:0)];if(i>0)keys.push(K(T[i]/1000,1));if(i<n-1)keys.push(K(T[i+1]/1000,0));else keys.push(K(dur,1));return{layer:l.id,keys}});
+ proj.anims.push({name,dur,loop:true,tracks});ed.anim=name;ed.time=0;afterSend(bl);
+}
+function gMotionBox(box){
+ box.append(h('h4',{textContent:'Movimento e cenário'}));
+ gsld(box,'Tolerância de cor',g,'mtol',2,120,1);
+ gsld(box,'Expandir borda (px)',g,'mexp',0,8,1);
+ gsld(box,'Limiar “parado”',g,'still',0,.05,.001);
+ box.append(h('div',{className:'row'},btn('🔍 Analisar movimento',()=>gAnalyze()),btn('✨ Automático',gAuto)));
+ if(g.mot){
+  const segs=gSegments().map(s=>(s.a===s.b?(s.a+1):(s.a+1)+'–'+(s.b+1))+(s.mv?' ▶':' ■')).join('  ');
+  box.append(h('p',{className:'muted',textContent:`Cenário: ${g.mot.scnPct}% da imagem parada · movimento em ${g.mot.moving} de ${g.frames.length} quadros`+(g.mot.cycle?` · ciclo de ${g.mot.cycle} quadros`:'')+'.  Sequência (▶ movimento, ■ parado): '+segs}));
+  if(!g.scn)rowOf(box,'Ver',opts([['all','Normal'],['mask','Máscara de movimento'],['scn','Só cenário'],['fg','Só movimento']],g.view,v=>{g.view=v;gRender()}));
+  box.append(h('div',{className:'row'},g.scn?btn('Mesclar camadas',gMerge):btn('Separar camadas',gSeparate)));
+  if(g.scn){
+   rowOf(box,'Editar camada',opts([['fg','Movimento'],['scn','Cenário']],g.layer,v=>{g.layer=v;gSide();gRender()}));
+   gchk(box,'Mostrar cenário',g,'showScn',gRender);gchk(box,'Mostrar movimento',g,'showFg',gRender);
+  }
+  box.append(h('div',{className:'row'},btn('Remover quadros parados',()=>gDropStill(false)),btn('Cortar pontas paradas',()=>gDropStill(true))));
+  if(g.mot.cycle)box.append(h('div',{className:'row'},btn('Cortar ao ciclo ('+g.mot.cycle+' q.)',gCutCycle)));
+  gsld(box,'Ossos automáticos',g,'nb',2,10,1);
+  box.append(h('div',{className:'row'},btn('🦴 Criar ossos e poses (do movimento)',gAutoBones)));
+  box.append(h('div',{className:'row'},btn('Enviar cenário + movimento → Animador',gSendLayers)));
+ }else box.append(h('p',{className:'muted',textContent:'Pixels que quase não mudam entre os quadros viram CENÁRIO; o resto é MOVIMENTO. "Automático" analisa e separa em duas camadas editáveis. Barras vermelhas nos quadros mostram a quantidade de movimento.'}));
+}
 // ---- ossos nos quadros ----
 const clonePose=p=>p?JSON.parse(JSON.stringify(p)):undefined;
 const poseVal=(P,b)=>(P&&P[b.id])||b.rest;
@@ -2214,7 +2404,7 @@ async function gExportGif(){
  try{
   const gw=GifWriter(g.w,g.h);
   for(let i=0;i<g.frames.length;i++){
-   const d=g.frames[i].ctx.getImageData(0,0,g.w,g.h),q=quantize(d.data,g.w,g.h,true,g.expCols||256);
+   const d=gComp(i).getContext('2d').getImageData(0,0,g.w,g.h),q=quantize(d.data,g.w,g.h,true,g.expCols||256);
    gw.add(q.pal,q.idx,Math.max(2,Math.round(g.frames[i].delay/10)),q.t);
    if(i%3===0){st.textContent='Gerando GIF… '+Math.round((i+1)/g.frames.length*100)+'%';await sleep(0)}
   }
@@ -2235,7 +2425,7 @@ async function gExportMp4(){
   enc.configure(cfg);const oc=mkCv(W,H),ox=oc.getContext('2d');let acc=0,fi=0,cum=g.frames[0].delay;
   for(let k=0;k<N;k++){
    const t=k*1000/fps;while(t>=cum&&fi<g.frames.length-1){fi++;cum+=g.frames[fi].delay}acc=fi;
-   ox.fillStyle=g.bg;ox.fillRect(0,0,W,H);ox.drawImage(g.frames[acc].cv,0,0,W,H);
+   ox.fillStyle=g.bg;ox.fillRect(0,0,W,H);ox.drawImage(gComp(acc),0,0,W,H);
    const vf=new VideoFrame(oc,{timestamp:Math.round(k*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(vf,{keyFrame:k%(fps*2)===0});vf.close();
    while(enc.encodeQueueSize>6){if(err)throw err;await sleep(1)}
    if(k%5===0){st.textContent='Gerando MP4… '+Math.round((k+1)/N*100)+'%';await sleep(0)}
@@ -2245,7 +2435,7 @@ async function gExportMp4(){
  }catch(e){st.textContent='Falhou: '+(e&&e.message||e)}
 }
 $('gExpGif').onclick=gExportGif;$('gExpMp4').onclick=gExportMp4;
-$('gExpPng').onclick=()=>gCur()&&gCur().cv.toBlob(b=>download(g.name+'-quadro'+(g.cur+1)+'.png','image/png',b));
+$('gExpPng').onclick=()=>g.frames.length&&gComp(g.cur).toBlob(b=>download(g.name+'-quadro'+(g.cur+1)+'.png','image/png',b));
 
 $('bUndo').onclick=undo;$('bRedo').onclick=redo;
 // ---------- loop principal ----------
