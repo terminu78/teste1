@@ -5,9 +5,14 @@ Animação por peças estilo Flash, offline. Projeto Godot independente (esta pa
     godot --headless --path . --import
     godot --headless --path . --script res://tests/run_tests.gd   # testes de lógica
     godot --headless --path . --script res://tests/ui_smoke.gd    # toques simulados na interface
+    godot --headless --path . --script res://tests/physics_tests.gd   # física e camadas
     # abrir project.godot no Godot e F5 para o editor
 
 Editor atual: toque numa peça para selecionar, arraste para mover (grava keyframe),
 Girar+/-, Master (liga a peça ao master anterior), Onion, Salvar. Linha do tempo e ▶.
+
+Painel lateral: aba Camadas (ordem, ver, travar, grupo de colisão) e aba Física.
+Física: selecione a peça, escolha presa ou solta, ligue a física e aperte Play.
+"Gravar física em chaves" transforma o resultado em animação, do frame atual ao fim.
 
 Detalhes e roadmap: `docs/ARQUITETURA.md`.

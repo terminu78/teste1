@@ -10,6 +10,7 @@ var layers: Array[Layer] = []
 var pieces := {}                  # id -> Piece
 var piece_order: Array[String] = [] # ordem de criação (estável)
 var clips: Array[AnimClip] = []
+var physics := PhysicsSettings.new()
 var _counter := 0
 
 
@@ -32,6 +33,7 @@ func assign(o: AnimProject) -> void:
 	pieces = o.pieces
 	piece_order = o.piece_order
 	clips = o.clips
+	physics = o.physics
 	_counter = maxi(_counter, o._counter)
 
 
@@ -52,6 +54,50 @@ func add_layer(layer_name := "Camada") -> Layer:
 	l.name = Limits.clean_name(layer_name, "Camada")
 	layers.append(l)
 	return l
+
+
+## Apaga uma camada; as peças dela vão para a camada vizinha. A última não pode ser apagada.
+func remove_layer(id: String) -> bool:
+	var i := _layer_index(id)
+	if i < 0 or layers.size() <= 1:
+		return false
+	var target := layers[i - 1 if i > 0 else 1].id
+	for pid in pieces:
+		if (pieces[pid] as Piece).layer_id == id:
+			(pieces[pid] as Piece).layer_id = target
+	layers.remove_at(i)
+	return true
+
+
+## Reordena: delta +1 = para a frente, -1 = para trás.
+func move_layer(id: String, delta: int) -> bool:
+	var i := _layer_index(id)
+	var j := i + delta
+	if i < 0 or delta == 0 or j < 0 or j >= layers.size():
+		return false
+	var l := layers[i]
+	layers.remove_at(i)
+	layers.insert(j, l)
+	return true
+
+
+func set_piece_layer(piece_id: String, layer_id: String) -> bool:
+	if not pieces.has(piece_id) or _layer_index(layer_id) < 0:
+		return false
+	(pieces[piece_id] as Piece).layer_id = layer_id
+	return true
+
+
+func layer_by_id(id: String) -> Layer:
+	var i := _layer_index(id)
+	return layers[i] if i >= 0 else null
+
+
+func is_piece_locked(id: String) -> bool:
+	if not pieces.has(id):
+		return false
+	var l := layer_by_id((pieces[id] as Piece).layer_id)
+	return l != null and l.locked
 
 
 func add_piece(p: Piece) -> bool:
@@ -133,7 +179,7 @@ func to_dict() -> Dictionary:
 	return {
 		"version": VERSION, "name": name, "canvas": [canvas.x, canvas.y], "counter": _counter,
 		"layers": layers.map(func(l): return l.to_dict()),
-		"pieces": ps,
+		"pieces": ps, "physics": physics.to_dict(),
 		"clips": clips.map(func(c): return c.to_dict()),
 	}
 
@@ -156,6 +202,7 @@ static func from_dict(d: Variant) -> Dictionary:
 	pr.name = Limits.clean_name(d.get("name"), "Sem título")
 	var cv := Limits.vec2(d.get("canvas"), Vector2(1280, 720))
 	pr.canvas = Vector2i(clampi(int(cv.x), 16, Limits.MAX_IMAGE_DIM), clampi(int(cv.y), 16, Limits.MAX_IMAGE_DIM))
+	pr.physics = PhysicsSettings.from_dict(d.get("physics"))
 	pr._counter = int(Limits.num(d.get("counter"), 0, 0, 1000000))
 	for x in rl:
 		var l := Layer.from_dict(x)

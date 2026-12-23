@@ -10,6 +10,12 @@ var history := History.new(PROJECT_DIR)
 var view: Control
 var stage: Stage
 var timeline: Timeline
+var panel: SidePanel
+var world: PhysicsWorld      # só existe durante a reprodução com física
+var baker: PhysicsBaker
+var _bake_box: Control
+var _bake_label: Label
+var play_btn: Button
 var status: Label
 var playing := false
 var cut_removes := true
@@ -36,7 +42,16 @@ func _ready() -> void:
 	view = Control.new()
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.clip_contents = true
-	root.add_child(view)
+	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var top := HBoxContainer.new()
+	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(top)
+	top.add_child(view)
+	panel = SidePanel.new()
+	top.add_child(panel)
+	# o palco usa _unhandled_input: estes controles não podem reter o toque
+	for c: Control in [self, root, top, view]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage = Stage.new()
 	view.add_child(stage)
 	timeline = Timeline.new()
@@ -50,7 +65,10 @@ func _ready() -> void:
 	if err != "":
 		push_error(err)
 	timeline.setup(project, project.clips[0])
-	stage.selection_changed.connect(func(id): timeline.selected_piece = id; timeline.queue_redraw(); _refresh_status())
+	panel.setup(project, _edit, func(l): history.begin(project, l), _commit)
+	panel.structure_changed.connect(func(): stage.refresh_structure(); timeline.queue_redraw())
+	panel.bake_requested.connect(bake_physics)
+	stage.selection_changed.connect(func(id): timeline.selected_piece = id; timeline.queue_redraw(); _sync_panel(); _refresh_status())
 	stage.edited.connect(timeline.queue_redraw)
 	stage.edit_begin.connect(func(l): history.begin(project, l))
 	stage.edit_end.connect(_commit)
@@ -70,9 +88,9 @@ func _ready() -> void:
 
 # ---------- construção da barra ----------
 func _build_bar(bar: Container) -> void:
-	_btn(bar, "▶", _toggle_play)
-	undo_btn = _btn(bar, "↶", _undo)
-	redo_btn = _btn(bar, "↷", _redo)
+	play_btn = _btn(bar, "Play", _toggle_play)
+	undo_btn = _btn(bar, "Desfazer", _undo)
+	redo_btn = _btn(bar, "Refazer", _redo)
 	_btn(bar, "Importar", _open_picker)
 	_btn(bar, "+Peça", _add_piece)
 	mode_btn = _btn(bar, "Mover", _cycle_mode)
@@ -82,7 +100,7 @@ func _build_bar(bar: Container) -> void:
 	_btn(bar, "Master", _make_master_of_previous)
 	_btn(bar, "Girar+", func(): _rotate(0.2))
 	_btn(bar, "Girar-", func(): _rotate(-0.2))
-	_btn(bar, "◆ Chave", timeline_call.bind("add_key_pose"))
+	_btn(bar, "+Chave", timeline_call.bind("add_key_pose"))
 	_btn(bar, "Copiar", timeline_call.bind("copy_keys"))
 	_btn(bar, "Colar", timeline_call.bind("paste_keys"))
 	_btn(bar, "Apagar", timeline_call.bind("delete_keys"))
@@ -98,6 +116,7 @@ func _build_bar(bar: Container) -> void:
 		multi_btn.text = "Multi: sim" if timeline.toggle_multi() else "Multi: não")
 	_btn(bar, "Zoom+", func(): timeline.zoom(1.25))
 	_btn(bar, "Zoom-", func(): timeline.zoom(0.8))
+	_btn(bar, "Painel", func(): panel.visible = not panel.visible)
 	_btn(bar, "Onion", func(): stage.onion_on = not stage.onion_on; stage.queue_redraw())
 	_btn(bar, "Salvar", func(): status.text = "Salvo" if ProjectIO.save(project, PROJECT_DIR) == OK else "Erro ao salvar")
 	status = Label.new()
@@ -141,7 +160,13 @@ func _select_piece(id: String) -> void:
 	timeline.selected_piece = id
 	stage.queue_redraw()
 	timeline.queue_redraw()
+	_sync_panel()
 	_refresh_status()
+
+
+func _sync_panel() -> void:
+	panel.piece_id = stage.selected
+	panel.refresh()
 
 
 func _refresh_status() -> void:
@@ -153,19 +178,112 @@ func _refresh_status() -> void:
 
 func _toggle_play() -> void:
 	playing = not playing
+	play_btn.text = "Parar" if playing else "Play"
+	_reset_sim()
 	set_process(playing)
 
 
+## Descarta a simulação; se ainda estiver tocando, ela recomeça do frame atual.
+func _reset_sim() -> void:
+	world = null
+	stage.sim_pose = {}
+	stage.queue_redraw()
+
+
 func _process(delta: float) -> void:
+	if baker != null:
+		_bake_step()
+		return
+	if project.physics.enabled:
+		_process_physics(delta)
+		return
 	stage.set_frame(stage.frame + delta * stage.clip.fps)
 	timeline.frame = int(stage.frame)
 	timeline.ensure_visible(timeline.frame)
 	timeline.queue_redraw()
 
 
+## Prévia ao vivo. A física sempre parte da pose animada; no fim do clipe
+## recomeça (loop) ou para.
+func _process_physics(delta: float) -> void:
+	if world != null and world.finished():
+		if not stage.clip.loop:
+			_toggle_play()
+			return
+		world = null
+		stage.frame = 0.0
+	if world == null:
+		world = PhysicsWorld.new()
+		var err := world.setup(project, stage.clip, int(stage.frame))
+		if err != "":
+			_toggle_play()
+			status.text = err
+			return
+	else:
+		world.advance(delta)
+	world.pose(stage.sim_pose)
+	stage.frame = minf(world.frame, stage.clip.length - 1)
+	stage.queue_redraw()
+	timeline.frame = int(stage.frame)
+	timeline.ensure_visible(timeline.frame)
+	timeline.queue_redraw()
+
+
+# ---------- gravar física em chaves ----------
+func bake_physics() -> void:
+	if baker != null:
+		return
+	if playing:
+		_toggle_play()
+	var b := PhysicsBaker.new()
+	var err := b.begin(project, stage.clip, int(stage.frame))
+	if err != "":
+		status.text = err
+		return
+	baker = b
+	# cobre a tela: o projeto não pode mudar enquanto a simulação o lê
+	_bake_box = ColorRect.new()
+	(_bake_box as ColorRect).color = Color(0, 0, 0, 0.6)
+	_bake_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_bake_box)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_bake_box.add_child(box)
+	_bake_label = Label.new()
+	box.add_child(_bake_label)
+	_btn(box, "Cancelar", _end_bake.bind("Gravação cancelada"))
+	set_process(true)
+
+
+func _bake_step() -> void:
+	var done := baker.step(12.0)
+	_bake_label.text = "Gravando física: %d%%" % int(baker.progress() * 100.0)
+	if not done:
+		return
+	var b := baker
+	var res := [""]
+	_edit("Gravar física", func():
+		res[0] = b.apply()
+		if res[0] == "":
+			project.physics.enabled = false) # senão a física rodaria por cima das chaves
+	timeline.selection.clear()
+	_end_bake(res[0] if res[0] != "" else "Física gravada em chaves (física desligada)")
+
+
+func _end_bake(msg: String) -> void:
+	baker = null
+	_bake_box.queue_free()
+	set_process(false)
+	panel.refresh()
+	timeline.layout()
+	_set_frame(stage.frame)
+	status.text = msg
+
+
 # ---------- histórico ----------
 func _commit() -> void:
 	history.commit(project)
+	_reset_sim()
 	_refresh_status()
 
 
@@ -177,6 +295,7 @@ func _edit(label: String, fn: Callable, files: Variant = []) -> void:
 
 
 func _undo() -> void:
+	_drop_text_focus()
 	var l := history.undo(project)
 	if l != "":
 		_after_restore()
@@ -184,13 +303,21 @@ func _undo() -> void:
 
 
 func _redo() -> void:
+	_drop_text_focus()
 	var l := history.redo(project)
 	if l != "":
 		_after_restore()
 		status.text = "Refeito: " + l
 
 
+func _drop_text_focus() -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if f is LineEdit:
+		f.release_focus()
+
+
 func _after_restore() -> void:
+	_reset_sim()
 	var c: AnimClip = project.clips[0]
 	stage.clip = c
 	timeline.clip = c
@@ -201,6 +328,7 @@ func _after_restore() -> void:
 	stage.invalidate_textures()
 	stage.refresh_structure()
 	timeline.layout()
+	_sync_panel()
 	_fit_stage()
 	undo_btn.disabled = not history.can_undo()
 	redo_btn.disabled = not history.can_redo()
@@ -208,7 +336,7 @@ func _after_restore() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo:
+	if k == null or not k.pressed or k.echo or baker != null:
 		return
 	if k.is_command_or_control_pressed():
 		match k.keycode:
@@ -228,7 +356,8 @@ func _add_piece() -> void:
 		var p := Piece.new()
 		p.id = project.new_id("p")
 		p.name = "Peça %s" % p.id
-		p.pos = Vector2(200 + 120 * project.pieces.size(), 300)
+		p.pos = Vector2(200 + 120 * (project.pieces.size() % 8), 300)
+		p.layer_id = panel.active_layer
 		if project.add_piece(p):
 			stage.refresh_structure()
 			timeline.layout())
@@ -236,6 +365,9 @@ func _add_piece() -> void:
 
 func _rotate(delta: float) -> void:
 	if stage.selected == "":
+		return
+	if project.is_piece_locked(stage.selected):
+		status.text = "Camada travada"
 		return
 	_edit("Girar", func():
 		var p: Piece = project.pieces[stage.selected]
@@ -254,7 +386,7 @@ func _make_master_of_previous() -> void:
 
 func _cycle_mode() -> void:
 	stage.mode = (stage.mode + 1) % 3
-	mode_btn.text = ["Mover", "Âncora", "Cortar ✂"][stage.mode]
+	mode_btn.text = ["Mover", "Âncora", "Cortar"][stage.mode]
 	stage.queue_redraw()
 
 
@@ -297,6 +429,8 @@ func _on_native_picked(ok: bool, paths: PackedStringArray, _filter: int) -> void
 
 ## Cria uma peça por imagem válida (uma única entrada no histórico).
 func import_paths(paths: PackedStringArray) -> void:
+	if baker != null:
+		return
 	history.begin(project, "Importar imagem")
 	var added := 0
 	var rejected := 0
@@ -312,6 +446,7 @@ func import_paths(paths: PackedStringArray) -> void:
 		p.size = Vector2(info["size"])
 		p.pivot = p.size * 0.5
 		p.pos = Vector2(project.canvas) * 0.5
+		p.layer_id = panel.active_layer
 		if not project.add_piece(p):
 			rejected += 1
 			continue

@@ -14,13 +14,16 @@
 | `scripts/io/` | `ProjectIO` (salvar atômico, importar imagem reencodada), `FrameExporter` (PNG seq., spritesheet) |
 | `scripts/core/history.gd` | Desfazer/refazer por instantâneos (100 entradas / 64 MB), guarda imagens sobrescritas |
 | `scripts/anim/key_ops.gd`, `piece_ops.gd` | Edição de chaves, âncora e corte (sem UI, testadas) |
-| `scripts/ui/` | `Stage` (desenho + toque), `editor.gd` (barra mínima) |
+| `scripts/physics/` | `PhysicsWorld` (corpos rígidos XPBD, 240 Hz), `PhysicsBaker` (grava em chaves), `PhysicsSettings` |
+| `scripts/ui/` | `Stage` (desenho + toque), `Timeline`, `SidePanel` (camadas e física), `editor.gd` |
 
 ## Desempenho
 - Curvas: `O(log n)` por amostra, sem alocação. Hierarquia ordenada uma vez (`Rig.rebuild`), `solve` reutiliza o dicionário.
 - Palco só redesenha em mudança/reprodução (`queue_redraw`).
 - Texturas em cache; limite de 4096 px por imagem, 512 peças, 3600 frames.
-- Próximo: batching por atlas, `MultiMesh`/`Mesh2D` para malhas, física em passo fixo e só nas peças com `physics = true`.
+- Próximo: batching por atlas, `MultiMesh`/`Mesh2D` para malhas.
+- Física: passo fixo, só nas peças com `physics`, no máximo 64, e no máximo 12 passos por quadro (aparelho lento atrasa a prévia, não trava). 180 Hz ou 2 iterações foram testados e a pilha de peças tomba ou o quique perde energia. Se faltar desempenho no celular, portar `PhysicsWorld` para GDExtension (C++).
+- Gravação da física em fatias de 12 ms, com cancelamento; chaves redundantes são removidas (tolerância 0,5 px / 0,01 rad).
 
 ## Segurança
 - Todo JSON passa por `from_dict`: tipos, limites, ids `[A-Za-z0-9_]`, ciclos de hierarquia, tempos crescentes, números finitos.
@@ -31,8 +34,8 @@
 
 ## Roadmap por fase
 1. **(feito) Núcleo**: modelo, keyframes, master/slave, camadas, onion skin, salvar/carregar, exportar frames/spritesheet, testes.
-2. **Peças** (importar imagem, editar âncora e cortar: feito): desfazer/refazer e linha do tempo (folha + curvas, mover/copiar/colar/apagar chaves, tipos de curva, inserir/remover frames): feito. Falta: copiar/colar peça, reordenar camadas, curvas Bézier.
-3. **Física liga/desliga**: por peça (`physics`), massa/atrito, passo fixo; colisão só entre camadas do mesmo `collision_group`; "gravar física em keyframes".
+2. **Peças** (importar imagem, editar âncora e cortar: feito): desfazer/refazer e linha do tempo (folha + curvas, mover/copiar/colar/apagar chaves, tipos de curva, inserir/remover frames): feito. Falta: copiar/colar peça, curvas Bézier.
+3. **(feito) Camadas e física**: painel de camadas; física por peça (presa/solta/firmeza), colisão por `collision_group`, prévia ao vivo e gravação em chaves. Limites: colisor é o retângulo da peça; escala animada não muda o colisor de peça com física. Falta: colisor pelo contorno da imagem, massa por peça.
 4. **Malha**: deformar imagem inteira (grade de vértices), pesos, endurecer/amolecer (rigidez por vértice, molas).
 5. **Esqueleto**: ossos 2D, IK, vincular malha aos ossos.
 6. **Pintura**: pincel, lápis, borracha, conta-gotas, preenchimento, recorte, copiar/colar, grade, modo pixel art (zoom inteiro, paleta, espelho).

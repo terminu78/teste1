@@ -24,6 +24,10 @@ var onion_before := 2
 var onion_after := 1
 var onion_on := true
 
+## Pose vinda da física (id -> Transform2D). Não vazia = simulando: o palco
+## mostra esta pose e não aceita edição.
+var sim_pose := {}
+
 var _xf := {}
 var _order: Array[String] = []
 var _tex := {}  # rel -> Texture2D
@@ -61,6 +65,10 @@ func _draw() -> void:
 	if project == null:
 		return
 	draw_rect(Rect2(Vector2.ZERO, Vector2(project.canvas)), Color(0.16, 0.16, 0.2), true)
+	if not sim_pose.is_empty():
+		_xf = sim_pose.duplicate()
+		_draw_all(Color.WHITE)
+		return
 	if onion_on:
 		for g in OnionSkin.ghosts(int(frame), onion_before, onion_after, clip.length, clip.loop):
 			rig.solve(project, clip, g["frame"], _xf)
@@ -95,18 +103,14 @@ func _draw_all(tint: Color) -> void:
 
 
 func _hue(id: String) -> float:
-	return float(id.hash() % 360) / 360.0
+	return fmod(float(id.hash() % 1000) * 0.618034, 1.0) # vizinhos com cores bem diferentes
 
 
 func pick(point: Vector2) -> String:
 	for i in range(_order.size() - 1, -1, -1):
 		var id := _order[i]
-		var layer_locked := false
 		var p: Piece = project.pieces[id]
-		for l in project.layers:
-			if l.id == p.layer_id:
-				layer_locked = l.locked
-		if layer_locked or not _xf.has(id):
+		if project.is_piece_locked(id) or not _xf.has(id):
 			continue
 		var local: Vector2 = (_xf[id] as Transform2D).affine_inverse() * point
 		if Rect2(-p.pivot, p.size).has_point(local):
@@ -115,24 +119,19 @@ func pick(point: Vector2) -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if project == null:
+	if project == null or not sim_pose.is_empty():
 		return
 	var pt := Vector2.ZERO
 	var kind := 0 # 1 = pressionar, 2 = soltar, 3 = mover
-	if event is InputEventScreenTouch:
-		pt = to_local(event.position)
+	if (event is InputEventScreenTouch or event is InputEventScreenDrag) and event.index != 0:
+		return # só o primeiro dedo edita
+	if event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		kind = 1 if event.pressed else 2
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		pt = get_local_mouse_position()
-		kind = 1 if event.pressed else 2
-	elif event is InputEventScreenDrag:
-		pt = to_local(event.position)
-		kind = 3
-	elif event is InputEventMouseMotion:
-		pt = get_local_mouse_position()
+	elif event is InputEventScreenDrag or event is InputEventMouseMotion:
 		kind = 3
 	else:
 		return
+	pt = make_input_local(event).position # posição do evento, não do cursor do sistema
 	if kind == 1 and input_rect.size != Vector2.ZERO and not input_rect.has_point(event.position):
 		return # toque começou fora do palco (ex.: na linha do tempo)
 	rig.solve(project, clip, frame, _xf) # garante transformações atuais
@@ -167,7 +166,7 @@ func _input_move(kind: int, pt: Vector2) -> void:
 
 
 func _input_anchor(kind: int, pt: Vector2) -> void:
-	if selected == "" or not _xf.has(selected):
+	if selected == "" or not _xf.has(selected) or project.is_piece_locked(selected):
 		return
 	if kind == 1:
 		if not _dragging:
@@ -183,7 +182,7 @@ func _input_anchor(kind: int, pt: Vector2) -> void:
 
 
 func _input_cut(kind: int, pt: Vector2) -> void:
-	if selected == "" or not _xf.has(selected):
+	if selected == "" or not _xf.has(selected) or project.is_piece_locked(selected):
 		return
 	var size := (project.pieces[selected] as Piece).size
 	var ip := _to_image(selected, pt).clamp(Vector2.ZERO, size)

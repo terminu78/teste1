@@ -21,5 +21,5 @@ static func from_dict(d: Variant) -> Layer:
 	l.name = Limits.clean_name(d.get("name"), "Camada")
 	l.visible = d.get("visible", true) == true
 	l.locked = d.get("locked", false) == true
-	l.collision_group = int(Limits.num(d.get("cg"), 0, 0, 64))
+	l.collision_group = int(Limits.num(d.get("cg"), 0, 0, Limits.MAX_COLLISION_GROUP))
 	return l

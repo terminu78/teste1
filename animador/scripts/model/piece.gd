@@ -17,7 +17,9 @@ var pivot := Vector2(50, 50)
 var z := 0
 var visible := true
 var inherit_rotation := true
-var physics := false       # fase 2: física liga/desliga por peça
+var physics := false       # física liga/desliga por peça
+var loose := false         # true = solta do master; false = presa a ele pela âncora
+var stiffness := 0.0       # 0 = mole (boneco de pano) ... 1 = dura (segue a animação)
 
 
 func to_dict() -> Dictionary:
@@ -26,6 +28,7 @@ func to_dict() -> Dictionary:
 		"size": [size.x, size.y], "pos": [pos.x, pos.y], "rot": rot, "scl": [scl.x, scl.y],
 		"pivot": [pivot.x, pivot.y], "z": z, "visible": visible,
 		"inh_rot": inherit_rotation, "physics": physics,
+		"loose": loose, "stiff": stiffness,
 	}
 
 
@@ -51,4 +54,6 @@ static func from_dict(d: Variant) -> Piece:
 	p.visible = d.get("visible", true) == true
 	p.inherit_rotation = d.get("inh_rot", true) == true
 	p.physics = d.get("physics", false) == true
+	p.loose = d.get("loose", false) == true
+	p.stiffness = Limits.num(d.get("stiff"), 0.0, 0.0, 1.0)
 	return p

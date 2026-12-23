@@ -11,6 +11,100 @@ func check(cond: bool, msg: String) -> void:
 		print("FALHOU: ", msg)
 
 
+## Evento de verdade, passando por toda a interface (não chama o palco direto).
+func _mouse(p: Vector2, type: int) -> void:
+	var e: InputEventMouse
+	if type == 3:
+		e = InputEventMouseMotion.new()
+	else:
+		e = InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = type == 1
+	e.button_mask = 0 if type == 2 else MOUSE_BUTTON_MASK_LEFT
+	e.position = root.get_final_transform() * p
+	e.global_position = e.position
+	Input.parse_input_event(e)
+	await process_frame
+	await process_frame
+
+
+func _real_input(ed: Control) -> void:
+	var st: Stage = ed.stage
+	var proj: AnimProject = ed.project
+	ed._fit_stage()
+	ed._set_frame(12)
+	ed._select_piece("")
+	await process_frame
+	var id: String = st._order[-1]
+	var at: Vector2 = st.get_global_transform() * (st._xf[id] as Transform2D).origin
+	await _mouse(at, 1)
+	check(st.selected == id, "clique real seleciona a peça no palco")
+	await _mouse(at + Vector2(30, 20), 3)
+	await _mouse(at + Vector2(30, 20), 2)
+	check(proj.clips[0].tracks.has(id) and proj.clips[0].track(id, "x").has_key(12), "arrasto real grava chave")
+	ed._undo()
+	var layer := proj.layer_by_id(proj.pieces[id].layer_id)
+	layer.locked = true
+	ed._select_piece("")
+	await _mouse(at, 1)
+	await _mouse(at, 2)
+	check(st.selected != id, "camada travada não é selecionável no palco")
+	layer.locked = false
+
+
+func _panels_and_physics(ed: Control) -> void:
+	var proj: AnimProject = ed.project
+	var pn: SidePanel = ed.panel
+	var st: Stage = ed.stage
+	var h: History = ed.history
+	var n := proj.layers.size()
+	pn.add_layer()
+	check(proj.layers.size() == n + 1 and pn.active_layer == proj.layers[-1].id, "nova camada fica ativa")
+	pn._name.text = "Braços"
+	pn._rename()
+	check(proj.layers[-1].name == "Braços", "renomear")
+	var id: String = proj.piece_order[0]
+	ed._select_piece(id)
+	pn.assign_piece()
+	check(proj.pieces[id].layer_id == pn.active_layer, "peça muda de camada")
+	ed._undo()
+	ed._undo()
+	ed._undo()
+	check(proj.layers.size() == n and proj.pieces[id].layer_id == proj.layers[0].id, "3 desfazer voltam tudo")
+	ed._select_piece(id)
+	pn.cycle_piece_physics()
+	check(proj.pieces[id].physics and not proj.pieces[id].loose, "física: presa")
+	pn.cycle_piece_physics()
+	check(proj.pieces[id].loose, "física: solta")
+	var g := proj.physics.gravity
+	pn._sliders["gravity"][0].value = 800
+	check(proj.physics.gravity == 800.0 and h.undo(proj) != "" and proj.physics.gravity == g, "gravidade com desfazer")
+	ed._after_restore()
+	pn._enabled.pressed.emit()
+	check(proj.physics.enabled, "liga física")
+	ed._set_frame(0)
+	var before := JSON.stringify(proj.to_dict())
+	ed._toggle_play()
+	for i in 200:
+		await process_frame
+		if ed.world != null and ed.world.frame > 1.0:
+			break
+	check(not st.sim_pose.is_empty() and ed.world != null, "prévia simula")
+	ed._toggle_play()
+	check(st.sim_pose.is_empty() and JSON.stringify(proj.to_dict()) == before, "parar não altera o projeto")
+	ed._set_frame(0)
+	ed.bake_physics()
+	check(ed.baker != null, "gravação começou")
+	while ed.baker != null:
+		await process_frame
+	check(proj.clips[0].track(id, "y").times.size() > 2 and not proj.physics.enabled, "física virou chaves")
+	ed._undo()
+	check(JSON.stringify(proj.to_dict()) == before, "um desfazer remove a gravação")
+	ed.bake_physics()
+	ed._end_bake("x")
+	check(JSON.stringify(proj.to_dict()) == before and not ed.is_processing(), "cancelar não altera nada")
+
+
 func _init() -> void:
 	var ed: Control = load("res://scripts/ui/editor.gd").new()
 	ed.size = Vector2(1000, 700)
@@ -117,6 +211,7 @@ func _init() -> void:
 	st._unhandled_input(ev)
 	check(not st._dragging, "toque fora do palco ignorado")
 
-	DirAccess.remove_absolute(ProjectIO.project_dir("demo") + "/project.json")
+	await _real_input(ed)
+	await _panels_and_physics(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
