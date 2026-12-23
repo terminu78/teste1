@@ -1,0 +1,54 @@
+class_name Piece
+extends RefCounted
+## Peça de personagem. parent_id = "master"; a peça é "slave" dele.
+## pivot é a âncora (em pixels da imagem): é o ponto que fica em `pos` e em
+## torno do qual a peça gira/escala.
+
+var id := ""
+var name := "Peça"
+var layer_id := ""
+var parent_id := ""
+var image := ""            # "images/<arquivo>.png" ou "" (retângulo de teste)
+var size := Vector2(100, 100)
+var pos := Vector2.ZERO
+var rot := 0.0
+var scl := Vector2.ONE
+var pivot := Vector2(50, 50)
+var z := 0
+var visible := true
+var inherit_rotation := true
+var physics := false       # fase 2: física liga/desliga por peça
+
+
+func to_dict() -> Dictionary:
+	return {
+		"id": id, "name": name, "layer": layer_id, "parent": parent_id, "image": image,
+		"size": [size.x, size.y], "pos": [pos.x, pos.y], "rot": rot, "scl": [scl.x, scl.y],
+		"pivot": [pivot.x, pivot.y], "z": z, "visible": visible,
+		"inh_rot": inherit_rotation, "physics": physics,
+	}
+
+
+static func from_dict(d: Variant) -> Piece:
+	if typeof(d) != TYPE_DICTIONARY or not Limits.valid_id(d.get("id")):
+		return null
+	var p := Piece.new()
+	p.id = d["id"]
+	p.name = Limits.clean_name(d.get("name"), "Peça")
+	p.layer_id = d.get("layer", "") if Limits.valid_id(d.get("layer", "")) else ""
+	var par = d.get("parent", "")
+	p.parent_id = par if (par is String and (par == "" or Limits.valid_id(par))) else ""
+	var img = d.get("image", "")
+	if not Limits.valid_image_path(img):
+		return null
+	p.image = img
+	p.size = Limits.vec2(d.get("size"), Vector2(100, 100)).clamp(Vector2.ONE, Vector2(Limits.MAX_IMAGE_DIM, Limits.MAX_IMAGE_DIM))
+	p.pos = Limits.vec2(d.get("pos"), Vector2.ZERO)
+	p.rot = Limits.num(d.get("rot"), 0.0, -1000.0, 1000.0)
+	p.scl = Limits.vec2(d.get("scl"), Vector2.ONE)
+	p.pivot = Limits.vec2(d.get("pivot"), p.size * 0.5)
+	p.z = int(Limits.num(d.get("z"), 0, -10000, 10000))
+	p.visible = d.get("visible", true) == true
+	p.inherit_rotation = d.get("inh_rot", true) == true
+	p.physics = d.get("physics", false) == true
+	return p
