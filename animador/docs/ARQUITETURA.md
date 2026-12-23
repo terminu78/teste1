@@ -87,6 +87,17 @@ Regra do projeto: peças, sprites e modelos novos ficam dentro da silhueta base.
 - A escolha da pessoa fica em `Piece.view` (na raiz) e `BaseShape.view`. Os modelos trazem `"view"` no `models.json`: todo modelo novo deve ter.
 - Cada animação pronta tem a sua vista: `nica_*` (frente e costas) e `lado_*` (perfil, feitas olhando para a direita e espelhadas por `AnimApply.Guide`).
 
+## Camadas, parafusos, cola e gravação ao vivo
+- `Layer.collision_group`: 0 não colide, -1 (`OWN`) só na própria camada, 1 a 8 também com camadas do mesmo número.
+- `Screw` (`project.screws`, no máximo 256): `hung` são slaves de `hub` com a âncora no ponto, então animação, física e
+  exportação não mudam. `pins` são pontos extras, quando a peça já tem outro master: valem só na física (`_hold`).
+  `clean_links()` descarta o que ficou inválido (peça apagada, master trocado, arquivo adulterado).
+- `Piece.glued`: na física as coladas formam um corpo só (`_join_glued`): massa somada e um contorno por peça.
+- `LayerOps`: enviar, copiar e separar em 3 camadas, e a física da personagem inteira (`set_doll`, opcional).
+- Ao vivo: `PhysicsBaker.begin_live` grava pela `on_frame` do mundo; `grab/drag/drop` aceitam vários dedos. Se passar do
+  limite de chaves, simplifica mais. Uma gravação = um desfazer; até 60 s.
+- Sem parafuso extra, cola ou dedo, a física segue exatamente o caminho antigo. Limite: o contorno é um retângulo por peça.
+
 ## Animações prontas em outras personagens
 
 `AnimApply` converte a animação original chave por chave: tronco e cabeça giram o mesmo tanto, braços copiam a direção, pés vão ao ponto equivalente por cinemática inversa e o corpo é ajustado ao chão. Peças fora do corpo seguem o master. Não há cópias das animações por personagem: um modelo novo já funciona com todas. Se o movimento sair da folha, a personagem diminui.

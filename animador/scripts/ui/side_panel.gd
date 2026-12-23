@@ -11,6 +11,8 @@ signal brush_changed(value: float)
 signal piece_requested(id: String)
 signal base_command(command: String) # image, pieces, library, remove, sheet, fit, make
 signal base_tool_requested(tool: String)
+signal link_command(command: String) # screw, through, glue, unglue, remove
+signal live_requested
 signal piece_command(command: String) # import, block, model, duplicate, delete
 
 const BOUND_NAMES := ["Limites: nenhum", "Limites: chão", "Limites: caixa"]
@@ -164,6 +166,7 @@ func _build_pieces() -> void:
 	_button(bar, "Para a frente", func(): _change("Ordem", func(): PieceOps.move_z(project, piece_id, 1)))
 	bar = HBoxContainer.new()
 	attrs.add_child(bar)
+	_button(attrs, "Duplicar com as presas a ela", func(): piece_command.emit("duplicate_tree"))
 	_dup = _button(bar, "Duplicar", func(): piece_command.emit("duplicate"))
 	_del = _button(bar, "Excluir", func(): piece_command.emit("delete"))
 
@@ -412,15 +415,88 @@ func _build_layers() -> void:
 	_name.text_submitted.connect(func(_t): _name.release_focus())
 	_name.focus_exited.connect(_rename)
 	box.add_child(_name)
+	_collide = _option(box, "Bate em", func(v): _change("Colisão da camada", func(): project.layer_by_id(active_layer).collision_group = v))
 	var bar := HBoxContainer.new()
 	box.add_child(bar)
 	_button(bar, "+ Camada", add_layer)
 	_delete = _button(bar, "Excluir", delete_layer)
 	_assign = _button(box, "Peça para esta camada", assign_piece)
-	var tip := Label.new()
-	tip.text = "Grupo: camadas com o mesmo número colidem entre si. Grupo - não colide."
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(tip)
+	_with_tree = _check(box, "Levar junto as peças presas a ela", func(_on): pass)
+	_with_tree.button_pressed = true
+	_focus = _check(box, "Trabalhar só nesta camada", func(_on): _sync_focus())
+	_split = _button(box, "Separar personagem em 3 camadas", func(): piece_command.emit("split"))
+	box.add_child(HSeparator.new())
+	_label(box, "Parafusos e cola")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	box.add_child(grid)
+	for c in [["Parafuso simples", "screw"], ["Parafuso que fura", "through"], ["Cola", "glue"], ["Descolar peça", "unglue"]]:
+		var cmd: String = c[1]
+		_links[cmd] = _button(grid, c[0], func(): link_command.emit(cmd))
+	_reach = _option(box, "Fura", func(v): reach_changed.emit(v))
+	_link_info = _label(box, "")
+	_unscrew = _button(box, "Tirar parafuso", func(): link_command.emit("remove"))
+	var show := _check(box, "Mostrar parafusos e cola", func(on): stage.show_links = on; stage.queue_redraw())
+	show.button_pressed = true
+
+
+signal reach_changed(layers: int)
+
+var through := Screw.ALL   # quantas camadas o próximo parafuso que fura atravessa
+var _collide: OptionButton
+var _with_tree: CheckBox
+var _focus: CheckBox
+var _split: Button
+var _links := {}
+var _reach: OptionButton
+var _link_info: Label
+var _unscrew: Button
+
+
+func _check(box: Node, text: String, cb: Callable) -> CheckBox:
+	var c := CheckBox.new()
+	c.text = text
+	c.custom_minimum_size.y = 44
+	c.focus_mode = Control.FOCUS_NONE
+	c.toggled.connect(cb)
+	box.add_child(c)
+	return c
+
+
+func _sync_focus() -> void:
+	stage.focus_layer = active_layer if _focus.button_pressed else ""
+	stage.queue_redraw()
+
+
+func show_link_tool(cmd: String) -> void:
+	for k in _links:
+		(_links[k] as Button).modulate = Color(1, 0.9, 0.4) if k == cmd else Color.WHITE
+
+
+func _refresh_links() -> void:
+	var cg := project.layer_by_id(active_layer).collision_group
+	var groups := [["Nada", 0], ["Só peças desta camada", Layer.OWN]]
+	for i in range(1, Limits.MAX_COLLISION_GROUP + 1):
+		groups.append(["Camadas do grupo %d" % i, i])
+	_fill(_collide, groups, cg)
+	_split.disabled = piece_id == ""
+	(_links["unglue"] as Button).disabled = not project.pieces.has(piece_id) or not (project.pieces[piece_id] as Piece).glued
+	var s := project.screw_by_id(stage.screw)
+	var now := s.reach if s != null else through
+	var reaches := [["Todas as camadas", Screw.ALL]]
+	if s != null and s.reach == 1:
+		reaches.append(["1 camada", 1])
+	for i in range(2, maxi(project.layers.size(), now) + 1):
+		reaches.append(["%d camadas" % i, i])
+	_fill(_reach, reaches, now)
+	_unscrew.disabled = s == null
+	if s == null:
+		_link_info.text = "Escolha um parafuso ou a cola e toque onde as peças se sobrepõem. Toque num parafuso para mover ou mudar."
+		return
+	var names := s.members().map(func(id): return (project.pieces[id] as Piece).name)
+	_link_info.text = "Parafuso escolhido: " + ", ".join(names) + "."
+	if not s.pins.is_empty():
+		_link_info.text += " %s já tem outra ligação: este ponto só vale na física." % ", ".join(s.pins.keys().map(func(id): return (project.pieces[id] as Piece).name))
 
 
 func _build_physics() -> void:
@@ -435,7 +511,24 @@ func _build_physics() -> void:
 	_kind = _button(box, "", cycle_piece_physics)
 	_slider(box, "stiffness", "Firmeza (mole a dura)", 0, 1, 0.05)
 	box.add_child(HSeparator.new())
+	_doll = _option(box, "Corpo", func(v): _change("Física da personagem", func(): LayerOps.set_doll(project, piece_id, v)))
+	_button(box, "Gravar ao vivo", func(): live_requested.emit())
 	_button(box, "Gravar física em chaves", func(): bake_requested.emit())
+
+
+var _doll: OptionButton
+const DOLLS := [["Personagem: sem física", 0], ["Marionete: você conduz", 1], ["Boneco de pano: tudo cai", 2]]
+
+
+## Situação atual da personagem inteira; -1 = misturado.
+func doll_kind(id: String) -> int:
+	var family := AnimApply.family(project, id)
+	var on := family.filter(func(k): return (project.pieces[k] as Piece).physics)
+	if on.is_empty():
+		return LayerOps.Doll.NONE
+	if on.size() == family.size():
+		return LayerOps.Doll.RAG
+	return LayerOps.Doll.PUPPET if on.size() == family.size() - 1 and not on.has(family[0]) else -1
 
 
 func _build_mesh() -> void:
@@ -527,6 +620,11 @@ func refresh() -> void:
 	_delete.disabled = project.layers.size() <= 1
 	var p: Piece = project.pieces.get(piece_id)
 	_assign.disabled = p == null or p.layer_id == active_layer
+	_sync_focus()
+	_refresh_links()
+	_doll.disabled = p == null
+	var kind := doll_kind(piece_id) if p != null else 0
+	_fill(_doll, ([["Peças ajustadas uma a uma", -1]] if kind < 0 else []) + DOLLS, kind)
 	var ph := project.physics
 	_enabled.text = "Física: LIGADA" if ph.enabled else "Física: desligada"
 	_bounds.text = BOUND_NAMES[ph.bounds]
@@ -547,14 +645,14 @@ func refresh() -> void:
 func _row(l: Layer, index: int) -> Control:
 	var row := HBoxContainer.new()
 	var id := l.id
-	var b := _button(row, l.name, func(): select_layer(id))
+	var n := project.layer_pieces(id).size()
+	var b := _button(row, "%s (%d)" % [l.name, n], func(): select_layer(id))
+	b.tooltip_text = "%d peças" % n
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if id == active_layer:
 		b.modulate = Color(1, 0.9, 0.4)
 	_button(row, "Vê" if l.visible else "--", func(): _change("Visibilidade", func(): l.visible = not l.visible), 46).tooltip_text = "Mostrar/ocultar"
 	_button(row, "Trav" if l.locked else "Livre", func(): _change("Travar camada", func(): l.locked = not l.locked), 62)
-	_button(row, "G%d" % l.collision_group if l.collision_group > 0 else "G-", func(): _change("Grupo de colisão", func():
-		l.collision_group = (l.collision_group + 1) % (Limits.MAX_COLLISION_GROUP + 1)), 50)
 	_button(row, "+", func(): _change("Subir camada", func(): project.move_layer(id, 1)), 40).disabled = index == project.layers.size() - 1
 	_button(row, "-", func(): _change("Descer camada", func(): project.move_layer(id, -1)), 40).disabled = index == 0
 	return row
@@ -585,7 +683,7 @@ func delete_layer() -> void:
 
 
 func assign_piece() -> void:
-	_change("Mudar de camada", func(): project.set_piece_layer(piece_id, active_layer))
+	_change("Mudar de camada", func(): LayerOps.send(project, piece_id, active_layer, _with_tree.button_pressed))
 
 
 func _rename() -> void:

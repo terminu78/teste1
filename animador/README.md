@@ -7,6 +7,7 @@ Animação por peças estilo Flash, offline. Projeto Godot independente (esta pa
     godot --headless --path . --script res://tests/ui_smoke.gd    # toques simulados na interface
     godot --headless --path . --script res://tests/anim_tests.gd  # animações prontas em todas as personagens
     godot --headless --path . --script res://tests/physics_tests.gd   # física e camadas
+    godot --headless --path . --script res://tests/layer_tests.gd     # parafusos, cola, 3 camadas e gravação ao vivo
     xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tests/export_tests.gd   # exportação (precisa de tela)
     node tests/video_test.js /caminho/do/ffmpeg   # codificador de GIF
     # abrir project.godot no Godot e F5 para o editor
@@ -16,10 +17,18 @@ com a Nica, a mascote, ensina o básico num projeto à parte e abre sozinho na p
 Tem também seis aulas de animação: twerk, espacate, pulo, soco, queda e arremesso.
 
 Painel lateral: abas Peças (adicionar, nomear, camada, a quem está presa, física, opacidade, ordem,
-duplicar, excluir), Base, Camadas (ordem, ver, travar, grupo de colisão), Física e Malha.
+duplicar, excluir), Base, Camadas (ordem, ver, travar, em que ela bate, parafusos e cola), Física e Malha.
 Formato: tamanho da folha (horizontal, vertical, quadrado ou livre), FPS e total de frames.
 Física: selecione a peça, escolha presa ou solta, ligue a física e aperte Play.
 "Gravar física em chaves" transforma o resultado em animação, do frame atual ao fim.
+
+Camadas: cada uma escolhe em que bate (nada, só ela mesma ou um grupo). Dá para trabalhar só numa camada,
+mandar uma peça com as presas a ela, duplicar uma perna inteira e "Separar personagem em 3 camadas"
+(um lado na frente, corpo no meio, o outro atrás), para algo caber entre as pernas.
+Parafusos e cola: ancoragens que só aparecem no editor. O parafuso simples une peças de uma camada e
+deixa girar; o que fura atravessa todas ou quantas você escolher; a cola faz duas peças virarem uma.
+Ao vivo: a animação toca com a física, você puxa as peças com o dedo ou o mouse e tudo vira chaves.
+"Marionete" conduz pelo quadril ou tronco; "Boneco de pano" solta o corpo inteiro.
 
 Modelos: abre os personagens prontos; os marcados "(peças)" vêm articulados.
 Aba Malha: Deformar puxa a imagem (grava chave no frame), Amolecer e Endurecer pintam

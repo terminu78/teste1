@@ -95,13 +95,19 @@ func _ready() -> void:
 	panel.piece_requested.connect(_select_piece)
 	panel.piece_command.connect(_piece_command)
 	panel.base_command.connect(_base_command)
+	panel.link_command.connect(_link_command)
+	panel.reach_changed.connect(_set_reach)
+	panel.live_requested.connect(open_live)
+	stage.link_requested.connect(_link_at)
+	stage.screw_selected.connect(func(_id): panel.refresh())
+	stage.screw_dragged.connect(func(id, pt): ScrewOps.move(project, stage.clip, stage.frame, project.screw_by_id(id), pt); stage.queue_redraw())
 	panel.base_tool_requested.connect(_base_tool)
 	panel.show_tool(Stage.Mode.MOVE)
 	stage.selection_changed.connect(func(id): timeline.selected_piece = id; timeline.queue_redraw(); _sync_panel(); _refresh_status())
 	stage.edited.connect(timeline.queue_redraw)
 	stage.edit_begin.connect(func(l): history.begin(project, l))
 	stage.edit_end.connect(_commit)
-	stage.anchor_dragged.connect(func(id, pv): PieceOps.move_pivot(project, id, pv); stage.queue_redraw())
+	stage.anchor_dragged.connect(_drag_anchor)
 	stage.cut_requested.connect(_on_cut)
 	timeline.edit_begin.connect(func(l): history.begin(project, l))
 	timeline.edit_end.connect(_commit)
@@ -123,6 +129,7 @@ func _ready() -> void:
 # ---------- construção da barra ----------
 func _build_bar(bar: Container) -> void:
 	play_btn = _btn(bar, "Play", _toggle_play)
+	_btn(bar, "Ao vivo", open_live)
 	undo_btn = _btn(bar, "Desfazer", _undo)
 	redo_btn = _btn(bar, "Refazer", _redo)
 	_btn(bar, "Salvar", _save)
@@ -302,6 +309,9 @@ func _reset_sim() -> void:
 
 
 func _process(delta: float) -> void:
+	if live_box != null:
+		_live_step(delta)
+		return
 	if baker != null:
 		_bake_step()
 		return
@@ -398,6 +408,7 @@ func _end_bake(msg: String) -> void:
 
 # ---------- histórico ----------
 func _commit() -> void:
+	project.clean_links()
 	history.commit(project)
 	_reset_sim()
 	_refresh_status()
@@ -453,6 +464,10 @@ func _after_restore() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or get_viewport().gui_get_focus_owner() is LineEdit: # digitando
+		return
+	if live_box != null:
+		if not k.echo and k.keycode in [KEY_SPACE, KEY_ESCAPE]:
+			end_live(true)
 		return
 	if _busy():
 		if k.keycode == KEY_ESCAPE and _menu_box != null:
@@ -531,7 +546,7 @@ func _save() -> void:
 
 ## Alguma tela por cima do editor.
 func _busy() -> bool:
-	return _working or baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
+	return _working or live_box != null or baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
 
 
 # ---------- menu simples (texto + botões) ----------
@@ -672,6 +687,8 @@ func _piece_command(cmd: String) -> void:
 		"block": _add_piece()
 		"animate": _choose_animation()
 		"duplicate": _duplicate_piece()
+		"duplicate_tree": _duplicate_tree()
+		"split": _split_layers()
 		"delete": _delete_piece()
 
 
@@ -737,6 +754,227 @@ func _duplicate_piece() -> void:
 	_after_pieces(res["id"])
 
 
+func _duplicate_tree() -> void:
+	var id := stage.selected
+	if not project.pieces.has(id):
+		return
+	history.begin(project, "Duplicar com as presas")
+	var res := LayerOps.copy_tree(project, project_dir, id)
+	if res.has("error"):
+		history.cancel()
+		status.text = res["error"]
+		return
+	_commit()
+	_after_pieces(res["id"])
+	status.text = "%d peças copiadas, bem em cima das originais. Mande para outra camada em Camadas, ou gire." % res["count"]
+
+
+func _split_layers() -> void:
+	var id := stage.selected
+	if not project.pieces.has(id):
+		return
+	history.begin(project, "Separar em 3 camadas")
+	var res := LayerOps.split(project, id)
+	if res.has("error"):
+		history.cancel()
+		status.text = res["error"]
+		return
+	_commit()
+	_after_pieces(id)
+	status.text = "Pronto: um lado na Frente, corpo no meio, o outro em Trás. Cada camada só bate nela mesma."
+
+
+# ---------- parafusos e cola ----------
+var _reach_one := true     # ferramenta: parafuso simples ou que fura
+
+
+func _drag_anchor(id: String, pivot: Vector2) -> void:
+	var s := project.screw_of(id)
+	if s == null:
+		PieceOps.move_pivot(project, id, pivot)
+	else: # a âncora de uma peça parafusada é o próprio parafuso
+		ScrewOps.move(project, stage.clip, stage.frame, s, (stage._xf[id] as Transform2D) * (pivot - (project.pieces[id] as Piece).pivot))
+	stage.queue_redraw()
+
+
+func _link_command(cmd: String) -> void:
+	if _busy():
+		return
+	if playing:
+		_toggle_play()
+	match cmd:
+		"screw", "through", "glue":
+			var m := Stage.Mode.GLUE if cmd == "glue" else Stage.Mode.SCREW
+			if stage.mode == m and (cmd == "glue" or _reach_one == (cmd == "screw")):
+				_set_mode(Stage.Mode.MOVE) # tocar de novo desliga
+				return
+			_reach_one = cmd == "screw"
+			stage.screw = ""
+			_set_mode(m)
+			panel.refresh()
+			compact_panel()
+			status.text = {"screw": "Toque onde as peças da mesma camada se sobrepõem", "through": "Toque no ponto: o parafuso atravessa as camadas",
+				"glue": "Toque onde as duas peças se sobrepõem"}[cmd]
+		"unglue":
+			var id := stage.selected
+			_edit("Descolar", func(): ScrewOps.unglue(project, id, stage.frame))
+			_after_pieces(id)
+		"remove":
+			var s := project.screw_by_id(stage.screw)
+			if s != null:
+				_edit("Tirar parafuso", func(): ScrewOps.remove(project, s, stage.frame))
+				stage.screw = ""
+				_after_pieces(stage.selected)
+				status.text = "Parafuso tirado: as peças ficaram soltas no lugar"
+
+
+func _link_at(point: Vector2) -> void:
+	var ids := ScrewOps.under(project, project_dir, stage._xf, point)
+	var glue := stage.mode == Stage.Mode.GLUE
+	if not glue or stage.focus_layer != "":
+		ids = ScrewOps.within(project, ids, 1 if _reach_one or glue else panel.through, stage.focus_layer)
+	history.begin(project, "Colar" if glue else "Parafusar")
+	var res := ScrewOps.glue(project, stage.clip, stage.frame, ids) if glue else ScrewOps.add(project, stage.clip, stage.frame, ids, point, 1 if _reach_one else panel.through)
+	if res.has("error"):
+		history.cancel()
+		status.text = res["error"]
+		return
+	if not glue:
+		stage.screw = res["id"]
+	_commit()
+	stage.refresh_structure()
+	timeline.layout()
+	_sync_panel()
+	if glue:
+		status.text = "%s colada em %s" % [(project.pieces[res["id"]] as Piece).name, (project.pieces[res["to"]] as Piece).name]
+	else:
+		var names := project.screw_by_id(res["id"]).members().map(func(k): return (project.pieces[k] as Piece).name)
+		status.text = "Parafusadas: %s. Arraste em Mover para girar." % ", ".join(names)
+
+
+## Alcance do parafuso escolhido ou, sem um, do próximo que fura.
+func _set_reach(n: int) -> void:
+	var s := project.screw_by_id(stage.screw)
+	if s == null:
+		panel.through = n
+		return
+	history.begin(project, "Alcance do parafuso")
+	var res := ScrewOps.set_reach(project, stage.clip, stage.frame, project_dir, s, n)
+	if res.has("error"):
+		history.cancel()
+		status.text = res["error"]
+	else:
+		stage.screw = res["id"]
+		_commit()
+		stage.refresh_structure()
+		timeline.layout()
+	_sync_panel()
+
+
+# ---------- gravar ao vivo ----------
+const LIVE_SECONDS := 60
+var live_box: Control
+
+
+func open_live() -> void:
+	if _busy() or playing:
+		return
+	if project.pieces.is_empty():
+		status.text = "Adicione uma personagem primeiro"
+		return
+	var id: String = stage.selected if project.pieces.has(stage.selected) else project.piece_order[0]
+	var kind := panel.doll_kind(id)
+	var items := [["Começar a gravar", func(): _close_menu(); start_live()]]
+	for d in SidePanel.DOLLS:
+		var k: int = d[1]
+		items.append([("• " if k == kind else "") + d[0], func():
+			_edit("Física da personagem", func(): LayerOps.set_doll(project, id, k))
+			_sync_panel()
+			_close_menu()
+			open_live()])
+	items.append(["Fechar", _close_menu])
+	_menu("Gravar ao vivo: a animação toca, a física age e você puxa as peças com o dedo ou o mouse. Tudo vira chaves a partir do frame %d. O ajuste abaixo vale para: %s e tudo que está ligado a ela." % [int(stage.frame), (project.pieces[id] as Piece).name], items)
+
+
+func start_live() -> void:
+	if _busy() or playing:
+		return
+	_set_mode(Stage.Mode.MOVE)
+	var b := PhysicsBaker.new()
+	var err := b.begin_live(project, stage.clip, int(stage.frame), stage.clip.fps * LIVE_SECONDS)
+	if err != "":
+		status.text = err
+		return
+	baker = b
+	stage.sway.reset()
+	stage.sim_pose = {}
+	b.world.pose(stage.sim_pose)
+	stage.live = b.world
+	# o projeto não pode mudar enquanto grava: cobre tudo, menos o palco
+	live_box = Control.new()
+	live_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(live_box)
+	for c: Control in [panel, timeline, bar_scroll]:
+		if c.is_visible_in_tree():
+			var veil := ColorRect.new()
+			veil.color = Color(0, 0, 0, 0.55)
+			veil.position = c.global_position - global_position
+			veil.size = c.size
+			live_box.add_child(veil)
+	var row := HBoxContainer.new()
+	row.position = view.global_position - global_position + Vector2(8, 40)
+	live_box.add_child(row)
+	_btn(row, "Parar e guardar", end_live.bind(true))
+	_btn(row, "Descartar", end_live.bind(false))
+	stage.queue_redraw()
+	set_process(true)
+
+
+func _live_step(delta: float) -> void:
+	var w := baker.world
+	w.advance(delta)
+	w.pose(stage.sim_pose)
+	stage.frame = minf(w.frame, stage.clip.length - 1)
+	stage.sway.update(project, stage.clip, stage.frame, stage.sim_pose, delta)
+	stage.queue_redraw()
+	timeline.frame = int(stage.frame)
+	timeline.ensure_visible(timeline.frame)
+	timeline.queue_redraw()
+	status.text = "Gravando: %.1f s. Puxe as peças." % ((w.frame - baker.start) / stage.clip.fps)
+	if w.finished():
+		end_live(true)
+
+
+func end_live(keep: bool) -> void:
+	if live_box == null:
+		return
+	var b := baker
+	baker = null
+	stage.live = null
+	live_box.queue_free()
+	live_box = null
+	set_process(false)
+	var msg := "Gravação descartada"
+	if keep:
+		var res := [""]
+		history.begin(project, "Gravar ao vivo")
+		res[0] = b.apply()
+		if res[0] == "":
+			project.physics.enabled = false # senão a física rodaria por cima das chaves
+			_commit()
+			msg = "Gravado. Aperte Play para ver; Desfazer apaga a gravação."
+		else:
+			history.cancel()
+			msg = res[0]
+	_reset_sim()
+	timeline.selection.clear()
+	timeline.layout()
+	panel.refresh()
+	_set_frame(b.start)
+	status.text = msg
+
+
 func _delete_piece() -> void:
 	var id := stage.selected
 	if not project.pieces.has(id) or project.is_piece_locked(id):
@@ -755,7 +993,7 @@ func _rotate(delta: float) -> void:
 		status.text = "Camada travada"
 		return
 	_edit("Girar", func():
-		var p: Piece = project.pieces[stage.selected]
+		var p: Piece = project.pieces[ScrewOps.glue_root(project, stage.selected)]
 		var cur := stage.clip.track(p.id, "r")
 		stage.set_pose_key(p.id, "r", (cur.sample(stage.frame, p.rot) if cur else p.rot) + delta))
 
@@ -766,8 +1004,9 @@ func _cycle_mode() -> void:
 
 func _set_mode(m: int) -> void:
 	stage.mode = m as Stage.Mode
-	mode_btn.text = ["Mover", "Âncora", "Cortar", "Deformar", "Amolecer", "Endurecer", "Base"][m]
+	mode_btn.text = ["Mover", "Âncora", "Cortar", "Deformar", "Amolecer", "Endurecer", "Base", "Parafuso", "Cola"][m]
 	panel.show_tool(m)
+	panel.show_link_tool({Stage.Mode.SCREW: "screw" if _reach_one else "through", Stage.Mode.GLUE: "glue"}.get(m, ""))
 	panel.show_base_tool(stage.base_tool if m == Stage.Mode.BASE else "")
 	if m >= Stage.Mode.DEFORM and m < Stage.Mode.BASE and stage.selected == "":
 		status.text = "Toque numa peça para escolher"

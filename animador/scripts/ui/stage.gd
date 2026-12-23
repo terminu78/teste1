@@ -10,7 +10,11 @@ signal edit_end
 signal anchor_dragged(piece_id: String, new_pivot: Vector2)  # modo ÂNCORA
 signal cut_requested(piece_id: String, rect: Rect2i)          # modo CORTAR
 
-enum Mode { MOVE, ANCHOR, CUT, DEFORM, SOFTEN, HARDEN, BASE }
+signal link_requested(point: Vector2)                          # modos PARAFUSO e COLA
+signal screw_selected(id: String)
+signal screw_dragged(id: String, point: Vector2)
+
+enum Mode { MOVE, ANCHOR, CUT, DEFORM, SOFTEN, HARDEN, BASE, SCREW, GLUE }
 var mode := Mode.MOVE
 var input_rect := Rect2()  # área (coords. da tela) que aceita toques novos; vazio = tudo
 
@@ -27,6 +31,12 @@ var onion_on := true
 ## Pose vinda da física (id -> Transform2D). Não vazia = simulando: o palco
 ## mostra esta pose e não aceita edição.
 var sim_pose := {}
+
+var live: PhysicsWorld     # gravação ao vivo: os toques puxam as peças
+var focus_layer := ""      # trabalhar só nesta camada: as outras ficam apagadas
+var show_links := true
+var screw := ""            # parafuso selecionado
+var _turn := []            # arrasto que gira peça parafusada: [ângulo do dedo, rotação, sentido]
 
 var _export := false       # desenha só as peças (exportação)
 var _background := Color(0.86, 0.87, 0.9)
@@ -88,6 +98,10 @@ func _draw() -> void:
 	if _export or not sim_pose.is_empty():
 		_xf = sim_pose.duplicate()
 		_draw_all(Color.WHITE)
+		if live != null and not _export:
+			for q in live.grab_lines():
+				draw_line(q[0], q[1], Color(1, 0.85, 0.2), 3.0 / maxf(scale.x, 0.0001), true)
+				draw_circle(q[1], 12.0 / maxf(scale.x, 0.0001), Color(1, 0.85, 0.2, 0.7))
 		return
 	if onion_on:
 		for g in OnionSkin.ghosts(int(frame), onion_before, onion_after, clip.length, clip.loop):
@@ -108,6 +122,77 @@ func _draw() -> void:
 		if mode >= Mode.DEFORM and mode < Mode.BASE and p.mesh != null:
 			_draw_mesh_overlay(p)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+	if show_links or mode >= Mode.SCREW:
+		_draw_links()
+
+
+## Parafusos (cinza = uma camada, dourado = atravessa) e cola (azul). Só no editor.
+func _draw_links() -> void:
+	var px := 1.0 / maxf(scale.x, 0.0001)
+	for id in project.pieces:
+		if (project.pieces[id] as Piece).glued and _xf.has(id):
+			var c := (_xf[id] as Transform2D) * ((project.pieces[id] as Piece).size * 0.5 - (project.pieces[id] as Piece).pivot)
+			draw_rect(Rect2(c - Vector2(6, 6) * px, Vector2(12, 12) * px), Color(0.1, 0.1, 0.15))
+			draw_rect(Rect2(c - Vector2(4, 4) * px, Vector2(8, 8) * px), Color(0.3, 0.75, 1))
+	for s in project.screws:
+		if not _xf.has(s.hub):
+			continue
+		var c := ScrewOps.position(project, _xf, s)
+		var through := s.reach != 1
+		draw_circle(c, (14.0 if s.id == screw else 11.0) * px, Color(1, 0.3, 0.2) if s.id == screw else Color(0.05, 0.05, 0.1))
+		draw_circle(c, 9.0 * px, Color(1, 0.8, 0.25) if through else Color(0.8, 0.82, 0.86))
+		for d in [Vector2(5, 0), Vector2(0, 5)] if through else [Vector2(5, 0)]:
+			draw_line(c - d * px, c + d * px, Color(0.15, 0.12, 0.1), 2.5 * px)
+
+
+func _screw_at(pt: Vector2) -> String:
+	var best := 26.0 / maxf(scale.x, 0.0001)
+	var hit := ""
+	for s in project.screws:
+		var d := ScrewOps.position(project, _xf, s).distance_to(pt)
+		if d < best:
+			best = d
+			hit = s.id
+	return hit
+
+
+## Toque num parafuso escolhe e arrasta; em outro lugar pede um novo.
+func _input_link(kind: int, pt: Vector2) -> void:
+	if kind == 1 and not _dragging:
+		var hit := _screw_at(pt) if mode == Mode.SCREW else ""
+		if hit == "":
+			_dragging = true # o toque chega duas vezes (mouse e dedo simulado)
+			_joint = ""
+			link_requested.emit(pt)
+			return
+		screw = hit
+		_joint = hit
+		_brush_at = pt
+		_dragging = true
+		screw_selected.emit(hit)
+		edit_begin.emit("Mover parafuso")
+	elif kind == 3 and _dragging and _joint != "" and pt.distance_to(_brush_at) > 3.0 / maxf(scale.x, 0.0001):
+		screw_dragged.emit(_joint, pt)
+		_brush_at = pt
+	elif kind == 2 and _dragging:
+		_dragging = false
+		if _joint != "":
+			edit_end.emit()
+		_joint = ""
+	queue_redraw()
+
+
+## Ao vivo cada dedo puxa uma peça.
+func _input_live(kind: int, pt: Vector2, finger: int) -> void:
+	if kind == 1:
+		_xf = sim_pose
+		var hit := pick(pt)
+		if hit != "":
+			live.grab(finger, hit, pt)
+	elif kind == 2:
+		live.drop(finger)
+	else:
+		live.drag(finger, pt)
 
 
 ## Silhueta guia: só o contorno, para não esconder as peças.
@@ -208,6 +293,8 @@ func _draw_all(base: Color, at := -1.0) -> void:
 		var alpha := PieceOps.opacity(clip, p, f)
 		if alpha <= 0.0:
 			continue
+		if focus_layer != "" and p.layer_id != focus_layer and not _export and sim_pose.is_empty():
+			alpha *= 0.22
 		var tint := Color(base, base.a * alpha)
 		draw_set_transform_matrix(_xf[id])
 		var r := Rect2(-p.pivot, p.size)
@@ -239,6 +326,8 @@ func pick(point: Vector2) -> String:
 		var p: Piece = project.pieces[id]
 		if project.is_piece_locked(id) or not _xf.has(id):
 			continue
+		if focus_layer != "" and p.layer_id != focus_layer and live == null:
+			continue
 		if PieceOps.opacity(clip, p, frame) < 0.02:
 			continue # invisível neste frame
 		var local: Vector2 = (_xf[id] as Transform2D).affine_inverse() * point
@@ -248,11 +337,11 @@ func pick(point: Vector2) -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if project == null or not sim_pose.is_empty():
+	if project == null or (live == null and not sim_pose.is_empty()):
 		return
 	var pt := Vector2.ZERO
 	var kind := 0 # 1 = pressionar, 2 = soltar, 3 = mover
-	if (event is InputEventScreenTouch or event is InputEventScreenDrag) and event.index != 0:
+	if (event is InputEventScreenTouch or event is InputEventScreenDrag) and event.index != 0 and live == null:
 		return # só o primeiro dedo edita
 	if event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		kind = 1 if event.pressed else 2
@@ -263,12 +352,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	pt = make_input_local(event).position # posição do evento, não do cursor do sistema
 	if kind == 1 and input_rect.size != Vector2.ZERO and not input_rect.has_point(event.position):
 		return # toque começou fora do palco (ex.: na linha do tempo)
+	if live != null:
+		_input_live(kind, pt, event.index if event is InputEventScreenTouch or event is InputEventScreenDrag else 0)
+		return
 	rig.solve(project, clip, frame, _xf) # garante transformações atuais
 	match mode:
 		Mode.MOVE: _input_move(kind, pt)
 		Mode.ANCHOR: _input_anchor(kind, pt)
 		Mode.CUT: _input_cut(kind, pt)
 		Mode.BASE: _input_base(kind, pt)
+		Mode.SCREW, Mode.GLUE: _input_link(kind, pt)
 		_: _input_mesh(kind, pt)
 
 
@@ -283,17 +376,32 @@ func _input_move(kind: int, pt: Vector2) -> void:
 			selected = hit
 			selection_changed.emit(selected)
 		if hit != "":
+			var moves := ScrewOps.glue_root(project, hit)
+			var o := (_xf[moves] as Transform2D).origin
 			if not _dragging:
 				edit_begin.emit("Mover peça")
+				_turn = []
+				if project.screw_of(moves) != null: # parafusada: arrastar gira
+					var p: Piece = project.pieces[moves]
+					var side := -1.0 if p.inherit_rotation and (_xf[p.parent_id] as Transform2D).determinant() < 0.0 else 1.0
+					_turn = [(pt - o).angle(), PieceOps._sample(clip.tracks.get(moves, {}), "r", int(frame), p.rot), side]
 			_dragging = true
-			_drag_offset = (_xf[hit] as Transform2D).origin - pt
+			_drag_offset = o - pt
 		queue_redraw()
 	elif kind == 2:
 		if _dragging:
 			_dragging = false
 			edit_end.emit()
 	elif kind == 3 and _dragging and selected != "":
-		move_selected_to(pt + _drag_offset)
+		var moves := ScrewOps.glue_root(project, selected)
+		if _turn.is_empty():
+			move_to(moves, pt + _drag_offset)
+			return
+		var v := pt - (_xf[moves] as Transform2D).origin
+		if v.length() > 4.0:
+			_turn[1] += angle_difference(_turn[0], v.angle()) * _turn[2]
+			_turn[0] = v.angle()
+			set_pose_key(moves, "r", _turn[1])
 
 
 func _input_anchor(kind: int, pt: Vector2) -> void:
@@ -371,14 +479,18 @@ func invalidate_textures() -> void:
 	_tex.clear()
 
 
-## Move a peça selecionada para a posição global e grava keyframe.
 func move_selected_to(global_pos: Vector2) -> void:
-	var p: Piece = project.pieces[selected]
+	move_to(selected, global_pos)
+
+
+## Move a peça para a posição global e grava keyframe.
+func move_to(id: String, global_pos: Vector2) -> void:
+	var p: Piece = project.pieces[id]
 	var local := global_pos
 	if p.parent_id != "" and _xf.has(p.parent_id):
 		local = (_xf[p.parent_id] as Transform2D).affine_inverse() * global_pos
-	set_pose_key(selected, "x", local.x)
-	set_pose_key(selected, "y", local.y)
+	set_pose_key(id, "x", local.x)
+	set_pose_key(id, "y", local.y)
 
 
 func set_pose_key(id: String, prop: String, value: float) -> void:

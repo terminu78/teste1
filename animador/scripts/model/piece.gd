@@ -20,6 +20,7 @@ var visible := true
 var inherit_rotation := true
 var physics := false       # física liga/desliga por peça
 var loose := false         # true = solta do master; false = presa a ele pela âncora
+var glued := false         # colada no master: não gira sozinha
 var mesh: PieceMesh = null # malha de deformação (null = imagem rígida)
 var slot := ""             # parte do corpo na base (BaseShape.part); "" = pelo nome
 var view := ""             # na raiz: vista da personagem (ViewGuess); "" = automática
@@ -39,6 +40,8 @@ func to_dict() -> Dictionary:
 		d["slot"] = slot
 	if view != "":
 		d["view"] = view
+	if glued:
+		d["glued"] = true
 	if auto:
 		d["auto"] = true
 	if mesh != null:
@@ -72,6 +75,7 @@ static func from_dict(d: Variant) -> Piece:
 	p.slot = d["slot"] if BaseShape.is_part(d.get("slot")) else ""
 	p.view = ViewGuess.valid(d.get("view"))
 	p.auto = d.get("auto", false) == true
+	p.glued = d.get("glued", false) == true
 	p.loose = d.get("loose", false) == true
 	if d.has("mesh"):
 		p.mesh = PieceMesh.from_dict(d["mesh"])

@@ -428,6 +428,107 @@ func _tutorial(ed: Control) -> void:
 	check(ed.project.pieces.size() == 11 and ed.stage._tex.values().all(func(t): return t != null), "guardar a cena vira o projeto")
 
 
+func _click(p: Vector2) -> void:
+	await _mouse(p, 1)
+	await _mouse(p, 2)
+
+
+## Parafuso, cola, duplicar a perna, camadas e gravação ao vivo, com cliques de verdade.
+func _links_and_live(ed: Control) -> void:
+	ed.project.assign(AnimProject.create_default())
+	ed.history.clear()
+	ed._after_restore()
+	ed._set_frame(0)
+	await process_frame
+	var proj: AnimProject = ed.project
+	var st: Stage = ed.stage
+	proj.add_layer("Meio")
+	proj.add_layer("Frente")
+	for d in [["coxa", "Coxa E", Vector2(500, 200), Vector2(80, 200), 0], ["canela", "Canela E", Vector2(500, 370), Vector2(60, 200), 0], ["quadril", "Quadril", Vector2(500, 110), Vector2(160, 90), 1]]:
+		var x := Piece.new()
+		x.id = d[0]
+		x.name = d[1]
+		x.pos = d[2]
+		x.size = d[3]
+		x.pivot = x.size * 0.5
+		x.layer_id = proj.layers[d[4]].id
+		proj.add_piece(x)
+	ed._after_pieces("coxa")
+	ed._fit_stage()
+	await process_frame
+	var to_screen := func(v: Vector2) -> Vector2: return st.get_global_transform() * v
+	ed._link_command("screw")
+	check(st.mode == Stage.Mode.SCREW, "ferramenta parafuso")
+	await _click(to_screen.call(Vector2(500, 285)))
+	check(proj.screws.size() == 1 and proj.screws[0].members().size() == 2, "clique põe um parafuso (%d)" % proj.screws.size())
+	ed._link_command("through")
+	await _click(to_screen.call(Vector2(500, 130)))
+	check(proj.screws.size() == 2 and proj.screws[1].reach == Screw.ALL, "parafuso que atravessa")
+	var s: Screw = proj.screws[0]
+	var was := ScrewOps.position(proj, st._xf, s)
+	await _mouse(to_screen.call(was), 1)
+	await _mouse(to_screen.call(was + Vector2(12, 8)), 3)
+	await _mouse(to_screen.call(was + Vector2(20, 10)), 3)
+	await _mouse(to_screen.call(was + Vector2(20, 10)), 2)
+	await process_frame
+	check(proj.screws.size() == 2 and ScrewOps.position(proj, st._xf, s).distance_to(was + Vector2(20, 10)) < 3.0, "arrasta o parafuso")
+	ed._undo()
+	await process_frame
+	check(ScrewOps.position(proj, st._xf, proj.screws[0]).distance_to(was) < 0.1, "desfazer volta o parafuso")
+	# arrastar peça parafusada gira
+	ed._set_mode(Stage.Mode.MOVE)
+	ed._set_frame(0)
+	await process_frame
+	var free: String = "canela" if proj.pieces["canela"].parent_id == "coxa" else "coxa"
+	var o: Vector2 = (st._xf[free] as Transform2D).origin
+	await _mouse(to_screen.call(o + Vector2(0, 120)), 1)
+	await _mouse(to_screen.call(o + Vector2(120, 0)), 3)
+	await _mouse(to_screen.call(o + Vector2(120, 0)), 2)
+	await process_frame
+	check((st._xf[free] as Transform2D).origin.distance_to(o) < 0.1 and absf(PieceOps._sample(proj.clips[0].tracks.get(free, {}), "r", 0, 0.0)) > 1.4, "arrastar gira no parafuso")
+	ed._undo()
+	# duplicar a perna e mandar para a frente
+	var n := proj.pieces.size()
+	ed._select_piece("canela" if proj.pieces["coxa"].parent_id == "canela" else "coxa")
+	ed._duplicate_tree()
+	check(proj.pieces.size() > n, "duplica com as presas")
+	ed.panel.active_layer = proj.layers[2].id
+	ed.panel.assign_piece()
+	check(proj.layer_pieces(proj.layers[2].id).size() == proj.pieces.size() - n, "manda o conjunto para a camada")
+	# foco na camada
+	ed.panel._focus.button_pressed = true
+	check(st.focus_layer == proj.layers[2].id and st.pick(Vector2(500, 90)) == "", "só mexe na camada em foco")
+	ed.panel._focus.button_pressed = false
+	# ao vivo
+	ed._select_piece(proj.pieces.keys()[0])
+	ed._edit("boneco", func(): LayerOps.set_doll(proj, st.selected, LayerOps.Doll.RAG))
+	var before := JSON.stringify(proj.to_dict())
+	ed.start_live()
+	check(ed.live_box != null and ed._busy(), "grava ao vivo")
+	await process_frame
+	var hit: Vector2 = (st.sim_pose["quadril"] as Transform2D).origin
+	await _mouse(to_screen.call(hit), 1)
+	check(st.live != null and st.live.grab_lines().size() == 1, "o mouse agarra a peça")
+	for i in 20:
+		await _mouse(to_screen.call(hit + Vector2(i * 8, 0)), 3)
+	await _mouse(to_screen.call(hit), 2)
+	check(st.live.grab_lines().is_empty(), "soltar larga a peça")
+	await create_timer(0.3).timeout
+	ed.end_live(true)
+	check(ed.live_box == null and st.live == null and not ed._busy() and not proj.clips[0].tracks.is_empty() and not proj.physics.enabled, "guarda a gravação")
+	ed._undo()
+	check(JSON.stringify(proj.to_dict()) == before, "um desfazer apaga a gravação")
+	ed.start_live()
+	await create_timer(0.1).timeout
+	_key(KEY_ESCAPE)
+	await process_frame
+	await process_frame
+	check(ed.live_box == null, "Esc para a gravação")
+	ed.start_live()
+	ed.end_live(false)
+	check(ed.live_box == null, "descarta")
+
+
 func _init() -> void:
 	ProjectFile._wipe("demo") # começa sempre do zero (dados de teste deste usuário do sistema)
 	var ed: Control = load("res://scripts/ui/editor.gd").new()
@@ -544,6 +645,7 @@ func _init() -> void:
 	await _format(ed)
 	_animate(ed)
 	await _base(ed)
+	await _links_and_live(ed)
 	await _tutorial(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)

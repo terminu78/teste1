@@ -441,7 +441,7 @@ func test_sway() -> void:
 
 func test_models() -> void:
 	var models := ModelLibrary.list()
-	check(models.size() == 60, "60 modelos")
+	check(models.size() == 74, "74 modelos")
 	for m in models:
 		check(ModelLibrary.thumb(m["id"]) != null, "miniatura " + m["id"])
 		var pr := AnimProject.create_default()

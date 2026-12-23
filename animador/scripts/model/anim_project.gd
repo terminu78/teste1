@@ -10,6 +10,7 @@ var layers: Array[Layer] = []
 var pieces := {}                  # id -> Piece
 var piece_order: Array[String] = [] # ordem de criação (estável)
 var clips: Array[AnimClip] = []
+var screws: Array[Screw] = []
 var physics := PhysicsSettings.new()
 var base: BaseShape = null        # silhueta guia (null = sem base)
 var _counter := 0
@@ -34,6 +35,7 @@ func assign(o: AnimProject) -> void:
 	pieces = o.pieces
 	piece_order = o.piece_order
 	clips = o.clips
+	screws = o.screws
 	physics = o.physics
 	base = o.base
 	_counter = maxi(_counter, o._counter)
@@ -123,6 +125,7 @@ func remove_piece(id: String) -> void:
 	piece_order.erase(id)
 	for c in clips:
 		c.remove_piece(id)
+	clean_links()
 
 
 ## Define o master de uma peça. Recusa ciclos. new_parent "" = sem master.
@@ -140,14 +143,51 @@ func set_master(id: String, new_parent: String) -> bool:
 	return true
 
 
-## Colisão entre camadas: só se ambas têm o mesmo grupo (> 0).
+## Parafuso em que esta peça gira, ou null.
+func screw_of(id: String) -> Screw:
+	for s in screws:
+		if s.hung.has(id):
+			return s
+	return null
+
+
+func screw_by_id(id: String) -> Screw:
+	for s in screws:
+		if s.id == id:
+			return s
+	return null
+
+
+## Descarta ligações que deixaram de valer (peça apagada ou presa em outro lugar).
+func clean_links() -> void:
+	var seen := {}
+	var keep: Array[Screw] = []
+	for s in screws:
+		var hung: Array[String] = []
+		for k in s.hung:
+			if pieces.has(k) and not seen.has(k) and (pieces[k] as Piece).parent_id == s.hub:
+				seen[k] = true
+				hung.append(k)
+		s.hung = hung
+		for k in s.pins.keys():
+			if not pieces.has(k) or k == s.hub or hung.has(k):
+				s.pins.erase(k)
+		if pieces.has(s.hub) and s.hung.size() + s.pins.size() > 0:
+			keep.append(s)
+	screws = keep
+	for id in pieces:
+		var p: Piece = pieces[id]
+		p.glued = p.glued and pieces.has(p.parent_id)
+
+
+## Colisão entre camadas: mesmo grupo (> 0), ou a própria camada.
 func can_collide(layer_a: String, layer_b: String) -> bool:
 	var a := _layer_index(layer_a)
 	var b := _layer_index(layer_b)
 	if a < 0 or b < 0:
 		return false
 	var ga := layers[a].collision_group
-	return ga > 0 and ga == layers[b].collision_group
+	return ga != 0 if a == b else (ga > 0 and ga == layers[b].collision_group)
 
 
 ## Ordem de desenho: camada (de baixo p/ cima), depois z, depois criação.
@@ -192,6 +232,8 @@ func to_dict() -> Dictionary:
 		"pieces": ps, "physics": physics.to_dict(),
 		"clips": clips.map(func(c): return c.to_dict()),
 	}
+	if not screws.is_empty():
+		d["screws"] = screws.map(func(s): return s.to_dict())
 	if base != null:
 		d["base"] = base.to_dict()
 	return d
@@ -238,6 +280,15 @@ static func from_dict(d: Variant) -> Dictionary:
 		p.parent_id = ""
 		if par != "" and not pr.set_master(id, par):
 			return {"project": null, "error": "Hierarquia inválida (ciclo ou master inexistente)"}
+	var rs: Variant = d.get("screws", [])
+	if not (rs is Array) or rs.size() > Limits.MAX_SCREWS:
+		return {"project": null, "error": "Parafusos inválidos"}
+	for x in rs:
+		var s := Screw.from_dict(x)
+		if s == null or pr.screw_by_id(s.id) != null:
+			return {"project": null, "error": "Parafuso inválido"}
+		pr.screws.append(s)
+	pr.clean_links()
 	for x in rc:
 		var c := AnimClip.from_dict(x)
 		if c == null:

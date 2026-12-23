@@ -2,7 +2,7 @@ extends SceneTree
 ## Animações prontas em outras personagens e montagem com outras quantidades de
 ## peças. Rodar: godot --headless --path . --script res://tests/anim_tests.gd
 
-const CHARS := ["masc_d", "forte_d", "azul_d", "semcab_d", "preta_lado_d", "preta_costas_d", "sil2_d", "sil_d", "p1_d", "p2_d", "p3_d", "stick_d"]
+const CHARS := ["masc_d", "roxa_d", "forte_d", "azul_d", "semcab_d", "preta_lado_d", "preta_costas_d", "sil2_d", "sil_d", "p1_d", "p2_d", "p3_d", "stick_d"]
 var fails := 0
 
 

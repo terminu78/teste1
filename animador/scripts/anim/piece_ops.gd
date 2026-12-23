@@ -162,6 +162,8 @@ static func reparent(project: AnimProject, id: String, parent: String, frame := 
 		world.append(w)
 	if not project.set_master(id, parent):
 		return false
+	p.glued = false
+	project.clean_links()
 	rig.rebuild(project)
 	rig.solve(project, rest_clip, frame, pose)
 	var l := _local(pose, p, rest)
@@ -219,7 +221,7 @@ static func move_z(project: AnimProject, id: String, dir: int) -> bool:
 
 
 ## Copia a peça (imagem, malha e chaves), um pouco deslocada.
-static func copy_piece(project: AnimProject, dir_name: String, id: String) -> Dictionary:
+static func copy_piece(project: AnimProject, dir_name: String, id: String, offset := 20.0) -> Dictionary:
 	if not project.pieces.has(id):
 		return {"error": "Peça inexistente"}
 	if project.pieces.size() >= Limits.MAX_PIECES:
@@ -233,7 +235,8 @@ static func copy_piece(project: AnimProject, dir_name: String, id: String) -> Di
 		var bytes := ProjectIO.read_bytes(dir_name, src.image)
 		if bytes.is_empty() or ProjectIO.write_bytes(dir_name, np.image, bytes) != OK:
 			return {"error": "Falha ao copiar a imagem"}
-	np.pos += Vector2(20, 20)
+	np.pos += Vector2(offset, offset)
+	np.glued = false if offset != 0.0 else src.glued
 	if not project.add_piece(np):
 		return {"error": "Não foi possível adicionar a peça"}
 	for c in project.clips:
@@ -242,7 +245,7 @@ static func copy_piece(project: AnimProject, dir_name: String, id: String) -> Di
 			var t: Track = tr[prop]
 			for i in t.times.size():
 				var v: Variant = t.key_value(i)
-				c.set_key(np.id, prop, t.times[i], v + 20.0 if prop in ["x", "y"] else v, t.modes[i])
+				c.set_key(np.id, prop, t.times[i], v + offset if prop in ["x", "y"] else v, t.modes[i])
 	return {"id": np.id}
 
 

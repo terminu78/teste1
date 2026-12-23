@@ -8,7 +8,12 @@ extends RefCounted
 ##  DYN    - `physics` ligado: cai, colide e, se não for `loose`, fica presa ao master.
 ##  ATTACH - sem física, mas slave de uma DYN: acompanha o master, não colide.
 ##
-## Só colidem peças cujas camadas têm o mesmo grupo (AnimProject.can_collide).
+## Peça colada (`glued`) faz parte do corpo do master: soma massa e contorno.
+## Pontos extras de parafuso (Screw.pins) unem dois corpos que já têm master.
+## `grab` puxa uma peça com o dedo: as DYN por uma mola; as outras, marionete,
+## giram na âncora (a raiz anda) e ficam onde foram deixadas.
+##
+## Só colidem peças cujas camadas permitem (AnimProject.can_collide).
 ## Pares que já começam sobrepostos (braço sobre o tronco) só passam a colidir
 ## depois de se separarem; sem isso o personagem "explodiria" no início.
 
@@ -25,6 +30,9 @@ const BOUNCE_SPEED := -40.0         # px/s; impactos mais lentos não quicam
 const LINEAR_DAMP := 0.2
 const ANGULAR_DAMP := 0.8
 const STIFF_HZ := 12.0             # frequência da "mola" com firmeza 1
+const GRAB_HZ := 5.0               # mola do dedo
+const FOLLOW := 0.15               # marionete: fração do caminho por tick
+const PIN_ITERATIONS := 4
 
 
 class Body:
@@ -38,6 +46,16 @@ class Body:
 	var ii := 0.0            # inércia inversa
 	var half := Vector2.ONE
 	var rel := Transform2D.IDENTITY # transformação da peça vista do corpo
+	# corpo com peças coladas: um contorno por peça, que acompanha o dono
+	var shapes: Array[Body] = []
+	var owner: Body
+	var off := Vector2.ZERO
+	var turn := 0.0
+
+	func follow() -> void:
+		pos = owner.pos + off.rotated(owner.ang)
+		ang = owner.ang + turn
+		vel = owner.vel
 
 	func xf() -> Transform2D:
 		return Transform2D(ang, pos) * rel
@@ -58,6 +76,13 @@ class Nd:
 	var jointed := false
 	var anchor := Vector2.ZERO
 	var target := 0.0
+	# marionete: quanto a pessoa mexeu além da animação
+	var touched := false
+	var shift := Vector2.ZERO
+	var spin := 0.0
+
+	func sticks() -> bool:
+		return piece.glued and parent >= 0
 
 
 class Contact:
@@ -79,6 +104,8 @@ class Contact:
 
 
 var frame := 0.0
+var limit := 0                     # frame em que termina (0 = fim do clipe)
+var on_frame := Callable()         # chamada a cada frame inteiro (gravação ao vivo)
 var dynamic_count := 0
 
 var _nodes: Array[Nd] = []
@@ -87,6 +114,9 @@ var _pairs: Array = []        # [Body, Body, ativo]
 var _near: Array = []
 var _contacts: Array[Contact] = []
 var _static := Body.new()
+var _pins: Array = []         # [Body, ponto local, Body, ponto local]
+var _grabs := {}              # dedo -> [Nd, ponto local, alvo]
+var _index := {}
 var _cfg: PhysicsSettings
 var _canvas := Vector2.ZERO
 var _length := 1
@@ -121,7 +151,8 @@ func setup(project: AnimProject, clip: AnimClip, at: int) -> String:
 		var par: Nd = _nodes[n.parent] if n.parent >= 0 else null
 		n.g = _compose(par, n)
 		var degenerate := absf(n.g.determinant()) < 0.000001
-		if n.piece.physics and not project.is_piece_locked(id) and not degenerate:
+		var stuck := par != null and n.sticks()
+		if n.piece.physics and not stuck and not project.is_piece_locked(id) and not degenerate:
 			n.kind = DYN
 		elif par != null and par.kind != KIN:
 			n.kind = ATTACH
@@ -135,15 +166,18 @@ func setup(project: AnimProject, clip: AnimClip, at: int) -> String:
 			_dyn.append(n)
 		index[id] = _nodes.size()
 		_nodes.append(n)
+	_index = index
 	dynamic_count = _dyn.size()
 	if dynamic_count > Limits.MAX_DYNAMIC:
 		return "Máximo de %d peças com física" % Limits.MAX_DYNAMIC
+	_join_glued()
 	_build_pairs(project)
+	_build_pins(project)
 	return ""
 
 
 func finished() -> bool:
-	return frame >= _length
+	return frame >= (limit if limit > 0 else _length)
 
 
 ## Avança em tempo real (prévia).
@@ -199,6 +233,106 @@ func local_pose() -> Array:
 	return out
 
 
+## Pose local das peças sem física, com o que a pessoa mexeu: [[id, x, y, rot], ...]
+func still_pose() -> Array:
+	var out := []
+	for n in _nodes:
+		if n.kind != DYN and not n.sticks():
+			out.append([n.id, n.local.origin.x, n.local.origin.y, _rot_of(n) + n.spin])
+	return out
+
+
+## Peças sem física que a pessoa mexeu.
+func touched() -> Array:
+	return _nodes.filter(func(n): return n.touched).map(func(n): return n.id)
+
+
+# ---------- dedo ----------
+## `key` identifica o dedo: dá para puxar várias peças ao mesmo tempo.
+func grab(key: int, id: String, point: Vector2) -> bool:
+	if not _index.has(id):
+		return false
+	var n := _nodes[_index[id]]
+	while n.sticks():
+		n = _nodes[n.parent]
+	# marionete: o tronco firme leva a raiz, senão o corpo só se esticaria
+	if n.kind == DYN and n.jointed and n.piece.stiffness >= 0.6 and _nodes[n.parent].kind == KIN and _nodes[n.parent].parent < 0:
+		n = _nodes[n.parent]
+	# tocar em cima da âncora não gira nada: puxa quem segura a peça
+	while n.kind != DYN and n.parent >= 0 and point.distance_to(n.g.origin) < 12.0:
+		n = _nodes[n.parent]
+	var at := Vector2.ZERO
+	if n.kind == DYN:
+		at = (point - n.body.pos).rotated(-n.body.ang)
+	elif absf(n.g.determinant()) < 0.000001:
+		return false
+	else:
+		at = n.g.affine_inverse() * point
+	_grabs[key] = [n, at, point]
+	return true
+
+
+func drag(key: int, point: Vector2) -> void:
+	if _grabs.has(key):
+		_grabs[key][2] = point
+
+
+func drop(key: int) -> void:
+	_grabs.erase(key)
+
+
+## [[onde está preso, onde está o dedo], ...] para desenhar.
+func grab_lines() -> Array:
+	return _grabs.values().map(func(q): return [_held(q), q[2]])
+
+
+static func _held(q: Array) -> Vector2:
+	var n: Nd = q[0]
+	return n.body.pos + (q[1] as Vector2).rotated(n.body.ang) if n.kind == DYN else n.g * (q[1] as Vector2)
+
+
+## Marionete: a raiz anda até o dedo; as outras giram na âncora.
+func _puppet(n: Nd, par: Nd, q: Array) -> void:
+	n.touched = true
+	var now := _held(q)
+	if par == null:
+		n.shift += ((q[2] - now) * FOLLOW).limit_length(MAX_SPEED * _h)
+		return
+	var a := now - n.g.origin
+	var b: Vector2 = q[2] - n.g.origin
+	if a.length() > 1.0 and b.length() > 4.0:
+		var side := -1.0 if n.piece.inherit_rotation and par.g.determinant() < 0.0 else 1.0
+		n.spin += clampf(a.angle_to(b) * FOLLOW, -MAX_SPIN * _h, MAX_SPIN * _h) * side
+
+
+## Mola entre o ponto agarrado e o dedo.
+func _pull(q: Array) -> void:
+	var n: Nd = q[0]
+	var d: Vector2 = q[2] - _held(q)
+	if n.kind != DYN or d.length() < 0.01:
+		return
+	var x := TAU * GRAB_HZ * _h
+	x *= x
+	_push(n.body, _static, _held(q), d.normalized(), minf(d.length(), 600.0) * x / (1.0 + x))
+
+
+## Freia o ponto agarrado, senão a peça fica oscilando em volta do dedo.
+func _calm(q: Array) -> void:
+	var n: Nd = q[0]
+	if n.kind != DYN:
+		return
+	var b := n.body
+	var r := _held(q) - b.pos
+	var v := b.vel + Vector2(-r.y, r.x) * b.om
+	if v.length() < 0.001:
+		return
+	var dir := v.normalized()
+	var c := r.cross(dir)
+	var l := -v.length() * 0.06 / (b.im + b.ii * c * c)
+	b.vel += dir * (l * b.im)
+	b.om += l * b.ii * c
+
+
 # ---------- montagem ----------
 func _rot_of(n: Nd) -> float:
 	return Rig._s(n.tracks, "r", minf(frame, _length - 1), n.piece.rot)
@@ -208,8 +342,8 @@ func _eval(n: Nd) -> Transform2D:
 	var p := n.piece
 	var f := minf(frame, _length - 1)
 	var scl := Vector2(Rig._s(n.tracks, "sx", f, p.scl.x), Rig._s(n.tracks, "sy", f, p.scl.y))
-	var pos := Vector2(Rig._s(n.tracks, "x", f, p.pos.x), Rig._s(n.tracks, "y", f, p.pos.y))
-	return Transform2D(Rig._s(n.tracks, "r", f, p.rot), scl, 0.0, pos)
+	var pos := Vector2(Rig._s(n.tracks, "x", f, p.pos.x), Rig._s(n.tracks, "y", f, p.pos.y)) + n.shift
+	return Transform2D(Rig._s(n.tracks, "r", f, p.rot) + n.spin, scl, 0.0, pos)
 
 
 static func _compose(par: Nd, n: Nd) -> Transform2D:
@@ -239,23 +373,97 @@ static func _place(b: Body, n: Nd) -> void:
 	b.half = (n.piece.size * 0.5 * Vector2(n.g.x.length(), n.g.y.length())).max(Vector2(2, 2))
 
 
+## Junta as peças coladas no corpo de quem as segura: massa somada e centro novo.
+func _join_glued() -> void:
+	for n in _nodes:
+		if n.kind != ATTACH or not n.sticks():
+			continue
+		var b := n.carrier
+		if b.shapes.is_empty():
+			b.shapes.append(_shape(b, b.pos, b.ang, b.half))
+		var q := Body.new()
+		_place(q, n)
+		b.shapes.append(_shape(b, q.pos, q.ang, q.half))
+	for n in _dyn:
+		var b := n.body
+		if b.shapes.is_empty():
+			continue
+		var mass := 0.0
+		var center := Vector2.ZERO
+		for s in b.shapes:
+			var m := 4.0 * s.half.x * s.half.y
+			mass += m
+			center += s.pos * m
+		center /= mass
+		var inertia := 0.0
+		for s in b.shapes:
+			inertia += 4.0 * s.half.x * s.half.y * (s.half.length_squared() / 3.0 + s.pos.distance_squared_to(center))
+			s.off = (s.pos - center).rotated(-b.ang)
+			s.turn = s.ang - b.ang
+		b.pos = center
+		b.ppos = center
+		b.im = 1.0 / maxf(mass, 1.0)
+		b.ii = 1.0 / maxf(inertia, 1.0)
+		b.rel = Transform2D(b.ang, b.pos).affine_inverse() * n.g
+
+
+static func _shape(b: Body, pos: Vector2, ang: float, half: Vector2) -> Body:
+	var s := Body.new()
+	s.owner = b
+	s.pos = pos
+	s.ang = ang
+	s.half = half
+	return s
+
+
 func _build_pairs(project: AnimProject) -> void:
-	var solid: Array[Nd] = []
+	var solid: Array = [] # [nó, contorno, nó que comanda]
+	var used := {}
 	for n in _nodes:
 		var l := project.layer_by_id(n.piece.layer_id)
-		if n.body != null and n.piece.visible and l != null and l.visible and l.collision_group > 0:
-			solid.append(n)
+		var holder := n
+		while holder.kind == ATTACH or holder.sticks():
+			holder = _nodes[holder.parent]
+		var part := n.body
+		if not n.carrier.shapes.is_empty() and (n.body != null or n.sticks()):
+			used[n.carrier] = used.get(n.carrier, -1) + 1 # mesma ordem de _join_glued
+			part = n.carrier.shapes[used[n.carrier]]
+		if part != null and n.piece.visible and l != null and l.visible and l.collision_group != 0:
+			solid.append([n, part, holder])
+	var together := {}
+	for s in project.screws: # presas no mesmo parafuso não se batem
+		var ids := s.members()
+		for a in ids:
+			for b in ids:
+				together[a + "/" + b] = true
 	for i in solid.size():
 		for j in range(i + 1, solid.size()):
-			var a := solid[i]
-			var b := solid[j]
-			if a.kind != DYN and b.kind != DYN:
+			var a: Nd = solid[i][2]
+			var b: Nd = solid[j][2]
+			if a == b or (a.kind != DYN and b.kind != DYN):
 				continue
-			if not project.can_collide(a.piece.layer_id, b.piece.layer_id):
+			if not project.can_collide(solid[i][0].piece.layer_id, solid[j][0].piece.layer_id):
 				continue
 			if (a.jointed and _nodes[a.parent].carrier == b.body) or (b.jointed and _nodes[b.parent].carrier == a.body):
 				continue
-			_pairs.append([a.body, b.body, _hit(a.body, b.body).is_empty()])
+			if together.has(solid[i][0].id + "/" + solid[j][0].id):
+				continue
+			_pairs.append([solid[i][1], solid[j][1], _touch(solid[i][1], solid[j][1]).is_empty()])
+
+
+func _build_pins(project: AnimProject) -> void:
+	for s in project.screws:
+		if not _index.has(s.hub):
+			continue
+		var h := _nodes[_index[s.hub]]
+		var at := h.g * (s.at - h.piece.pivot)
+		for id in s.pins:
+			var n := _nodes[_index[id]]
+			var p: Vector2 = n.g * (s.pins[id] - n.piece.pivot)
+			var a := h.carrier
+			var b := n.carrier
+			if a != b and a.im + b.im > 0.0:
+				_pins.append([a, (at - a.pos).rotated(-a.ang), b, (p - b.pos).rotated(-b.ang)])
 
 
 # ---------- simulação ----------
@@ -264,9 +472,12 @@ func _tick() -> void:
 	frame = _start + float(_ticks) / _per_frame
 	# 1. peças animadas e articulações
 	for n in _nodes:
-		if not n.tracks.is_empty():
-			n.local = _eval(n)
 		var par: Nd = _nodes[n.parent] if n.parent >= 0 else null
+		for q in _grabs.values():
+			if q[0] == n and n.kind != DYN:
+				_puppet(n, par, q)
+		if n.touched or not n.tracks.is_empty():
+			n.local = _eval(n)
 		if n.kind == DYN:
 			if n.jointed:
 				var c := par.carrier
@@ -278,7 +489,7 @@ func _tick() -> void:
 			var b := n.body
 			b.ppos = b.pos
 			b.pang = b.ang
-			n.moved = not n.tracks.is_empty() or (par != null and par.moved)
+			n.moved = n.touched or not n.tracks.is_empty() or (par != null and par.moved)
 			if n.moved:
 				n.g = _compose(par, n)
 				_place(b, n)
@@ -301,6 +512,15 @@ func _tick() -> void:
 	for n in _dyn:
 		if n.jointed:
 			_solve_joint(n)
+	if not _pins.is_empty() or not _grabs.is_empty():
+		for q in _grabs.values():
+			_pull(q)
+		for it in PIN_ITERATIONS:
+			for q in _pins:
+				_hold(q[0], q[1], q[2], q[3])
+			for n in _dyn:
+				if n.jointed:
+					_hold(n.body, n.body.rel.origin, _nodes[n.parent].carrier, n.anchor)
 	for it in CONTACT_ITERATIONS:
 		for c in _contacts:
 			var depth := c.now()
@@ -314,6 +534,8 @@ func _tick() -> void:
 	for n in _dyn:
 		if n.jointed and n.piece.stiffness > 0.0:
 			_damp_joint(n)
+	for q in _grabs.values():
+		_calm(q)
 	var iterations := CONTACT_ITERATIONS
 	for c in _contacts:
 		if c.vn < BOUNCE_SPEED:
@@ -324,6 +546,8 @@ func _tick() -> void:
 			_solve_contact_velocity(c, iterations)
 	for n in _dyn:
 		n.g = n.body.xf()
+	if _ticks % _per_frame == 0 and on_frame.is_valid():
+		on_frame.call()
 
 
 ## Aplica uma correção de posição de `depth` px ao longo de n. Retorna o impulso.
@@ -351,8 +575,15 @@ func _solve_joint(n: Nd) -> void:
 		var l := err * x / (1.0 + x) / (b.ii + c.ii)
 		b.ang += l * b.ii
 		c.ang -= l * c.ii
-	var pb := b.pos + b.rel.origin.rotated(b.ang)
-	var pc := c.pos + n.anchor.rotated(c.ang)
+	_hold(b, b.rel.origin, c, n.anchor)
+
+
+## Une o ponto `at_b` de b ao ponto `at_c` de c (coordenadas locais).
+static func _hold(b: Body, at_b: Vector2, c: Body, at_c: Vector2) -> void:
+	if b.im + c.im <= 0.0:
+		return
+	var pb := b.pos + at_b.rotated(b.ang)
+	var pc := c.pos + at_c.rotated(c.ang)
 	var d := pc - pb
 	var dist := d.length()
 	if dist > 0.0001:
@@ -385,6 +616,8 @@ func _find_contacts() -> void:
 		for pr in _pairs:
 			var a: Body = pr[0]
 			var b: Body = pr[1]
+			if a.owner != null: a.follow()
+			if b.owner != null: b.follow()
 			var reach := a.half.length() + b.half.length()
 			var slack := (a.vel.length() + b.vel.length()) * _h * BROAD_EVERY + 8.0
 			if a.pos.distance_squared_to(b.pos) < (reach + slack) * (reach + slack):
@@ -392,14 +625,22 @@ func _find_contacts() -> void:
 			else:
 				pr[2] = true
 	for pr in _near:
-		var hits := _hit(pr[0], pr[1])
+		var hits := _touch(pr[0], pr[1])
 		if hits.is_empty():
 			pr[2] = true
 		elif pr[2]:
 			_contacts.append_array(hits)
 	if _cfg.bounds != PhysicsSettings.Bounds.NONE:
 		for n in _dyn:
-			_hit_bounds(n.body)
+			if n.body.shapes.is_empty():
+				_hit_bounds(n.body)
+			else:
+				for s in n.body.shapes:
+					s.follow()
+					var from := _contacts.size()
+					_hit_bounds(s)
+					for i in range(from, _contacts.size()):
+						_give(_contacts[i])
 	if _ticks % 2 == 0:
 		_contacts.reverse() # alterna a ordem para não favorecer um lado
 	for c in _contacts:
@@ -428,6 +669,28 @@ func _hit_bounds(b: Body) -> void:
 
 func _add_bound(b: Body, p: Vector2, n: Vector2, depth: float) -> void:
 	_contacts.append(_contact(b, _static, p, n, depth))
+
+
+## _hit entre contornos que podem pertencer a um corpo colado.
+static func _touch(a: Body, b: Body) -> Array[Contact]:
+	if a.owner == null and b.owner == null:
+		return _hit(a, b)
+	if a.owner != null: a.follow()
+	if b.owner != null: b.follow()
+	var out := _hit(a, b)
+	for c in out:
+		_give(c)
+	return out
+
+
+## O contato age no dono do contorno.
+static func _give(c: Contact) -> void:
+	if c.a.owner != null:
+		c.a = c.a.owner
+		c.a0 = Vector3(c.a.pos.x, c.a.pos.y, c.a.ang)
+	if c.b.owner != null:
+		c.b = c.b.owner
+		c.b0 = Vector3(c.b.pos.x, c.b.pos.y, c.b.ang)
 
 
 static func _contact(a: Body, b: Body, p: Vector2, n: Vector2, depth: float) -> Contact:

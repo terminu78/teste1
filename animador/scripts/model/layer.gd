@@ -1,6 +1,9 @@
 class_name Layer
 extends RefCounted
-## Camada. Camadas com o mesmo collision_group (> 0) colidem entre si.
+## Camada. collision_group: 0 = não colide; OWN = só bate em peças da mesma
+## camada; 1 ou mais = bate também nas camadas com o mesmo número.
+
+const OWN := -1
 
 var id := ""
 var name := "Camada"
@@ -21,5 +24,5 @@ static func from_dict(d: Variant) -> Layer:
 	l.name = Limits.clean_name(d.get("name"), "Camada")
 	l.visible = d.get("visible", true) == true
 	l.locked = d.get("locked", false) == true
-	l.collision_group = int(Limits.num(d.get("cg"), 0, 0, Limits.MAX_COLLISION_GROUP))
+	l.collision_group = int(Limits.num(d.get("cg"), 0, OWN, Limits.MAX_COLLISION_GROUP))
 	return l
