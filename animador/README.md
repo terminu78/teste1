@@ -41,6 +41,9 @@ Os dois são salvos no projeto e entram na exportação (em Fundo dá para tirar
 Fundo próprio: Cenário → Enviar imagem de fundo (ou Importar → Imagem de fundo). PNG, JPG ou WebP; preenche a
 folha sem deformar (o que sobra é cortado) e é reduzida para no máximo 2048 px.
 
+Zoom no jogo: roda do mouse, + e -, botões ou dois dedos; 0 ou Ver tudo volta. A câmera segue quem é controlada.
+É só a vista: a cena gravada e a exportação saem com a folha inteira.
+
 ### Modo construção (Construir ou tecla B)
 Bloco, Rampa, Degraus, Risco e Linha reta: arraste na folha. Mover escolhe, arrasta e muda o tamanho; Pintar e
 Apagar funcionam passando por cima. **Visível** e **Colisão** são separados: parede invisível que segura, ou

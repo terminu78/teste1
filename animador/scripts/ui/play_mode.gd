@@ -9,8 +9,9 @@ signal keep_requested                 # guardar a animação atual como moviment
 signal build_requested                # modo construção
 signal look_requested                 # cenário e pixelização
 
-const KEYS := "Setas ou A/D: andar.  Espaço ou W: pular.  S: agachar.  J ou Enter: bater.  1 a 9: movimentos.  Tab: trocar.  R: gravar.  C: cenário.  Esc: sair."
-const TOUCH := "Botões embaixo: andar, pular, agachar e bater. Toque numa personagem para controlar."
+const KEYS := "Setas ou A/D: andar.  Espaço ou W: pular.  S: agachar.  J ou Enter: bater.  1 a 9: movimentos.  Tab: trocar.  R: gravar.  C: cenário.  Roda ou + e -: zoom.  0: ver tudo.  Esc: sair."
+const TOUCH := "Botões embaixo: andar, pular, agachar e bater. Toque numa personagem para controlar. Dois dedos: zoom."
+const MAX_ZOOM := 5.0
 
 
 ## Botão de toque: não usa o mouse emulado, então dois dedos funcionam juntos.
@@ -51,6 +52,12 @@ var pads := {}                # nome -> Pad
 var buttons := {}
 var info: Label
 var top_height := 0.0
+var zoom := 1.0               # pedido; a câmera chega nele aos poucos
+var _zoom_now := 1.0
+var _cam := Vector2.ZERO      # ponto da folha no centro da tela
+var _area := Rect2()
+var _strip: ColorRect
+var _pinch := {}              # dedos fora dos botões: dedo -> posição
 var _fingers := {}            # dedo -> nome do pad
 var _moves: HBoxContainer
 var _shown := []              # movimentos na fileira, na ordem das teclas 1 a 9
@@ -65,12 +72,19 @@ func _init(w: PlayWorld, s: Stage) -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_strip = ColorRect.new() # com zoom o cenário passa por trás dos botões do topo
+	_strip.color = Color(0.1, 0.1, 0.13, 0.8)
+	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_strip.visible = false
+	_strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	add_child(_strip)
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	var row := _row(box)
 	for q in [["sair", "Sair", _leave], ["gravar", "Gravar cena", toggle_record], ["descartar", "Descartar", discard], ["ver", "Ver cena", toggle_watch],
+			["zoom_menos", "Zoom -", zoom_by.bind(1.0 / 1.25)], ["zoom_mais", "Zoom +", zoom_by.bind(1.25)], ["zoom_tudo", "Ver tudo", zoom_by.bind(0.0)],
 			["trocar", "Trocar", swap], ["cenario", "Cenário", func(): look_requested.emit()], ["construir", "Construir", func(): build_requested.emit()],
 			["menor", "Menor", resize.bind(1.0 / 1.12)], ["maior", "Maior", resize.bind(1.12)], ["guardar", "Guardar minha animação", func(): keep_requested.emit()]]:
 		buttons[q[0]] = _button(row, q[1], q[2])
@@ -85,6 +99,7 @@ func _ready() -> void:
 		var p := Pad.new(q[1], q[2])
 		pads[q[0]] = p
 		add_child(p)
+	_show_zoom()
 	resized.connect(_place)
 	_place()
 	refresh()
@@ -210,6 +225,7 @@ func _process(delta: float) -> void:
 		if world.full():
 			toggle_record()
 	show_pose(delta)
+	_follow(delta)
 
 
 func show_pose(delta: float) -> void:
@@ -226,10 +242,84 @@ func show_pose(delta: float) -> void:
 	stage.queue_redraw()
 
 
+# ---------- câmera ----------
+## Só muda a vista: a cena gravada e a exportação continuam com a folha inteira.
+func zoom_by(k: float) -> void:
+	zoom = clampf(zoom * k, 1.0, MAX_ZOOM)
+	if zoom < 1.01:
+		zoom = 1.0
+	_show_zoom()
+
+
+func _show_zoom() -> void:
+	buttons["zoom_menos"].disabled = zoom <= 1.0
+	buttons["zoom_mais"].disabled = zoom >= MAX_ZOOM
+	buttons["zoom_tudo"].visible = zoom > 1.0
+
+
+## `area` = parte livre do palco. Chamado ao entrar e quando a janela muda.
+func fit(area: Rect2) -> void:
+	_area = area
+	if _zoom_now == 1.0:
+		_cam = _focus()
+	_apply_camera()
+
+
+func _focus() -> Vector2:
+	var xf: Transform2D = stage.sim_pose.get(world.actor().root, Transform2D(0.0, Vector2(world.project.canvas) * 0.5))
+	return xf.origin
+
+
+func _follow(delta: float) -> void:
+	if zoom == 1.0 and _zoom_now == 1.0:
+		_cam = _focus()
+		return
+	var k := 1.0 - exp(-8.0 * delta)
+	_zoom_now = lerpf(_zoom_now, zoom, k)
+	if absf(_zoom_now - zoom) < 0.002:
+		_zoom_now = zoom
+	# folga no centro: respirar e dançar não balançam a câmera
+	var slack := _area.size * 0.05 / stage.scale.x
+	var d := _focus() - _cam
+	_cam += (d - d.clamp(-slack, slack)) * k
+	_apply_camera()
+
+
+func _apply_camera() -> void:
+	var canvas := Vector2(world.project.canvas)
+	if _area.size.x < 1.0 or _area.size.y < 1.0:
+		return
+	var s := minf(_area.size.x / canvas.x, _area.size.y / canvas.y) * _zoom_now
+	var at := _area.get_center() - _cam * s
+	for i in 2: # sem mostrar o que está fora da folha
+		var spare := _area.size[i] - canvas[i] * s
+		at[i] = _area.position[i] + (spare * 0.5 if spare >= 0.0 else clampf(at[i] - _area.position[i], spare, 0.0))
+	stage.scale = Vector2(s, s)
+	stage.position = at
+	_strip.visible = at.y < _area.position.y - 1.0
+	_strip.size.y = _area.position.y
+
+
+## Dois dedos fora dos botões grandes. Devolve true se o gesto é da câmera.
+func _pinch_move(i: int, p: Vector2) -> bool:
+	if not _pinch.has(i):
+		return false
+	var q := _pinch.values()
+	var before: float = q[0].distance_to(q[1]) if q.size() == 2 else 0.0
+	_pinch[i] = p
+	if q.size() != 2:
+		return false
+	q = _pinch.values()
+	if before > 20.0:
+		zoom_by(q[0].distance_to(q[1]) / before)
+	return true
+
+
 # ---------- entrada ----------
 ## Some com os botões grandes enquanto o cenário é escolhido: eles ficam embaixo
 ## dele e pegariam o toque.
 func show_pads(on: bool) -> void:
+	_pinch.clear()
 	for i in _fingers.keys():
 		_set_finger(i, "")
 	for k in pads:
@@ -267,9 +357,14 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var k := _pad_at(event.position) if event.pressed and not event.canceled else ""
 		_set_finger(event.index, k)
+		_pinch.erase(event.index)
+		if event.pressed and not event.canceled and k == "" and _pinch.size() < 2 and pads["pular"].visible and _area.has_point(event.position):
+			_pinch[event.index] = event.position
 		if k != "":
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag:
+		if _pinch_move(event.index, event.position):
+			get_viewport().set_input_as_handled()
 		if _fingers.has(event.index):
 			var k := _pad_at(event.position)
 			if k in ["esquerda", "direita"] or k == "agachar": # deslizar entre as setas
@@ -279,9 +374,15 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Tocar numa personagem passa o controle para ela.
+## Tocar numa personagem passa o controle para ela; a roda dá zoom.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom_by(1.15 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMagnifyGesture:
+		zoom_by(event.factor)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var id := stage.pick(stage.make_input_local(event).position)
 		if id != "" and world.select_piece(id):
 			info.text = "Controlando: " + world.actor().title
@@ -291,7 +392,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo:
+	if k == null or not k.pressed:
+		return
+	# + e - mudam de lugar conforme o teclado: vale o que está escrito na tecla
+	if k.keycode in [KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT] and not k.is_command_or_control_pressed():
+		zoom_by(1.0 / 1.25 if k.keycode in [KEY_MINUS, KEY_KP_SUBTRACT] else 1.25)
+		get_viewport().set_input_as_handled()
+		return
+	if k.echo:
 		return
 	var code := k.physical_keycode if k.physical_keycode != 0 else k.keycode
 	match code:
@@ -299,6 +407,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_J, KEY_X, KEY_ENTER: act("soco")
 		KEY_TAB: swap()
 		KEY_R: toggle_record()
+		KEY_0, KEY_KP_0: zoom_by(0.0)
 		KEY_C:
 			if not world.recording:
 				look_requested.emit()
@@ -313,5 +422,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_pinch.clear()
 		for i in _fingers.keys():
 			_set_finger(i, "")

@@ -264,6 +264,8 @@ func _fit_stage() -> void:
 	stage.scale = Vector2(s, s)
 	stage.position = (avail - Vector2(project.canvas) * s) * 0.5 + _pan + Vector2(0, _inset)
 	stage.input_rect = view.get_global_rect()
+	if play_box != null:
+		play_box.fit(Rect2(Vector2(0, _inset), avail))
 	if build_box != null:
 		build_box.queue_redraw()
 

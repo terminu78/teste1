@@ -617,6 +617,58 @@ func _play(ed: Control) -> void:
 	await _hold(KEY_TAB, true)
 	await _hold(KEY_TAB, false)
 	check(pb.world.actor() == a, "Tab troca")
+	# zoom: a câmera segue a personagem sem sair da folha nem mudar o projeto
+	var full := [ed.stage.scale, ed.stage.position]
+	var inside := func() -> bool:
+		var r: Rect2 = ed.stage.get_transform() * Rect2(Vector2.ZERO, Vector2(proj.canvas))
+		return r.grow(0.5).encloses(pb._area)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = pb._area.get_center()
+	wheel.global_position = wheel.position
+	for i in 6:
+		Input.parse_input_event(wheel.duplicate())
+		await process_frame
+	check(absf(pb.zoom - pow(1.15, 6)) < 0.01, "roda dá zoom (%.2f)" % pb.zoom)
+	for x2 in [640.0, 1270.0, 5.0]:
+		a.pos.x = x2
+		await _wait(1.0)
+		check(inside.call(), "câmera dentro da folha em %d" % x2)
+		var on: Vector2 = ed.stage.get_transform() * (ed.stage.sim_pose[a.root] as Transform2D).origin
+		check(pb._area.has_point(on), "personagem à vista em %d (%s)" % [x2, on])
+	a.pos.x = 640.0
+	await _wait(0.8)
+	other.pos.x = 860.0
+	pb.world.pose(ed.stage._xf)
+	var tap := Vector2(other.pos.x, other.pos.y - other.height() * 0.55)
+	check(other.ids.has(ed.stage.pick(tap)) and pb._area.has_point(ed.stage.get_transform() * tap), "alvo livre e à vista")
+	await _click(ed.stage.get_global_transform() * tap)
+	check(pb.world.actor() == other, "toque acerta com zoom")
+	pb.swap()
+	var z := pb.zoom
+	var c := pb._area.get_center()
+	await _touch(c - Vector2(100, 0), 3, true)
+	await _touch(c + Vector2(100, 0), 4, true)
+	var mv := InputEventScreenDrag.new()
+	mv.index = 4
+	mv.position = c + Vector2(200, 0)
+	Input.parse_input_event(mv)
+	await process_frame
+	await _touch(c, 3, false)
+	await _touch(c, 4, false)
+	check(absf(pb.zoom - z * 1.5) < 0.02 and pb._pinch.is_empty(), "pinça (%.2f -> %.2f)" % [z, pb.zoom])
+	await _hold(KEY_MINUS, true)
+	await _hold(KEY_MINUS, false)
+	check(absf(pb.zoom - z * 1.2) < 0.02, "tecla -")
+	await _click((pb.buttons["zoom_mais"] as Button).get_global_rect().get_center())
+	check(absf(pb.zoom - z * 1.5) < 0.02, "botão Zoom +")
+	await _click((pb.buttons["zoom_tudo"] as Button).get_global_rect().get_center())
+	await _wait(1.3)
+	check(ed.stage.scale == full[0] and ed.stage.position.is_equal_approx(full[1]) and not pb.buttons["zoom_tudo"].visible, "Ver tudo volta ao normal")
+	check(JSON.stringify(proj.to_dict()) == clean, "zoom não muda o projeto")
+	other.pos.x = 250.0
+	a.pos.x = 1000.0
 	# cenário e pixelização com cliques
 	await _click((pb.buttons["cenario"] as Button).get_global_rect().get_center())
 	check(ed.look_box != null, "abre cenário")
@@ -899,6 +951,7 @@ func _build(ed: Control) -> void:
 	check(ed.build_box == null and ed.play_box != null and not ed.play_box.world.actor().ground.empty, "jogar com os blocos")
 	await _click((ed.play_box.buttons["construir"] as Button).get_global_rect().get_center())
 	check(ed.play_box == null and ed.build_box != null, "volta a construir")
+	check(ed.stage.scale.x < 1.5, "zoom do jogo não fica no editor")
 	await _hold(KEY_ESCAPE, true)
 	await _hold(KEY_ESCAPE, false)
 	await process_frame
