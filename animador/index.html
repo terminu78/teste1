@@ -686,7 +686,7 @@ const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Objec
 const opts=(list,val,fn)=>{const s=h('select',{on:{change:()=>fn(s.value)}},...list.map(([v,t])=>h('option',{value:v,textContent:t??v})));s.value=val;return s};
 const cv=$('stage'),player=new RT.Player(cv,sample());
 const ed={sel:null,anim:'',time:0,playing:false,preview:false,selKey:null,drag:null,tab:'obj',tool:'move',sim:false,showMap:true,showBones:true,boneSel:null,mouse:null,exporting:false,cancel:false,
- br:{type:'pin',radius:40,strength:.4,soft:1,value:.8,grp:1},bind:{radius:120,sharp:2.5},ex:{fmt:'gif',fps:15,dur:2,scale:100,anim:'',warm:0,mbps:6,loop:true}};
+ br:{type:'pin',radius:40,strength:.4,soft:1,value:.8,grp:1,wmode:'add',wview:'bone'},bind:{radius:120,sharp:2.5},ex:{fmt:'gif',fps:15,dur:2,scale:100,anim:'',warm:0,mbps:6,loop:true}};
 let proj=player.p,dirty=true,seq=1,saveT=0,commitT=0;const hist={s:[],i:0};
 
 function sample(){
@@ -1108,12 +1108,47 @@ function buildPhys(){
 
 // ---------- aplicar pincel ----------
 const lerp=(a,b,t)=>a+(b-a)*t;
+function wSlot(sk,o,kb){
+ for(let j=0;j<4;j++)if(sk.bi[o+j]===kb&&sk.w[o+j]>0)return j;
+ let mn=0;for(let j=1;j<4;j++)if(sk.w[o+j]<sk.w[o+mn])mn=j;sk.bi[o+mn]=kb;sk.w[o+mn]=0;return mn;
+}
+function wNorm(sk,o){let t=0;for(let j=0;j<4;j++){if(!(sk.w[o+j]>0))sk.w[o+j]=0;t+=sk.w[o+j]}if(t>1e-6)for(let j=0;j<4;j++)sk.w[o+j]/=t;return t}
 function weightPaint(l,k,f){
- const sk=l.skin;if(!sk)return;const kb=sk.bones.indexOf(ed.boneSel);if(kb<0)return;const o=k*4;let slot=-1;
- for(let j=0;j<4;j++)if(sk.bi[o+j]===kb&&sk.w[o+j]>0){slot=j;break}
- if(slot<0){let mn=0;for(let j=1;j<4;j++)if(sk.w[o+j]<sk.w[o+mn])mn=j;slot=mn;sk.bi[o+slot]=kb;sk.w[o+slot]=0}
- sk.w[o+slot]+=f*.6;let s=0;for(let j=0;j<4;j++)s+=sk.w[o+j];
- if(s>0)for(let j=0;j<4;j++)sk.w[o+j]=sk.w[o+j]/s;
+ const sk=l.skin;if(!sk)return;const kb=sk.bones.indexOf(ed.boneSel);if(kb<0)return;const o=k*4,m=ed.br.wmode;
+ if(m==='sub'){
+  let j=-1;for(let q=0;q<4;q++)if(sk.bi[o+q]===kb&&sk.w[o+q]>0){j=q;break}if(j<0)return;
+  const old=sk.w[o+j];sk.w[o+j]=Math.max(0,old-f*.6);if(wNorm(sk,o)<1e-6)sk.w[o+j]=old;
+ }else if(m==='set'){
+  const j=wSlot(sk,o,kb),t=Math.max(0,Math.min(1,ed.br.value)),cur=sk.w[o+j],nw=cur+(t-cur)*Math.min(1,f*1.5);
+  let oth=0;for(let q=0;q<4;q++)if(q!==j)oth+=sk.w[o+q];
+  if(oth>1e-6){const sc=(1-nw)/oth;for(let q=0;q<4;q++)if(q!==j)sk.w[o+q]*=sc;sk.w[o+j]=nw}else sk.w[o+j]=1;
+ }else{
+  const j=wSlot(sk,o,kb);sk.w[o+j]+=f*.6;wNorm(sk,o);
+ }
+}
+function weightSmooth(l,sb,x,y,R,b){
+ const sk=l.skin;if(!sk)return;const nb=sk.bones.length,n=sb.n,rr=R*.6,near=[];
+ for(let k=0;k<n;k++)if(Math.hypot(sb.x[k]-x,sb.y[k]-y)<R)near.push(k);
+ const dense=k=>{const v=new Float32Array(nb);for(let j=0;j<4;j++)v[sk.bi[k*4+j]]+=sk.w[k*4+j];return v};
+ const res=[];
+ for(const k of near){
+  const avg=new Float32Array(nb);let c=0;
+  for(let q=0;q<n;q++)if(Math.hypot(sb.x[q]-sb.x[k],sb.y[q]-sb.y[k])<rr){const d=dense(q);for(let i=0;i<nb;i++)avg[i]+=d[i];c++}
+  const cur=dense(k),f=Math.pow(1-Math.hypot(sb.x[k]-x,sb.y[k]-y)/R,b.soft)*b.strength;
+  for(let i=0;i<nb;i++)cur[i]+=(avg[i]/c-cur[i])*f;
+  res.push([k,cur]);
+ }
+ for(const[k,v]of res){
+  const top=Array.from(v,(w,i)=>[w,i]).sort((a,c)=>c[0]-a[0]).slice(0,4);let t=0;for(const e of top)t+=e[0];if(t<1e-6)continue;
+  for(let j=0;j<4;j++){sk.bi[k*4+j]=top[j]?top[j][1]:0;sk.w[k*4+j]=top[j]?top[j][0]/t:0}
+ }
+}
+function weightsCleanup(l){
+ const sk=l.skin;if(!sk)return;const n=sk.w.length/4;
+ for(let k=0;k<n;k++){const o=k*4;let mx=0;for(let j=0;j<4;j++)mx=Math.max(mx,sk.w[o+j]);
+  for(let j=0;j<4;j++)if(sk.w[o+j]<.03)sk.w[o+j]=0;
+  if(wNorm(sk,o)<1e-6){sk.w[o]=1;sk.bi[o]=0}}
+ mark();dirty=true;
 }
 function applyBrush(x,y,dx,dy){
  const l=cur();if(!l?.phys?.on)return;const i=player.idx.get(l.id),sb=player.sbAt.get(i);if(!sb)return;
@@ -1124,6 +1159,7 @@ function applyBrush(x,y,dx,dy){
   for(let k=0;k<sb.n;k++){const d=Math.hypot(sb.x[k]-x,sb.y[k]-y);if(d>=R)continue;const f=Math.pow(1-d/R,b.soft)*b.strength*2;
    mp.ox[k]=Math.max(-2000,Math.min(2000,mp.ox[k]+ldx*f));mp.oy[k]=Math.max(-2000,Math.min(2000,mp.oy[k]+ldy*f))}
  }else{
+  if(b.type==='weight'&&b.wmode==='smooth')weightSmooth(l,sb,x,y,R,b);
   for(let k=0;k<sb.n;k++){
    const d=Math.hypot(sb.x[k]-x,sb.y[k]-y);if(d>=R)continue;const f=Math.pow(1-d/R,b.soft)*b.strength;
    switch(b.type){
@@ -1134,7 +1170,7 @@ function applyBrush(x,y,dx,dy){
     case'att':mp.emit[k]=lerp(mp.emit[k],b.value,f);break;
     case'rep':mp.emit[k]=lerp(mp.emit[k],-b.value,f);break;
     case'hole':mp.hole[k]=lerp(mp.hole[k],1,f);break;
-    case'weight':weightPaint(l,k,f);break;
+    case'weight':if(b.wmode!=='smooth')weightPaint(l,k,f);break;
     case'erase':mp.pin[k]=lerp(mp.pin[k],0,f);mp.soft[k]=lerp(mp.soft[k],.5,f);mp.mass[k]=lerp(mp.mass[k],.5,f);mp.emit[k]=lerp(mp.emit[k],0,f);mp.hole[k]=lerp(mp.hole[k],0,f);if(f>.12)mp.grp[k]=0;break;
    }
   }
@@ -1154,7 +1190,7 @@ function drawMap(l){
    case'grp':if(mp.grp[k])col=['','#f55','#5d5','#59f'][mp.grp[k]];break;
    case'att':case'rep':{const e=mp.emit[k];if(Math.abs(e)>.02){col=e>0?'rgba(255,160,0,.9)':'rgba(0,220,255,.9)';r=2+5*Math.abs(e)}break}
    case'hole':if(mp.hole[k]>.02){col=`rgba(255,255,255,${.2+.8*mp.hole[k]})`}break;
-   case'weight':if(sk&&kb>=0){let w=0;for(let j=0;j<4;j++)if(sk.bi[k*4+j]===kb)w+=sk.w[k*4+j];if(w>.01){col=`hsl(${240-w*240},100%,55%)`;r=2+3*w}}break;
+   case'weight':if(sk&&ed.br.wview==='dom'){let bj=0;for(let j=1;j<4;j++)if(sk.w[k*4+j]>sk.w[k*4+bj])bj=j;const w=sk.w[k*4+bj];col=`hsl(${(sk.bi[k*4+bj]*47)%360},90%,${40+w*20}%)`;r=2+3.5*w}else if(sk&&kb>=0){let w=0;for(let j=0;j<4;j++)if(sk.bi[k*4+j]===kb)w+=sk.w[k*4+j];if(w>.01){col=`hsl(${240-w*240},100%,55%)`;r=2+3*w}}break;
    default:break;
   }
   if(!col)continue;c.fillStyle=col;c.beginPath();c.arc(sb.x[k],sb.y[k],r,0,6.2832);c.fill();
@@ -1256,7 +1292,15 @@ function buildRig(){
   rowOf(box,'Osso p/ pesos',opts(l.skin.bones.map(id=>[id,L().find(b=>b.id===id)?.name||id]),ed.boneSel&&l.skin.bones.includes(ed.boneSel)?ed.boneSel:l.skin.bones[0],v=>{ed.boneSel=v;dirty=true}));
   if(!l.skin.bones.includes(ed.boneSel))ed.boneSel=l.skin.bones[0];
   box.append(h('div',{className:'row'},btn('🖌 Pintar pesos',()=>{ed.tool='brush';ed.br.type='weight';ed.showMap=true;ed.br.value=.5;buildRig();dirty=true},ed.tool==='brush'&&ed.br.type==='weight'?'on':''),btn('✥ Mover',()=>{ed.tool='move';buildRig()})));
-  if(ed.tool==='brush'){sld(box,'Raio',ed.br,'radius',5,250,1);sld(box,'Intensidade',ed.br,'strength',.02,1,.01);sld(box,'Suavidade',ed.br,'soft',.2,3,.05)}
+  if(ed.tool==='brush'){
+   if(ed.br.type==='weight'){
+    rowOf(box,'Modo',opts([['add','Somar'],['sub','Subtrair'],['set','Definir valor'],['smooth','Suavizar']],ed.br.wmode,v=>{ed.br.wmode=v;buildRig()}));
+    if(ed.br.wmode==='set')sld(box,'Valor do peso',ed.br,'value',0,1,.01);
+    rowOf(box,'Ver',opts([['bone','Só o osso selecionado'],['dom','Osso dominante (cores)']],ed.br.wview,v=>{ed.br.wview=v;dirty=true}));
+    box.append(h('div',{className:'row'},btn('Limpar/normalizar pesos',()=>{weightsCleanup(l);buildRig()}),btn('Revincular (automático)',()=>bindFlesh(l))));
+    box.append(h('p',{className:'muted',textContent:'Cada ponto aceita até 4 ossos; os pesos sempre somam 1. Somar/Definir puxam peso para o osso selecionado, Subtrair devolve aos vizinhos, Suavizar mistura com os pontos próximos (bom para dobras de cotovelo/joelho).'}));
+   }
+   sld(box,'Raio',ed.br,'radius',5,250,1);sld(box,'Intensidade',ed.br,'strength',.02,1,.01);sld(box,'Suavidade',ed.br,'soft',.2,3,.05)}
  }
 }
 

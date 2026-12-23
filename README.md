@@ -41,3 +41,6 @@ Abra o arquivo no navegador.
 - CSP restritiva (`default-src 'none'`, sem rede, sem scripts externos); nenhum `eval`/`innerHTML`.
 - Todo JSON importado/embutido passa por `sanitize()` (whitelist de campos, limites numéricos, tamanho exato dos mapas/pesos, limite de nós, imagens só `data:image` raster, sem SVG).
 - Renderização em canvas com buffers tipados, matrizes calculadas uma vez por quadro e redesenho só quando algo muda.
+
+### Pintura de pesos (aba Montagem → Carne)
+Com a carne vinculada, escolha o osso e pinte: **Somar**, **Subtrair**, **Definir valor** (peso exato) ou **Suavizar** (mistura com vizinhos; bom para cotovelos/joelhos). Cada ponto aceita até 4 ossos e os pesos sempre somam 1. Visualização do osso selecionado (mapa de calor) ou do osso dominante (cores). **Limpar/normalizar pesos** remove influências < 3 %; **Revincular** refaz o cálculo automático. Tudo com undo/redo.
