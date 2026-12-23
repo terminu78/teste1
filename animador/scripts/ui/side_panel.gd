@@ -120,6 +120,7 @@ func _build_pieces() -> void:
 	for c in [["+ Imagem", "import"], ["+ Modelo", "model"], ["+ Bloco", "block"]]:
 		var cmd: String = c[1]
 		_button(add, c[0], func(): piece_command.emit(cmd))
+	_button(box, "Animar personagem", func(): piece_command.emit("animate"))
 	piece_tree = Tree.new()
 	piece_tree.columns = 2
 	piece_tree.hide_root = true
@@ -342,7 +343,7 @@ func _build_base() -> void:
 	_base_need.append(_button(box, "Encaixar as peças na base", func(): base_command.emit("fit")))
 	_base_make = _button(box, "", func(): base_command.emit("make"))
 	_base_need.append(_base_make)
-	_slot = _option(box, "Esta peça", func(v): _change("Parte do corpo", func(): (project.pieces[piece_id] as Piece).slot = v))
+	_slot = _option(box, "Esta peça", func(v): _change("Parte do corpo", func(): AutoRig.set_slot(project, piece_id, v)))
 
 
 func _refresh_base() -> void:
@@ -364,9 +365,9 @@ func _refresh_base() -> void:
 	var items := []
 	if p != null:
 		var g := AutoRig.guess_slot(p.name)
-		items.append(["Pelo nome: " + (BaseShape.SLOTS[g][0] if g != "" else "nenhuma"), ""])
-		for k in BaseShape.SLOTS:
-			items.append([BaseShape.SLOTS[k][0], k])
+		items.append(["Pelo nome: " + (BaseShape.part(g)[0] if g != "" else "nenhuma"), ""])
+		for k in BaseShape.all_parts():
+			items.append([BaseShape.part(k)[0], k])
 	_fill(_slot, items, p.slot if p != null else "")
 
 

@@ -551,7 +551,7 @@ func test_base() -> void:
 	# folha de peças fora de ordem: braços e pernas em pares, como a pessoa desenha
 	var found := AutoRig.split(_sheet("forte_d", ["cabeca", "tronco", "be", "ae", "quadril", "bd", "ad", "ce", "pe", "cd", "pd"]))
 	check(found.size() == 11, "separa as 11 peças")
-	var slots := AutoRig.classify(found.map(func(q): return AutoRig.shape_of(q["image"])), AutoRig.measure(b))
+	var slots := AutoRig.classify(found.map(func(q): return AutoRig.shape_of(q["image"])), b, AutoRig.measure(b))
 	check(slots.size() == 11 and not slots.has("") and BaseShape.SLOTS.keys().all(func(k): return slots.has(k)), "reconhece cada parte uma vez")
 	var parts := {}
 	for i in found.size():

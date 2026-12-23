@@ -308,6 +308,20 @@ func _format(ed: Control) -> void:
 	check(ed.format_box == null and _content(ed.project) == before, "Esc fecha o formato")
 
 
+func _animate(ed: Control) -> void:
+	ed.add_model("azul_d")
+	var id: String = ed.stage.selected
+	var before := _content(ed.project)
+	ed._piece_command("animate")
+	check(ed._menu_box != null, "lista de animações")
+	ed._close_menu()
+	ed.apply_animation(id, "nica_pulo")
+	check(ed.stage.clip.key_frames(id).size() > 4 and ed.status.text.begins_with("Animação aplicada"), "aplica: " + ed.status.text)
+	ed._undo()
+	check(_content(ed.project) == before, "desfaz a animação")
+	ed._undo()
+
+
 func _base(ed: Control) -> void:
 	var before := _content(ed.project)
 	var count: int = ed.project.pieces.size()
@@ -521,6 +535,7 @@ func _init() -> void:
 	await _desktop(ed)
 	await _pieces_tab(ed)
 	await _format(ed)
+	_animate(ed)
 	await _base(ed)
 	await _tutorial(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)

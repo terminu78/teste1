@@ -670,8 +670,47 @@ func _piece_command(cmd: String) -> void:
 			_open_picker()
 		"model": open_models()
 		"block": _add_piece()
+		"animate": _choose_animation()
 		"duplicate": _duplicate_piece()
 		"delete": _delete_piece()
+
+
+## Animações da Nica em qualquer personagem ligada, com qualquer número de peças.
+func _choose_animation() -> void:
+	if _busy():
+		return
+	var id := stage.selected
+	if id == "" and not project.piece_order.is_empty():
+		id = project.piece_order[0]
+	if id == "":
+		_menu("Adicione uma personagem primeiro: Modelos, ou a aba Base.", [["Abrir Modelos", func(): _close_menu(); open_models()], ["Fechar", _close_menu]])
+		return
+	var items := []
+	for m in ModelLibrary.list():
+		if m.has("keys"):
+			var anim: String = m["id"]
+			var n: String = (m["name"] as String).trim_prefix("Nica: ").trim_suffix(" (animação)")
+			items.append([n.left(1).to_upper() + n.substr(1), func(): _close_menu(); apply_animation(id, anim)])
+	items.append(["Fechar", _close_menu])
+	var start := "Começa no frame %d e substitui os movimentos do corpo nesse trecho." % int(stage.frame)
+	if AnimApply.family(project, id).all(func(k): return stage.clip.key_frames(k).is_empty()):
+		start = "Começa no frame 0."
+	_menu("Animar a personagem de \"%s\". %s" % [project.pieces[id].name, start], items)
+
+
+func apply_animation(id: String, anim: String) -> void:
+	history.begin(project, "Aplicar animação")
+	var res := AnimApply.apply(project, stage.clip, project_dir, id, anim, int(stage.frame))
+	if res.has("error"):
+		history.cancel()
+		status.text = res["error"]
+		return
+	_commit()
+	_after_pieces(id)
+	_set_frame(res["start"])
+	timeline.ensure_visible(res["start"])
+	status.text = "Animação aplicada em %d peças, frames %d a %d.%s Aperte Play." % [res["parts"], res["start"], res["start"] + res["length"] - 1,
+		"" if res["scale"] > 0.995 else " A personagem ficou com %d%% do tamanho para caber na folha." % roundi(res["scale"] * 100)]
 
 
 func _duplicate_piece() -> void:
@@ -1084,7 +1123,7 @@ func import_sheet(img: Image) -> void:
 	if project.pieces.size() + found.size() > Limits.MAX_PIECES:
 		_base_message("Limite de peças atingido")
 		return
-	var slots := AutoRig.classify(found.map(func(q): return AutoRig.shape_of(q["image"])), AutoRig.measure(project.base))
+	var slots := AutoRig.classify(found.map(func(q): return AutoRig.shape_of(q["image"])), project.base, AutoRig.measure(project.base))
 	history.begin(project, "Importar folha de peças")
 	var k := minf(1.0, minf(project.canvas.x / float(img.get_width()), project.canvas.y / float(img.get_height())))
 	var parts := {}
@@ -1093,7 +1132,7 @@ func import_sheet(img: Image) -> void:
 		var p := Piece.new()
 		p.id = project.new_id("p")
 		p.slot = slots[i]
-		p.name = BaseShape.SLOTS[p.slot][0] if p.slot != "" else "Peça %d" % (i + 1)
+		p.name = BaseShape.part(p.slot)[0] if p.slot != "" else "Peça %d" % (i + 1)
 		p.image = "images/%s.png" % p.id
 		var one: Image = found[i]["image"]
 		p.size = Vector2(one.get_size())
@@ -1107,12 +1146,21 @@ func import_sheet(img: Image) -> void:
 		last = p.id
 		if p.slot != "":
 			parts[p.slot] = {"id": p.id, "image": one}
-	if parts.is_empty(): # sem as 11 partes não dá para adivinhar com segurança
+	if parts.is_empty(): # menos que um corpo e quatro membros
 		_commit()
 		_after_pieces(last)
 		_base_message("%d peças separadas. Diga em \"Esta peça\" o que é cada uma e toque em Encaixar." % found.size())
 		return
-	_finish_fit(AutoRig.assemble(project, project_dir, project.base, parts, true))
+	var res := AutoRig.assemble(project, project_dir, project.base, parts, true)
+	_finish_fit(res)
+	if res.has("error"):
+		return
+	var text := panel.base_result.text
+	if found.size() > parts.size():
+		text += " %d peças ficaram soltas (cabelo, roupa, acessório): ponha no lugar e escolha \"Presa a\" na aba Peças." % (found.size() - parts.size())
+	if not res["final"]:
+		text += " Confira cada peça em \"Esta peça\"; se alguma estiver trocada, corrija e toque em Encaixar."
+	_base_message(text)
 
 
 func _on_cut(id: String, rect: Rect2i) -> void:

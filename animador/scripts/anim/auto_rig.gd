@@ -16,25 +16,73 @@ static func slot_of(p: Piece) -> String:
 	return p.slot if p.slot != "" else guess_slot(p.name)
 
 
+## Muda o que a peça é. Se outra já era essa parte, as duas trocam.
+static func set_slot(project: AnimProject, id: String, slot: String) -> void:
+	var p: Piece = project.pieces[id]
+	var was := slot_of(p)
+	for other in AnimApply.family(project, id):
+		var q: Piece = project.pieces[other]
+		if other != id and slot != "" and slot_of(q) == slot:
+			q.slot = was
+			if was == "" and guess_slot(q.name) == slot: # sem isto o nome a devolveria ao mesmo lugar
+				q.name = "Peça"
+	p.slot = slot
+
+
 ## Pelo nome, em português ou inglês ("Braço E", "coxa_esq", "arm_left"...).
 static func guess_slot(text: String) -> String:
-	var s := " " + text.to_lower() + " "
-	for q in ["áa", "âa", "ãa", "ée", "êe", "çc", "_ ", "- ", ". "]:
-		s = s.replace(q[0], q[1])
+	var s := _plain(text)
 	var has := func(list): return list.any(func(w): return s.contains(w))
 	if has.call(["cabeca", "head"]): return "cabeca"
 	if has.call(["tronco", "torso", "peito", "chest"]): return "tronco"
 	if has.call(["quadril", "bacia", "pelvis", "hips"]): return "quadril"
-	var side := ""
-	if has.call([" e ", " esq", " left", " l "]): side = "e"
-	elif has.call([" d ", " dir", " right", " r "]): side = "d"
+	if has.call([" corpo ", " body ", " corpo inteiro "]): return "corpo"
+	var side := _side(s)
 	if side == "":
 		return ""
 	if has.call(["antebraco", "forearm", "lower arm"]): return "a" + side
+	if has.call([" mao ", " hand "]): return "h" + side
+	if has.call([" pe ", " foot "]): return "f" + side
 	if has.call(["braco", " arm", "upper arm"]): return "b" + side
 	if has.call(["coxa", "thigh", "upper leg"]): return "c" + side
 	if has.call(["perna", "canela", "shin", " leg"]): return "p" + side
 	return ""
+
+
+static func _plain(text: String) -> String:
+	var s := " " + text.to_lower() + " "
+	for q in ["áa", "âa", "ãa", "ée", "êe", "çc", "_ ", "- ", ". "]:
+		s = s.replace(q[0], q[1])
+	return s
+
+
+static func _side(s: String) -> String:
+	var has := func(list): return list.any(func(w): return s.contains(w))
+	if has.call([" e ", " esq", " left", " l "]): return "e"
+	if has.call([" d ", " dir", " right", " r "]): return "d"
+	return ""
+
+
+## Que peça é cada parte do corpo, entre as `ids`: {parte: id}. Roupas de membro
+## (manga, meia, bota) só valem como parte se não houver outra peça para ela.
+static func parts_of(project: AnimProject, ids: Array) -> Dictionary:
+	var out := {}
+	for id in ids:
+		var k := slot_of(project.pieces[id])
+		if k != "":
+			out[k] = id
+	for id in ids:
+		var p: Piece = project.pieces[id]
+		var s := _plain(p.name)
+		var side := _side(s)
+		if p.slot != "" or side == "" or guess_slot(p.name) != "":
+			continue
+		var k := ""
+		if s.contains("manga") or s.contains("sleeve"): k = "a" + side
+		elif ["meia", "bota", "sock", "boot"].any(func(w): return s.contains(w)): k = "p" + side
+		if k != "" and not out.has(k):
+			out[k] = id
+	return out
 
 
 # ---------- medidas da base ----------
@@ -250,8 +298,90 @@ static func make(project: AnimProject, dir_name: String, b: BaseShape, layer_id:
 	return {"id": placed.values()[0]["id"], "count": placed.size()}
 
 
-static func _pivot(b: BaseShape, slot: String) -> Vector2:
-	return b.joint("hips") if slot == "quadril" else b.joint(BaseShape.SLOTS[slot][2])
+static func _pivot(b: BaseShape, slot: String, zone: Array = []) -> Vector2:
+	if slot in ["quadril", "corpo"] or (slot == "tronco" and zone.has("quadril")):
+		return b.joint("hips")
+	return _span(b, slot, zone if not zone.is_empty() else [slot], {})[0]
+
+
+## Osso da peça na base, conforme as regiões que ela ocupa.
+static func _span(b: BaseShape, slot: String, zone: Array, has: Dictionary) -> PackedVector2Array:
+	var e := PackedVector2Array([b.joint(BaseShape.part(zone[0])[2]), b.joint(BaseShape.part(zone[-1])[3])])
+	var cut: float = {"h": 0.7, "f": 0.8}.get(slot[0], 0.0) if BaseShape.EXTRA.has(slot) and slot != "corpo" else 0.0
+	if cut > 0.0:
+		e[0] = e[0].lerp(e[1], cut)
+	elif slot[0] in ["a", "b"] and has.has("h" + slot[1]) and zone[-1][0] == "a": # a mão ocupa a ponta
+		var el := b.joint(BaseShape.part(zone[-1])[2])
+		e[1] = el.lerp(e[1], 0.7)
+	elif slot[0] in ["c", "p"] and has.has("f" + slot[1]) and zone[-1][0] == "p":
+		var kn := b.joint(BaseShape.part(zone[-1])[2])
+		e[1] = kn.lerp(e[1], 0.8)
+	return e
+
+
+## Regiões que cada peça ocupa. Se uma parte não existe, a vizinha pode ser a
+## peça inteira (braço sem antebraço separado): vale se o formato combina ou se
+## a folha está completa (`whole`).
+static func _zones(f: Field, shapes: Dictionary, whole: bool) -> Dictionary:
+	var out := {}
+	for k in shapes:
+		out[k] = {"h": ["a" + k[1]], "f": ["p" + k[1]]}.get(k[0], [k]) if BaseShape.EXTRA.has(k) and k != "corpo" else [k]
+	if out.has("corpo"):
+		out["corpo"] = ["quadril", "tronco", "cabeca"].filter(func(k): return not out.has(k))
+		if out["corpo"].is_empty():
+			out["corpo"] = ["quadril", "tronco"]
+	for q in [["be", "ae"], ["bd", "ad"], ["ce", "pe"], ["cd", "pd"], ["quadril", "tronco"]]:
+		if out.has(q[0]) == out.has(q[1]) or (q[0] == "quadril" and out.has("corpo")):
+			continue
+		var k: String = q[0] if out.has(q[0]) else q[1]
+		var s: Shape = shapes[k]
+		var one := _extent(f, [k])
+		var both := _extent(f, q)
+		var shape := log(s.length / s.width)
+		if whole or absf(shape - log(both[1])) < absf(shape - log(one[1])):
+			out[k] = q
+	return out
+
+
+## [área, comprimento / largura] das regiões juntas.
+static func _extent(f: Field, zone: Array) -> Array:
+	var on := _mine(f, zone)
+	var n := 0
+	var c := Vector2.ZERO
+	var xx := 0.0
+	var yy := 0.0
+	var xy := 0.0
+	for i in f.owner_of.size():
+		if f.owner_of[i] >= 0 and on[f.owner_of[i]] > 0.0:
+			var x := i % f.w
+			var y := i / f.w
+			n += 1
+			c += Vector2(x, y)
+			xx += x * x
+			yy += y * y
+			xy += x * y
+	if n < 2:
+		return [f.cell * f.cell, 1.0]
+	c /= n
+	xx = xx / n - c.x * c.x
+	yy = yy / n - c.y * c.y
+	xy = xy / n - c.x * c.y
+	var m := (xx + yy) * 0.5
+	var d := sqrt(pow((xx - yy) * 0.5, 2.0) + xy * xy)
+	return [n * f.cell * f.cell, sqrt((m + d) / maxf(m - d, 0.05))]
+
+
+## Peso de cada região para uma peça: 1 = dela, 0,6 = perna gêmea, 0 = de outra.
+static func _mine(f: Field, zone: Array) -> PackedFloat32Array:
+	var keys := BaseShape.SLOTS.keys()
+	var out := PackedFloat32Array()
+	out.resize(keys.size())
+	for k in zone:
+		if f.twins.has(k):
+			out[keys.find(f.twins[k])] = maxf(out[keys.find(f.twins[k])], 0.6)
+	for k in zone:
+		out[keys.find(k)] = 1.0
+	return out
 
 
 static func _new_piece(project: AnimProject, slot: String, layer_id: String) -> Piece:
@@ -343,21 +473,30 @@ static func _smooth(polys: Array[PackedVector2Array], area: Rect2, size: Vector2
 # ---------- ligar ----------
 ## placed: parte -> {id, pivot (pixels da imagem), xf (transformação na folha)}.
 ## Põe cada peça no lugar e a prende à parte de cima mais próxima que exista.
+static func _up(k: String, has: Dictionary) -> String:
+	var up: String = BaseShape.part(k)[1]
+	while up != "" and not has.has(up):
+		up = BaseShape.part(up)[1]
+	if up == "": # sem quadril, as pernas vão para o tronco ou para o corpo inteiro
+		for c in ["corpo", "quadril", "tronco", "cabeca"]:
+			if has.has(c):
+				return c if c != k else ""
+	return up
+
+
 static func _link(project: AnimProject, placed: Dictionary) -> void:
 	var before := {}
 	for k in placed:
 		var p: Piece = project.pieces[placed[k]["id"]]
 		before[k] = [p.pos, p.scl]
 		p.parent_id = "" # solta tudo antes: a ordem antiga poderia formar um ciclo
-	for k in BaseShape.SLOTS: # masters primeiro
+	for k in BaseShape.all_parts(): # masters primeiro
 		if not placed.has(k):
 			continue
 		var p: Piece = project.pieces[placed[k]["id"]]
-		var up: String = BaseShape.SLOTS[k][1]
-		while up != "" and not placed.has(up):
-			up = BaseShape.SLOTS[up][1]
+		var up := _up(k, placed)
 		p.inherit_rotation = true
-		p.z = BaseShape.SLOTS[k][4]
+		p.z = BaseShape.part(k)[4]
 		p.pivot = placed[k]["pivot"]
 		p.slot = k
 		var xf: Transform2D = placed[k]["xf"]
@@ -491,51 +630,219 @@ static func shape_of(img: Image) -> Shape:
 	return s
 
 
-## Parte do corpo de cada desenho, na ordem da folha ("" = não reconhecido).
-## Os 8 mais compridos são braços (os 4 menores) e pernas; os outros três são
-## comparados com o tamanho que cabeça, tronco e quadril têm na base.
-static func classify(shapes: Array, f: Field) -> Array:
+## Parte do corpo de cada desenho, na ordem da folha ("" = não é parte do corpo
+## ou não reconhecido). Personagens têm quantidades diferentes de peças: testa
+## as divisões possíveis (braço e perna em 1 ou 2 partes, com ou sem mão e pé,
+## corpo inteiro ou separado) e fica com a que melhor combina com a base.
+## Pista principal: membros vêm em pares parecidos; cabeça, tronco e quadril são únicos.
+static func classify(shapes: Array, b: BaseShape, f: Field) -> Array:
+	const EXTRA_COST := 0.35 # desenho que sobra: cabelo, saia, acessório
 	var out := []
 	out.resize(shapes.size())
 	out.fill("")
-	if shapes.size() != 11 or shapes.has(null):
+	var ids := range(shapes.size()).filter(func(i): return shapes[i] != null)
+	if ids.size() < 5: # nem corpo e quatro membros
 		return out
-	var ids := range(11)
-	ids.sort_custom(func(a, c): return shapes[a].length / shapes[a].width > shapes[c].length / shapes[c].width)
-	var limbs := ids.slice(0, 8)
-	limbs.sort_custom(func(a, c): return shapes[a].area() < shapes[c].area())
-	for group in [[limbs.slice(0, 4), "b", "a"], [limbs.slice(4, 8), "c", "p"]]:
-		var g: Array = group[0]
-		g.sort_custom(func(a, c): return shapes[a].area() > shapes[c].area())
-		var up := g.slice(0, 2)
-		var low := g.slice(2, 4)
-		if shapes[g[1]].area() < shapes[g[2]].area() * 1.08: # iguais: vale a ordem da folha
-			g.sort()
-			up = [g[0], g[2]]
-			low = [g[1], g[3]]
-		up.sort()
-		low.sort()
-		out[up[0]] = group[1] + "e"
-		out[up[1]] = group[1] + "d"
-		out[low[0]] = group[2] + "e"
-		out[low[1]] = group[2] + "d"
-	var size := {}
-	var keys := BaseShape.SLOTS.keys()
-	for o in f.owner_of:
-		if o >= 0:
-			size[keys[o]] = size.get(keys[o], 0) + 1
-	var rest := ids.slice(8, 11)
+	var pairs := _pairs(shapes, ids)
+	var core_size := {}
+	for z in [["cabeca"], ["tronco"], ["quadril"], ["quadril", "tronco"], ["quadril", "tronco", "cabeca"]]:
+		core_size["+".join(z)] = _box(f, z)
 	var best := INF
-	for q in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]:
-		var logs := []
-		for i in 3:
-			logs.append(log(shapes[rest[q[i]]].area() / maxf(size.get(["cabeca", "tronco", "quadril"][i], 1), 1.0)))
-		var cost: float = logs.max() - logs.min() # mesma proporção nas três = combinação certa
-		if cost < best:
-			best = cost
-			for i in 3:
-				out[rest[q[i]]] = ["cabeca", "tronco", "quadril"][i]
+	for core in [["cabeca", "tronco", "quadril"], ["cabeca", "quadril+tronco"], ["quadril+tronco+cabeca"]]:
+		for arm in 4:
+			for leg in 4:
+				var limbs := _limb(b, f, ["b", "a", "h"], arm, 0.7) + _limb(b, f, ["c", "p", "f"], leg, 0.85)
+				var spare: int = ids.size() - limbs.size() * 2 - core.size()
+				if spare < 0 or pairs.size() < limbs.size():
+					continue
+				var two := pairs.slice(0, limbs.size())
+				var one := ids.duplicate()
+				var total := spare * EXTRA_COST
+				for q in two:
+					total += q[0]
+					one.erase(q[1])
+					one.erase(q[2])
+				var want: Array = core.map(func(z): return [{"quadril+tronco": "tronco", "quadril+tronco+cabeca": "corpo"}.get(z, z), core_size[z]])
+				var fit := _match(limbs, two.map(func(q): return (_size(shapes[q[1]]) + _size(shapes[q[2]])) * 0.5),
+					want, one.map(func(i): return _upright(shapes[i])))
+				if total + fit[0] < best:
+					best = total + fit[0]
+					out.fill("")
+					for j in limbs.size():
+						var q: Array = two[fit[1][j]]
+						out[mini(q[1], q[2])] = limbs[j][0] + "e"
+						out[maxi(q[1], q[2])] = limbs[j][0] + "d"
+					for j in want.size():
+						out[one[fit[2][j]]] = want[j][0]
+	_halves(out, shapes)
 	return out
+
+
+## Pares mais parecidos primeiro: [diferença, desenho, desenho].
+static func _pairs(shapes: Array, ids: Array) -> Array:
+	var all := []
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			var d := _size(shapes[ids[i]]) - _size(shapes[ids[j]])
+			all.append([d.length_squared() + pow(log(shapes[ids[i]].area() / shapes[ids[j]].area()), 2.0), ids[i], ids[j]])
+	all.sort_custom(func(x, y): return x[0] < y[0])
+	var used := {}
+	var out := []
+	for q in all:
+		if not used.has(q[1]) and not used.has(q[2]):
+			used[q[1]] = true
+			used[q[2]] = true
+			out.append(q)
+	return out
+
+
+## Medidas em logaritmo: a diferença vira proporção.
+static func _size(s: Shape) -> Vector2:
+	return Vector2(log(s.length), log(s.width))
+
+
+static func _upright(s: Shape) -> Vector2:
+	var r := Rect2(s.edge[0], Vector2.ZERO)
+	for v in s.edge:
+		r = r.expand(v)
+	return Vector2(log(maxf(r.size.y, 1.0)), log(maxf(r.size.x, 1.0)))
+
+
+static func _box(f: Field, zone: Array) -> Vector2:
+	var on := _mine(f, zone)
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for i in f.owner_of.size():
+		if f.owner_of[i] >= 0 and on[f.owner_of[i]] == 1.0:
+			lo = lo.min(Vector2(i % f.w, i / f.w))
+			hi = hi.max(Vector2(i % f.w, i / f.w))
+	return Vector2(log(maxf(hi.y - lo.y, 1.0) * f.cell), log(maxf(hi.x - lo.x, 1.0) * f.cell)) if hi.x >= 0.0 else Vector2.ZERO
+
+
+## Partes esperadas de um membro: [letra, (comprimento, largura)], pelas juntas.
+## how: bit 1 = em duas partes; bit 2 = mão ou pé separado.
+static func _limb(b: BaseShape, f: Field, c: Array, how: int, keep: float) -> Array:
+	var l1 := 0.0
+	var l2 := 0.0
+	var r1 := 0.0
+	var r2 := 0.0
+	for side in ["e", "d"]:
+		var u := bone(b, c[0] + side)
+		var d := bone(b, c[1] + side)
+		l1 += u[0].distance_to(u[1]) * 0.5
+		l2 += d[0].distance_to(d[1]) * 0.5
+		r1 += f.radius[c[0] + side] * 0.5
+		r2 += f.radius[c[1] + side] * 0.5
+	var out := []
+	var cut := keep if how & 2 else 1.0
+	if how & 1:
+		out.append([c[0], Vector2(log(l1 + r1), log(r1 * 2.0))])
+		out.append([c[1], Vector2(log(l2 * cut + r2), log(r2 * 2.0))])
+	else:
+		out.append([c[0], Vector2(log(l1 + l2 * cut + r1), log(maxf(r1, r2) * 2.0))])
+	if how & 2:
+		out.append([c[2], Vector2(log(l2 * (1.0 - keep) + r2), log(r2 * 2.0))])
+	return out
+
+
+## Melhor combinação, seja qual for a escala da folha: [custo, par de cada membro, desenho de cada parte única].
+static func _match(limbs: Array, pairs: Array, core: Array, single: Array) -> Array:
+	var best := [INF, [], []]
+	var top: float = pairs.map(func(v): return v.x).max() - limbs.map(func(q): return q[1].x).max()
+	for start: float in [top - 0.3, top, top + 0.3]:
+		var scale := start
+		for again in 3:
+			var total := 0.0
+			var off := []
+			var picks := []
+			for g in [[limbs, pairs, 2.0], [core, single, 1.0]]:
+				var cost := []
+				for q in g[0]:
+					var row := PackedFloat32Array()
+					for v in g[1]:
+						row.append((v - q[1] - Vector2(scale, scale)).length_squared() * g[2])
+					cost.append(row)
+				var pick := _assign(cost, g[1].size())
+				picks.append(pick)
+				for j in pick.size():
+					total += cost[j][pick[j]]
+					var d: Vector2 = g[1][pick[j]] - g[0][j][1]
+					off.append((d.x + d.y) * 0.5)
+			if total < best[0]:
+				best = [total, picks[0], picks[1]]
+			off.sort()
+			scale = off[off.size() / 2]
+	return best
+
+
+## Atribuição de menor custo (método húngaro): coluna de cada linha.
+static func _assign(cost: Array, m: int) -> PackedInt32Array:
+	var n := cost.size()
+	var u := PackedFloat64Array()
+	var v := PackedFloat64Array()
+	var by := PackedInt32Array()
+	var way := PackedInt32Array()
+	u.resize(n + 1)
+	v.resize(m + 1)
+	by.resize(m + 1)
+	way.resize(m + 1)
+	for i in range(1, n + 1):
+		by[0] = i
+		var j0 := 0
+		var low := PackedFloat64Array()
+		low.resize(m + 1)
+		low.fill(1e18)
+		var seen := PackedByteArray()
+		seen.resize(m + 1)
+		while true:
+			seen[j0] = 1
+			var row: PackedFloat32Array = cost[by[j0] - 1]
+			var i0 := by[j0]
+			var d := 1e18
+			var j1 := 0
+			for j in range(1, m + 1):
+				if seen[j] == 0:
+					var c := row[j - 1] - u[i0] - v[j]
+					if c < low[j]:
+						low[j] = c
+						way[j] = j0
+					if low[j] < d:
+						d = low[j]
+						j1 = j
+			if j1 == 0: # custo inválido (não é número): sem isto o laço não teria fim
+				return PackedInt32Array(range(n))
+			for j in m + 1:
+				if seen[j] == 1:
+					u[by[j]] += d
+					v[j] -= d
+				else:
+					low[j] -= d
+			j0 = j1
+			if by[j0] == 0:
+				break
+		while j0 != 0:
+			by[j0] = by[way[j0]]
+			j0 = way[j0]
+	var out := PackedInt32Array()
+	out.resize(n)
+	for j in range(1, m + 1):
+		if by[j] > 0:
+			out[by[j] - 1] = j - 1
+	return out
+
+
+## Se as duas metades do membro são iguais, só a ordem da folha diz qual é a de
+## cima: cima, baixo, cima, baixo.
+static func _halves(out: Array, shapes: Array) -> void:
+	for q in [["b", "a"], ["c", "p"]]:
+		var g := [out.find(q[0] + "e"), out.find(q[0] + "d"), out.find(q[1] + "e"), out.find(q[1] + "d")]
+		if g[0] < 0 or g[2] < 0:
+			continue
+		g.sort_custom(func(x, y): return shapes[x].area() > shapes[y].area())
+		if shapes[g[1]].area() < shapes[g[2]].area() * 1.08:
+			g.sort()
+			for i in 4:
+				out[g[i]] = q[i % 2] + ("e" if i < 2 else "d")
 
 
 # ---------- montar ----------
@@ -551,14 +858,16 @@ static func assemble(project: AnimProject, dir_name: String, b: BaseShape, parts
 			shapes[k] = s
 	if shapes.is_empty():
 		return {"error": "Nenhuma peça reconhecida. Escolha a parte do corpo de cada uma."}
+	var zones := _zones(f, shapes, same_scale)
+	var mine := {}
 	var fits := {}
 	for k in shapes:
-		fits[k] = _start(b, f, k, shapes[k])
+		mine[k] = _mine(f, zones[k])
+		fits[k] = _start(b, f, k, shapes[k], zones[k], shapes)
 	var cover := PackedInt32Array()
 	cover.resize(f.owner_of.size())
-	var keys := BaseShape.SLOTS.keys()
 	for k in fits:
-		_search(f, keys, k, shapes[k], fits[k], cover, true, 0.0, false)
+		_search(f, mine[k], shapes[k], fits[k], cover, true, 0.0, false)
 	var s0 := 0.0
 	if same_scale:
 		var all := fits.values().map(func(q): return q[2])
@@ -572,10 +881,15 @@ static func assemble(project: AnimProject, dir_name: String, b: BaseShape, parts
 		for k in fits:
 			_stamp(f, shapes[k], fits[k], cover, -1)
 			if turn == 0:
-				_search_wide(f, keys, k, shapes[k], fits[k], cover, s0, false)
+				_search_wide(f, mine[k], shapes[k], fits[k], cover, s0, false)
 			else:
-				_search(f, keys, k, shapes[k], fits[k], cover, false, s0, stretch)
+				_search(f, mine[k], shapes[k], fits[k], cover, false, s0, stretch)
 			_stamp(f, shapes[k], fits[k], cover, 1)
+	var rep := report(f, cover)
+	rep["final"] = not same_scale or (rep["inside"] > 0.98 and rep["filled"] > 0.91)
+	if not rep["final"]: # talvez alguma parte tenha sido confundida: não mexe nos desenhos
+		for k in fits:
+			fits[k][3] = 1.0
 	var joints := _joints_from_overlap(shapes, fits)
 	var placed := {}
 	for k in fits:
@@ -594,7 +908,7 @@ static func assemble(project: AnimProject, dir_name: String, b: BaseShape, parts
 		var over := 0.0
 		for v in shapes[k].edge:
 			over = maxf(over, -f.at(_place(shapes[k], q) * v))
-		if over > 0.7 and over < _max_trim(f): # sobra pequena: apara na linha da base
+		if rep["final"] and over > 0.7 and over < _max_trim(f): # sobra pequena: apara na linha da base
 			img = _trim(img, b, xf)
 			changed = true
 		if changed:
@@ -603,12 +917,11 @@ static func assemble(project: AnimProject, dir_name: String, b: BaseShape, parts
 				return {"error": "Falha ao gravar a imagem"}
 			p.image = rel
 			p.size = Vector2(img.get_size())
-		var at: Vector2 = joints.get(k, _pivot(b, k))
+		var at: Vector2 = joints.get(k, _pivot(b, k, zones[k]))
 		var pivot := (xf.affine_inverse() * at).clamp(Vector2.ZERO, Vector2(img.get_size()))
 		xf.origin = xf * pivot
 		placed[k] = {"id": p.id, "pivot": pivot, "xf": xf}
 	_link(project, placed)
-	var rep := report(f, cover)
 	rep["id"] = placed.values()[0]["id"]
 	rep["count"] = placed.size()
 	return rep
@@ -639,8 +952,8 @@ static func _trim(src: Image, b: BaseShape, xf: Transform2D) -> Image:
 static func _joints_from_overlap(shapes: Dictionary, fits: Dictionary) -> Dictionary:
 	var out := {}
 	for k in fits:
-		var up: String = BaseShape.SLOTS[k][1]
-		if up == "" or not fits.has(up):
+		var up := _up(k, fits)
+		if up == "":
 			continue
 		var master := _place(shapes[up], fits[up]) * (shapes[up] as Shape).edge
 		var xf := _place(shapes[k], fits[k])
@@ -666,17 +979,17 @@ static func _aspect(a: float) -> Vector2:
 	return Vector2(1.0 / sqrt(a), sqrt(a))
 
 
-static func _start(b: BaseShape, f: Field, slot: String, s: Shape) -> Array:
-	var e := bone(b, slot)
+static func _start(b: BaseShape, f: Field, slot: String, s: Shape, zone: Array, has: Dictionary) -> Array:
+	var e := _span(b, slot, zone, has)
 	var dir := (e[1] - e[0]).angle()
 	var rot := 0.0
 	var size := 1.0
-	if slot in ["cabeca", "tronco", "quadril"]: # desenhadas em pé
+	if slot in ["cabeca", "tronco", "quadril", "corpo"]: # desenhadas em pé
 		var n := 0
-		var me := BaseShape.SLOTS.keys().find(slot)
+		var on := _mine(f, zone)
 		var c := Vector2.ZERO
 		for i in f.owner_of.size():
-			if f.owner_of[i] == me:
+			if f.owner_of[i] >= 0 and on[f.owner_of[i]] == 1.0:
 				n += 1
 				c += Vector2(i % f.w, i / f.w)
 		size = sqrt(maxf(n, 1.0) * f.cell * f.cell / s.area())
@@ -687,11 +1000,18 @@ static func _start(b: BaseShape, f: Field, slot: String, s: Shape) -> Array:
 		if absf(rot) > PI / 4.0: # desenhada em outra direção: a ponta de cima é a junta
 			var down := s.axis if s.axis > 0.0 else s.axis + PI
 			rot = wrapf(dir - down, -PI, PI)
-		size = minf(f.radius[slot] * 2.0 / s.width, (e[0].distance_to(e[1]) + f.radius[slot] * 2.0) * 1.5 / s.length)
+		var rad := 0.0
+		for k in zone:
+			rad = maxf(rad, f.radius[k])
+		if BaseShape.EXTRA.has(slot): # mão ou pé: quase redondos, e o pé aponta para fora do osso
+			if slot[0] == "f":
+				rot = 0.0
+			return [(e[0] + e[1]) * 0.5, rot, rad * 2.0 / s.width, 1.0]
+		size = minf(rad * 2.0 / s.width, (e[0].distance_to(e[1]) + rad * 2.0) * 1.5 / s.length)
 	return [(e[0] + e[1]) * 0.5, rot, size, 1.0]
 
 
-static func _score(f: Field, me: int, twin: int, s: Shape, q: Array, cover: PackedInt32Array, first: bool, home: Array, s0: float) -> float:
+static func _score(f: Field, mine: PackedFloat32Array, s: Shape, q: Array, cover: PackedInt32Array, first: bool, home: Array, s0: float) -> float:
 	var xf := _place(s, q)
 	var each: float = s.each * q[2] * q[2]
 	var sum := 0.0
@@ -709,9 +1029,9 @@ static func _score(f: Field, me: int, twin: int, s: Shape, q: Array, cover: Pack
 		if own < 0:
 			continue
 		if first:
-			sum += 1.0 if own == me else (0.6 if own == twin else -0.15)
+			sum += mine[own] if mine[own] > 0.0 else -0.15
 		elif cover[i] == 0:
-			sum += 1.0 if own == me or own == twin else 0.75
+			sum += 1.0 if mine[own] > 0.0 else 0.75
 	var out := 0.0
 	for v in s.edge:
 		var d := f.at(xf * v)
@@ -727,24 +1047,22 @@ static func _score(f: Field, me: int, twin: int, s: Shape, q: Array, cover: Pack
 
 
 ## Tenta também a partir de pontos em volta, para não parar no primeiro encaixe razoável.
-static func _search_wide(f: Field, keys: Array, slot: String, s: Shape, q: Array, cover: PackedInt32Array, s0: float, stretch: bool) -> void:
+static func _search_wide(f: Field, mine: PackedFloat32Array, s: Shape, q: Array, cover: PackedInt32Array, s0: float, stretch: bool) -> void:
 	var from := q.duplicate()
 	var best := -INF
 	var d: float = s.width * q[2] * 0.15
 	for t: Vector2 in [Vector2.ZERO, Vector2(d, 0), Vector2(-d, 0), Vector2(0, d), Vector2(0, -d)]:
 		var c := from.duplicate()
 		c[0] += t
-		var v := _search(f, keys, slot, s, c, cover, false, s0, stretch)
+		var v := _search(f, mine, s, c, cover, false, s0, stretch)
 		if v > best + 0.0001:
 			best = v
 			for i in 4: q[i] = c[i]
 
 
-static func _search(f: Field, keys: Array, slot: String, s: Shape, q: Array, cover: PackedInt32Array, first: bool, s0: float, stretch: bool) -> float:
-	var me := keys.find(slot)
-	var twin := keys.find(f.twins.get(slot, ""))
+static func _search(f: Field, mine: PackedFloat32Array, s: Shape, q: Array, cover: PackedInt32Array, first: bool, s0: float, stretch: bool) -> float:
 	var home := q.duplicate()
-	var best := _score(f, me, twin, s, q, cover, first, home, s0)
+	var best := _score(f, mine, s, q, cover, first, home, s0)
 	var size0: float = q[2]
 	for step: float in ([0.1, 0.05, 0.025] if first else [0.04, 0.02, 0.01, 0.005]):
 		for again in 4:
@@ -759,7 +1077,7 @@ static func _search(f: Field, keys: Array, slot: String, s: Shape, q: Array, cov
 				var c := [q[0] + t[0], q[1] + t[1], q[2] * t[2], clampf(q[3] * t[3], 1.0 / STRETCH, STRETCH)]
 				if c[2] < size0 * 0.5 or c[2] > size0 * 2.0:
 					continue
-				var v := _score(f, me, twin, s, c, cover, first, home, s0)
+				var v := _score(f, mine, s, c, cover, first, home, s0)
 				if v > best + 0.0001:
 					best = v
 					for i in 4: q[i] = c[i]

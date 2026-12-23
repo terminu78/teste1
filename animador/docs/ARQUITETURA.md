@@ -75,7 +75,12 @@ Regra do projeto: peças, sprites e modelos novos ficam dentro da silhueta base.
 - `BaseShape` guarda contornos e 15 juntas. Contorno anti-horário é forma; horário é vão. A base é só guia: `Stage` não a desenha na exportação.
 - `BaseOps` lê a silhueta de uma imagem ou das peças da cena, estima as juntas e edita (puxar, somar, apagar).
 - `AutoRig.make` corta a silhueta nas travessias mais estreitas perto das juntas e cria ou atualiza 11 peças ligadas (`Piece.auto`). As chaves de animação são mantidas.
-- `AutoRig.split` separa uma folha de peças; `classify` só reconhece com as 11 partes; com outra quantidade a pessoa informa `Piece.slot`.
-- `AutoRig.assemble` procura posição, giro e tamanho que cobrem a base sem sair dela e apara sobras pequenas na linha. Imagens mudadas vão para arquivo novo, para o desfazer funcionar.
+- `AutoRig.split` separa uma folha de peças. `classify` testa as divisões possíveis (membros em 1 ou 2 partes, com ou sem mão e pé, corpo inteiro ou separado), com a pista de que membros vêm em pares. É um palpite: a pessoa corrige em `Piece.slot`, e `set_slot` troca as duas peças.
+- Além das 11 partes (`SLOTS`) há as extras (`EXTRA`: corpo inteiro, mãos, pés). Quando uma parte não existe, a vizinha ocupa a região dela (`_zones`).
+- `AutoRig.assemble` procura posição, giro e tamanho que cobrem a base sem sair dela e apara sobras pequenas na linha. Folha com encaixe ruim (`final` falso) não tem os desenhos alterados. Imagens mudadas vão para arquivo novo, para o desfazer funcionar.
 - O campo de distância (`Field`) é uma grade aproximada, usada na busca. Os testes medem a distância exata até o contorno.
 - Silhuetas prontas: `models/bases.json`.
+
+## Animações prontas em outras personagens
+
+`AnimApply` converte a animação da Nica chave por chave: tronco e cabeça giram o mesmo tanto, braços copiam a direção, pés vão ao ponto equivalente por cinemática inversa e o corpo é ajustado ao chão. Peças fora do corpo seguem o master. Não há cópias das animações por personagem: um modelo novo já funciona com todas. Se o movimento sair da folha, a personagem diminui.

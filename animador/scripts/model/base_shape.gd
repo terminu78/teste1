@@ -27,6 +27,30 @@ const SLOTS := {
 	"pd": ["Perna D", "cd", "knee_d", "foot_d", 2],
 }
 
+## Partes que nem toda personagem tem: ficam sobre as regiões das de cima.
+const EXTRA := {
+	"corpo": ["Corpo inteiro", "", "waist", "neck", 6],
+	"he": ["Mão E", "ae", "el_e", "hand_e", 12],
+	"hd": ["Mão D", "ad", "el_d", "hand_d", -1],
+	"fe": ["Pé E", "pe", "knee_e", "foot_e", 5],
+	"fd": ["Pé D", "pd", "knee_d", "foot_d", 3],
+}
+
+
+## Dados de qualquer parte, das 11 principais ou das extras.
+static func part(slot: String) -> Array:
+	return SLOTS[slot] if SLOTS.has(slot) else EXTRA[slot]
+
+
+static func is_part(slot: Variant) -> bool:
+	return slot is String and (SLOTS.has(slot) or EXTRA.has(slot))
+
+
+## Todas as partes, sempre com a de cima antes.
+static func all_parts() -> Array:
+	return ["corpo"] + SLOTS.keys() + ["he", "hd", "fe", "fd"]
+
+
 var polys: Array[PackedVector2Array] = []
 var joints := {}
 var color := Color(0.38, 0.38, 0.38)

@@ -47,16 +47,26 @@ static func from_pieces(project: AnimProject, dir_name: String) -> BaseShape:
 		return null
 	b.polys = all
 	b.joints = detect_joints(all)
-	for id in project.piece_order:
-		var p: Piece = project.pieces[id]
-		var s := AutoRig.slot_of(p)
-		if s != "" and s != "quadril" and pose.has(id):
-			b.joints[BaseShape.SLOTS[s][2]] = (pose[id] as Transform2D).origin
-			if BaseShape.SLOTS[s][3] in ["hand_e", "hand_d", "foot_e", "foot_d", "head"]:
-				var img := ProjectIO.load_image(dir_name, p.image)
-				var sh := AutoRig.shape_of(img) if img != null else null
-				if sh != null:
-					b.joints[BaseShape.SLOTS[s][3]] = _tip(sh, (pose[id] as Transform2D) * Transform2D(0.0, -p.pivot), (pose[id] as Transform2D).origin)
+	var parts := AutoRig.parts_of(project, project.piece_order)
+	var at := func(k): return (pose[parts[k]] as Transform2D).origin
+	var end := func(k):
+		var p: Piece = project.pieces[parts[k]]
+		var img := ProjectIO.load_image(dir_name, p.image)
+		var sh := AutoRig.shape_of(img) if img != null else null
+		return at.call(k) if sh == null else _tip(sh, (pose[p.id] as Transform2D) * Transform2D(0.0, -p.pivot), at.call(k))
+	if parts.has("tronco"):
+		b.joints["waist"] = at.call("tronco")
+	if parts.has("cabeca"):
+		b.joints["neck"] = at.call("cabeca")
+		b.joints["head"] = end.call("cabeca")
+	for q in [["b", "a", "h", "sh_", "el_", "hand_"], ["c", "p", "f", "hip_", "knee_", "foot_"]]:
+		for side in ["e", "d"]:
+			var has := [q[0], q[1], q[2]].map(func(c): return c + side).filter(func(k): return parts.has(k))
+			if has.is_empty() or has[0][0] == q[2]:
+				continue
+			b.joints[q[3] + side] = at.call(has[0])
+			b.joints[q[5] + side] = end.call(has[-1])
+			b.joints[q[4] + side] = at.call(q[1] + side) if has[0][0] == q[0] and parts.has(q[1] + side) else (b.joints[q[3] + side] + b.joints[q[5] + side]) * 0.5
 	return b
 
 

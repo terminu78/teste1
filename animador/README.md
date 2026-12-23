@@ -5,6 +5,7 @@ Animação por peças estilo Flash, offline. Projeto Godot independente (esta pa
     godot --headless --path . --import
     godot --headless --path . --script res://tests/run_tests.gd   # testes de lógica
     godot --headless --path . --script res://tests/ui_smoke.gd    # toques simulados na interface
+    godot --headless --path . --script res://tests/anim_tests.gd  # animações prontas em todas as personagens
     godot --headless --path . --script res://tests/physics_tests.gd   # física e camadas
     xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tests/export_tests.gd   # exportação (precisa de tela)
     node tests/video_test.js /caminho/do/ffmpeg   # codificador de GIF
@@ -27,6 +28,9 @@ a dureza. Laranja balança no Play, azul não deforma.
 Aba Base: a silhueta guia da personagem. Vem de uma imagem, das peças da cena ou de uma pronta, e a
 forma e as juntas são editáveis. A partir dela o app importa e monta uma folha de peças, encaixa as
 peças da cena ou cria 11 peças novas, já ligadas. A base nunca aparece na exportação.
+
+Animar personagem (aba Peças): aplica twerk, pulo, espacate, soco, queda ou arremesso em qualquer
+personagem ligada, com qualquer quantidade de peças, a partir do frame atual.
 
 Exportar: GIF, MP4 (os dois só na versão web), PNGs em .zip, folha de sprites ou o frame atual, com fundo transparente ou cor.
 Inclui a física ligada e o balanço das partes moles.
