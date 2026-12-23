@@ -45,3 +45,5 @@ Abra o arquivo no navegador.
 ### Pintura de pesos (aba Montagem → Carne)
 Com a carne vinculada, escolha o osso e pinte: **Somar**, **Subtrair**, **Definir valor** (peso exato) ou **Suavizar** (mistura com vizinhos; bom para cotovelos/joelhos). Cada ponto aceita até 4 ossos e os pesos sempre somam 1. Visualização do osso selecionado (mapa de calor) ou do osso dominante (cores). **Limpar/normalizar pesos** remove influências < 3 %; **Revincular** refaz o cálculo automático. Tudo com undo/redo.
 **Espelhar pesos:** copia os pesos de um lado para o outro em torno do centro da malha (ajustável por *Eixo*). Cada osso é trocado pelo osso espelhado, encontrado pela posição (ex.: braço E ↔ braço D); ossos centrais mapeiam para si mesmos. Use na pose base.
+
+**Espelhar ossos:** botão *Espelhar osso* (aba Montagem e ferramenta 🦴 do Editor de GIF) cria uma cópia espelhada do osso selecionado e de todos os filhos em torno do centro do palco/quadro. Nomes terminados em D/E são trocados (senão recebem “(esp.)”). No Editor de GIF as poses dos quadros-chave também são espelhadas; no Animador as keyframes existentes não são copiadas.

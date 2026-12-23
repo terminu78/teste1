@@ -1234,6 +1234,24 @@ function addBone(parent,x,y,rot,len,name){
  const l={id,name:name||('Osso '+seq),kind:'bone',parent:parent||null,visible:true,x,y,rot,sx:1,sy:1,op:1,w:len,h:14,px:0,py:.5,fill:'#ffcc44',text:'',size:32,src:'',phys:null,skin:null};
  if(L().length>=200)return null;proj.layers.push(l);return l;
 }
+const mirName=n=>/ D$/.test(n)?n.replace(/ D$/,' E'):/ E$/.test(n)?n.replace(/ E$/,' D'):n+' (esp.)';
+function mirrorBones(root){
+ const sub=[root],q=[root.id];
+ while(q.length){const id=q.shift();for(const b of L())if(b.kind==='bone'&&b.parent===id){sub.push(b);q.push(b.id)}}
+ if(L().length+sub.length>200){alert('Camadas demais.');return}
+ player.update(0);player.layout();
+ const o=player.idx.get(root.id)*6,M=player.M,wx=M[o+4],wy=M[o+5],ang=Math.atan2(M[o+1],M[o])*180/Math.PI,ax=proj.w/2;
+ let lx=2*ax-wx,ly=wy,lr=180-ang;
+ if(root.parent){const po=player.idx.get(root.parent)*6,P=Array.from(M.subarray(po,po+6)),iv=inv6(P),pa=Math.atan2(P[1],P[0])*180/Math.PI;
+  const x=iv[0]*(2*ax-wx)+iv[2]*wy+iv[4],y=iv[1]*(2*ax-wx)+iv[3]*wy+iv[5];lx=x;ly=y;lr=180-ang-pa}
+ const map=new Map();let first=null;
+ for(const b of sub){
+  const isRoot=b===root,par=isRoot?root.parent:map.get(b.parent).id;
+  const nb=addBone(par,isRoot?lx:b.x,isRoot?ly:-b.y,isRoot?lr:-b.rot,b.w,mirName(b.name));
+  if(!nb)return;nb.fill=b.fill;map.set(b.id,nb);first=first||nb;
+ }
+ ed.sel=first.id;rebuild();refreshAll();
+}
 function humanoid(){
  if(L().length+14>200){alert('Camadas demais para o esqueleto.');return}
  const cx=proj.w/2,hh=proj.h,k=hh/600;
@@ -1287,7 +1305,7 @@ function buildRig(){
  box.append(h('h4',{textContent:'Esqueleto (ossos)'}));
  box.append(h('div',{className:'row'},
   btn('+ Osso',()=>{const p=l?.kind==='bone'?l:null;const b=addBone(p?.id,p?p.w:proj.w/2,p?0:proj.h/2,p?0:-90,80,null);if(b){ed.sel=b.id;ed.showBones=true;rebuild();refreshAll()}}),
-  btn('Humanoide',humanoid),btn('Excluir osso',()=>{if(l?.kind==='bone')delLayer(l.id)})));
+  btn('Humanoide',humanoid),btn('Espelhar osso',()=>{if(l?.kind==='bone')mirrorBones(l);else alert('Selecione um osso.')}),btn('Excluir osso',()=>{if(l?.kind==='bone')delLayer(l.id)})));
  chk(box,'Mostrar ossos',ed,'showBones',()=>dirty=true);
  if(l?.kind==='bone')sld(box,'Comprimento',l,'w',5,600,1,()=>dirty=true);
  box.append(h('p',{className:'muted',textContent:'Arraste o osso para mover; arraste a PONTA para apontar (Shift = também muda o comprimento); Alt+arrastar gira. Filhos acompanham o pai. Com uma animação selecionada, cada pose vira keyframe.'}));
@@ -1942,6 +1960,27 @@ function boneUp(d){
  if(before!==after)g.hist.push({undo(){set(before)},redo(){set(after)}});
  gBuildStrip();gRender();
 }
+function gMirrorBones(){
+ const root=g.bones.find(b=>b.id===g.boneSel);if(!root){alert('Selecione um osso (modo Posar, clique nele).');return}
+ const sub=[root];for(let i=0;i<sub.length;i++)for(const b of g.bones)if(b.parent===sub[i].id)sub.push(b);
+ if(g.bones.length+sub.length>60){alert('Máximo de 60 ossos.');return}
+ const before=JSON.stringify(g.bones),pb=g.frames.map(f=>JSON.stringify(f.pose||null)),ax=g.w/2,map=new Map();
+ const mirV=(b,v,isRoot,pa)=>isRoot&&!b.parent?{x:2*ax-v.x,y:v.y,rot:180-v.rot}:isRoot?{x:0,y:0,rot:180-2*pa-v.rot}:{x:0,y:0,rot:-v.rot};
+ // posição no mundo da raiz (pose de repouso) para espelhar quando ela tem pai
+ const restAng=id=>{let a=0;for(let b=g.bones.find(q=>q.id===id);b;b=g.bones.find(q=>q.id===b.parent))a+=b.rest.rot;return a};
+ for(const b of sub){
+  const nid='k'+(++g.bseq),isR=b===root;map.set(b.id,nid);
+  let rest;
+  if(!isR)rest={x:0,y:0,rot:-b.rest.rot};
+  else if(!root.parent)rest={x:2*ax-b.rest.x,y:b.rest.y,rot:180-b.rest.rot};
+  else rest={x:0,y:0,rot:180-2*restAng(root.parent)-b.rest.rot};
+  g.bones.push({id:nid,name:mirName(b.name),parent:isR?root.parent:map.get(b.parent),len:b.len,rest});
+ }
+ g.frames.forEach((f,i)=>{if(!f.pose)return;const pa=root.parent?gFK(i).get(root.parent).ang:0;for(const b of sub){const v=f.pose[b.id];if(v)f.pose[map.get(b.id)]=mirV(b,v,b===root,pa)}});
+ g.boneSel=map.get(root.id);const after=JSON.stringify(g.bones),pa=g.frames.map(f=>JSON.stringify(f.pose||null));
+ const set=(j,ps)=>{g.bones=JSON.parse(j);g.frames.forEach((f,i)=>{const v=JSON.parse(ps[i]);v?f.pose=v:delete f.pose});gBuildStrip();gRender();gSide()};
+ g.hist.push({undo(){set(before,pb)},redo(){set(after,pa)}});gBuildStrip();gRender();gSide();
+}
 function gBoneSide(box){
  rowOf(box,'Modo',opts([['create','Criar ossos'],['pose','Posar (por quadro)']],g.boneMode,v=>{g.boneMode=v;gSide()}));
  gchk(box,'Mostrar ossos',g,'showBones',gRender);
@@ -1954,7 +1993,7 @@ function gBoneSide(box){
   btn('Limpar pose do quadro',()=>{const fr=gCur();if(!fr.pose)return;const b=JSON.stringify(fr.pose);delete fr.pose;g.hist.push({undo(){fr.pose=JSON.parse(b);gBuildStrip();gRender()},redo(){delete fr.pose;gBuildStrip();gRender()}});gBuildStrip();gRender()})));
  gchk(box,'Textura por quadro (cada quadro é sua própria malha)',g,'texPer');
  box.append(h('div',{className:'row'},btn('Quadro atual = textura',()=>{g.refFrame=gCur();alert('Quadro '+(g.cur+1)+' será a imagem presa ao esqueleto.')}),
-  btn('Excluir osso',()=>{
+  btn('Espelhar osso',gMirrorBones),btn('Excluir osso',()=>{
    if(!g.boneSel)return;const before=JSON.stringify(g.bones),del=new Set([g.boneSel]);
    for(let k=0;k<g.bones.length;k++)for(const b of g.bones)if(b.parent&&del.has(b.parent))del.add(b.id);
    g.bones=g.bones.filter(b=>!del.has(b.id));g.boneSel=null;const after=JSON.stringify(g.bones),set=j=>{g.bones=JSON.parse(j);gRender();gSide()};
