@@ -5,11 +5,14 @@ extends Node2D
 
 signal selection_changed(piece_id: String)
 signal edited
+signal edit_begin(label: String)  # início de um gesto de edição (para o desfazer)
+signal edit_end
 signal anchor_dragged(piece_id: String, new_pivot: Vector2)  # modo ÂNCORA
 signal cut_requested(piece_id: String, rect: Rect2i)          # modo CORTAR
 
 enum Mode { MOVE, ANCHOR, CUT }
 var mode := Mode.MOVE
+var input_rect := Rect2()  # área (coords. da tela) que aceita toques novos; vazio = tudo
 
 var project: AnimProject
 var clip: AnimClip
@@ -130,6 +133,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		kind = 3
 	else:
 		return
+	if kind == 1 and input_rect.size != Vector2.ZERO and not input_rect.has_point(event.position):
+		return # toque começou fora do palco (ex.: na linha do tempo)
 	rig.solve(project, clip, frame, _xf) # garante transformações atuais
 	match mode:
 		Mode.MOVE: _input_move(kind, pt)
@@ -148,11 +153,15 @@ func _input_move(kind: int, pt: Vector2) -> void:
 			selected = hit
 			selection_changed.emit(selected)
 		if hit != "":
+			if not _dragging:
+				edit_begin.emit("Mover peça")
 			_dragging = true
 			_drag_offset = (_xf[hit] as Transform2D).origin - pt
 		queue_redraw()
 	elif kind == 2:
-		_dragging = false
+		if _dragging:
+			_dragging = false
+			edit_end.emit()
 	elif kind == 3 and _dragging and selected != "":
 		move_selected_to(pt + _drag_offset)
 
@@ -161,9 +170,13 @@ func _input_anchor(kind: int, pt: Vector2) -> void:
 	if selected == "" or not _xf.has(selected):
 		return
 	if kind == 1:
+		if not _dragging:
+			edit_begin.emit("Mover âncora")
 		_dragging = true
 	elif kind == 2:
-		_dragging = false
+		if _dragging:
+			_dragging = false
+			edit_end.emit()
 	if _dragging and kind != 2:
 		anchor_dragged.emit(selected, _to_image(selected, pt))
 		queue_redraw()

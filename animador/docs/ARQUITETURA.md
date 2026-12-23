@@ -12,6 +12,8 @@
 | `scripts/model/` | `AnimProject`, `Piece` (master via `parent_id`, pivô/âncora), `Layer` (grupo de colisão) |
 | `scripts/anim/` | `Track` (keyframes em arrays empacotados + busca binária), `AnimClip`, `Rig` (hierarquia master/slave), `OnionSkin` |
 | `scripts/io/` | `ProjectIO` (salvar atômico, importar imagem reencodada), `FrameExporter` (PNG seq., spritesheet) |
+| `scripts/core/history.gd` | Desfazer/refazer por instantâneos (100 entradas / 64 MB), guarda imagens sobrescritas |
+| `scripts/anim/key_ops.gd`, `piece_ops.gd` | Edição de chaves, âncora e corte (sem UI, testadas) |
 | `scripts/ui/` | `Stage` (desenho + toque), `editor.gd` (barra mínima) |
 
 ## Desempenho
@@ -29,7 +31,7 @@
 
 ## Roadmap por fase
 1. **(feito) Núcleo**: modelo, keyframes, master/slave, camadas, onion skin, salvar/carregar, exportar frames/spritesheet, testes.
-2. **Peças** (importar imagem, editar âncora e cortar: feito): copiar/colar peça, reordenar camadas, timeline completa (arrastar chaves, copiar frames, curvas).
+2. **Peças** (importar imagem, editar âncora e cortar: feito): desfazer/refazer e linha do tempo (folha + curvas, mover/copiar/colar/apagar chaves, tipos de curva, inserir/remover frames): feito. Falta: copiar/colar peça, reordenar camadas, curvas Bézier.
 3. **Física liga/desliga**: por peça (`physics`), massa/atrito, passo fixo; colisão só entre camadas do mesmo `collision_group`; "gravar física em keyframes".
 4. **Malha**: deformar imagem inteira (grade de vértices), pesos, endurecer/amolecer (rigidez por vértice, molas).
 5. **Esqueleto**: ossos 2D, IK, vincular malha aos ossos.

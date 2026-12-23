@@ -23,6 +23,18 @@ static func create_default() -> AnimProject:
 	return p
 
 
+## Copia o conteúdo de `o` para este objeto (mantém as referências da UI).
+## O contador de ids nunca diminui: ids de peças desfeitas não são reutilizados.
+func assign(o: AnimProject) -> void:
+	name = o.name
+	canvas = o.canvas
+	layers = o.layers
+	pieces = o.pieces
+	piece_order = o.piece_order
+	clips = o.clips
+	_counter = maxi(_counter, o._counter)
+
+
 func new_id(prefix: String) -> String:
 	while true:
 		_counter += 1

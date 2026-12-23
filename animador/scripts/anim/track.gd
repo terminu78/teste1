@@ -3,7 +3,7 @@ extends RefCounted
 ## Curva de uma propriedade. Arrays empacotados + busca binária:
 ## amostrar um frame é O(log n) e não aloca memória.
 
-enum Interp { LINEAR, STEP, EASE }
+enum Interp { LINEAR, STEP, EASE, EASE_IN, EASE_OUT }
 
 var times := PackedInt32Array()
 var values := PackedFloat32Array()
@@ -59,6 +59,10 @@ func sample(frame: float, default: float) -> float:
 			return values[a]
 		Interp.EASE:
 			t = t * t * (3.0 - 2.0 * t)
+		Interp.EASE_IN:
+			t = t * t
+		Interp.EASE_OUT:
+			t = 1.0 - (1.0 - t) * (1.0 - t)
 	return lerpf(values[a], values[j], t)
 
 
@@ -88,5 +92,5 @@ static func from_dict(d: Variant) -> Track:
 		last = f
 		tr.times.append(f)
 		tr.values.append(clampf(float(v[i]), -Limits.MAX_COORD, Limits.MAX_COORD))
-		tr.modes.append(clampi(int(m[i]), 0, 2))
+		tr.modes.append(clampi(int(m[i]), 0, Interp.EASE_OUT))
 	return tr

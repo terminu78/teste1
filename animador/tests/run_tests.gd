@@ -21,6 +21,8 @@ func _init() -> void:
 	test_io()
 	test_import()
 	test_piece_ops()
+	test_key_ops()
+	test_history()
 	print("RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
 
@@ -221,3 +223,120 @@ func test_piece_ops() -> void:
 	check(t.has("id") and (p2.pieces[t["id"]] as Piece).size == Vector2(4, 6), "recorte aparado às bordas opacas")
 	var tp: Piece = p2.pieces[t["id"]]
 	check(_gpt(p2, p2.clips[0], "s", 0, Vector2(22, 23)).distance_to(_gpt(p2, p2.clips[0], tp.id, 0, tp.size * 0.5)) < 0.01, "aparado continua no lugar")
+
+
+func _clip_with_keys() -> Array:
+	var p := AnimProject.create_default()
+	var a := Piece.new(); a.id = "a"; a.pos = Vector2(5, 6)
+	var b := Piece.new(); b.id = "b"
+	p.add_piece(a); p.add_piece(b)
+	var c: AnimClip = p.clips[0]
+	c.length = 20
+	c.set_key("a", "x", 2, 10.0); c.set_key("a", "y", 2, 20.0); c.set_key("a", "x", 6, 30.0)
+	c.set_key("b", "x", 4, 1.0)
+	return [p, c]
+
+
+func test_key_ops() -> void:
+	var t := Track.new()
+	t.set_key(0, 0.0, Track.Interp.EASE_IN); t.set_key(10, 100.0)
+	check(is_equal_approx(t.sample(5, 0), 25.0), "ease in")
+	t.modes[0] = Track.Interp.EASE_OUT
+	check(is_equal_approx(t.sample(5, 0), 75.0), "ease out")
+	check(Track.from_dict({"t": [0], "v": [1], "m": [99]}).modes[0] == Track.Interp.EASE_OUT, "modo limitado")
+
+	var pc := _clip_with_keys()
+	var p: AnimProject = pc[0]
+	var c: AnimClip = pc[1]
+	check(KeyOps.move_keys(c, [["a", 2]], 3), "move chaves")
+	check(c.track("a", "x").has_key(5) and c.track("a", "y").has_key(5) and not c.track("a", "x").has_key(2), "todas as props moveram")
+	check(not KeyOps.move_keys(c, [["a", 5]], 100), "recusa sair do clipe")
+	check(c.track("a", "x").has_key(5), "nada mudou após recusa")
+	check(KeyOps.move_keys(c, [["a", 5]], 1) and c.track("a", "x").sample(6, 0) == 10.0, "substitui chave existente no destino")
+	check(c.track("a", "x").times.size() == 1, "chave substituída some")
+
+	pc = _clip_with_keys(); p = pc[0]; c = pc[1]
+	var cb := KeyOps.copy_keys(c, [["a", 2], ["b", 4]])
+	check(cb["items"].size() == 3, "copiou 3 valores")
+	check(KeyOps.paste_keys(p, c, cb, 10) == 3, "colou")
+	check(c.track("a", "x").has_key(10) and c.track("b", "x").has_key(12), "offsets relativos preservados")
+	check(KeyOps.paste_keys(p, c, cb, 19) == 2, "o que passa do fim é ignorado")
+	p.remove_piece("b")
+	check(KeyOps.paste_keys(p, c, cb, 0) == 2, "peça removida é ignorada")
+
+	pc = _clip_with_keys(); p = pc[0]; c = pc[1]
+	check(KeyOps.delete_keys(c, [["b", 4]]) == 1 and not c.tracks.has("b"), "apaga e limpa trilhas vazias")
+	check(KeyOps.set_mode(c, [["a", 2]], Track.Interp.STEP, "x") == 1 and c.track("a", "x").modes[0] == Track.Interp.STEP and c.track("a", "y").modes[0] == Track.Interp.LINEAR, "modo só da prop pedida")
+	check(KeyOps.set_mode(c, [["a", 2]], 77) == 0, "modo inválido")
+
+	pc = _clip_with_keys(); p = pc[0]; c = pc[1]
+	check(KeyOps.insert_frames(c, 3, 2) and c.length == 22 and c.track("a", "x").has_key(8) and c.track("a", "x").has_key(2), "inserir frames")
+	check(KeyOps.remove_frames(c, 3, 2) and c.length == 20 and c.track("a", "x").has_key(6), "remover frames")
+	check(KeyOps.remove_frames(c, 2, 2) and not c.track("a", "x").has_key(2) and c.track("a", "x").has_key(4), "remover apaga chaves internas")
+	check(not KeyOps.remove_frames(c, 0, 99) and not KeyOps.insert_frames(c, 0, Limits.MAX_FRAMES), "limites")
+
+	pc = _clip_with_keys(); p = pc[0]; c = pc[1]
+	check(KeyOps.key_pose(p, c, "b", 9) and c.track("b", "sx").sample(9, 0) == 1.0 and c.track("b", "x").has_key(9), "chave de pose")
+	check(c.track("b", "x").sample(9, 0) == 1.0, "pose usa valor interpolado")
+	check(KeyOps.move_key_value(c, "a", "x", 6, 8, -5.0) and c.track("a", "x").sample(8, 0) == -5.0 and not c.track("a", "x").has_key(6), "mover chave + valor")
+	check(not KeyOps.move_key_value(c, "a", "x", 99, 8, 1.0) and not KeyOps.move_key_value(c, "a", "x", 8, 8, NAN), "move_key_value recusa")
+
+
+func test_history() -> void:
+	var p := AnimProject.create_default()
+	var h := History.new("teste_unit")
+	var a := Piece.new(); a.id = "a"
+	h.begin(p, "Adicionar")
+	p.add_piece(a)
+	check(h.commit(p) and h.can_undo(), "commit")
+	h.begin(p, "Nada")
+	check(not h.commit(p), "edição sem mudança não gera entrada")
+	check(h.undo(p) == "Adicionar" and not p.pieces.has("a"), "desfaz adicionar")
+	check(h.can_redo() and h.redo(p) == "Adicionar" and p.pieces.has("a"), "refaz")
+	check(h.undo(p) == "Adicionar", "desfaz de novo")
+	var b := Piece.new(); b.id = "b"
+	h.begin(p, "Outra")
+	p.add_piece(b)
+	h.commit(p)
+	check(not h.can_redo(), "nova ação limpa o refazer")
+	check(h.undo(p) == "Outra" and h.undo(p) == "", "pilha esgotada")
+	# contador de ids nunca volta
+	var n1 := p.new_id("p")
+	h.begin(p, "x"); p.add_piece(_mk(n1)); h.commit(p)
+	h.undo(p)
+	check(p.new_id("p") != n1, "id desfeito não é reutilizado")
+	# limite de entradas
+	var h2 := History.new("teste_unit")
+	for i in History.MAX_ENTRIES + 20:
+		h2.begin(p, "e")
+		p.name = "n%d" % i
+		h2.commit(p)
+	var count := 0
+	while h2.undo(p) != "":
+		count += 1
+	check(count == History.MAX_ENTRIES, "limite de %d entradas (%d)" % [History.MAX_ENTRIES, count])
+	# corte + desfazer restaura a imagem do original
+	var p2 := AnimProject.create_default()
+	var s := Piece.new(); s.id = "s"; s.size = Vector2(20, 20); s.pivot = Vector2(10, 10); s.image = "images/hs.png"
+	p2.add_piece(s)
+	var im := Image.create(20, 20, false, Image.FORMAT_RGBA8); im.fill(Color.RED)
+	ProjectIO.save_image("teste_unit", "images/hs.png", im)
+	var h3 := History.new("teste_unit")
+	h3.begin(p2, "Cortar", ["images/hs.png"])
+	var res := PieceOps.cut(p2, "teste_unit", "s", Rect2i(0, 0, 10, 10), true)
+	h3.commit(p2)
+	check(res.has("id") and ProjectIO.load_image("teste_unit", "images/hs.png").get_pixel(2, 2).a == 0.0, "corte aplicado")
+	check(h3.undo(p2) == "Cortar" and p2.pieces.size() == 1, "desfaz corte (peça)")
+	check(ProjectIO.load_image("teste_unit", "images/hs.png").get_pixel(2, 2).a == 1.0, "desfaz corte (imagem restaurada)")
+	check(h3.redo(p2) == "Cortar" and p2.pieces.size() == 2 and ProjectIO.load_image("teste_unit", "images/hs.png").get_pixel(2, 2).a == 0.0, "refaz corte (imagem recortada de novo)")
+	check(ProjectIO.load_texture("teste_unit", (p2.pieces[res["id"]] as Piece).image) != null, "imagem do recorte ainda existe")
+	# limpeza de sobras
+	ProjectIO.save_image("teste_unit", "images/sobra.png", im)
+	check(ProjectIO.cleanup_orphans(p2, "teste_unit") >= 1 and ProjectIO.load_image("teste_unit", "images/sobra.png") == null, "remove imagens órfãs")
+	check(ProjectIO.load_image("teste_unit", "images/hs.png") != null, "mantém imagens em uso")
+
+
+func _mk(id: String) -> Piece:
+	var x := Piece.new()
+	x.id = id
+	return x

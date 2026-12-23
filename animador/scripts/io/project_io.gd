@@ -100,3 +100,37 @@ static func _read_limited(path: String, max_bytes: int) -> PackedByteArray:
 	var b := f.get_buffer(f.get_length())
 	f.close()
 	return b
+
+
+## Bytes de uma imagem do projeto (para o histórico de desfazer). Vazio se não existir.
+static func read_bytes(dir_name: String, rel: String) -> PackedByteArray:
+	if rel.is_empty() or not Limits.valid_image_path(rel):
+		return PackedByteArray()
+	return _read_limited(project_dir(dir_name) + "/" + rel, Limits.MAX_IMAGE_FILE_BYTES)
+
+
+static func write_bytes(dir_name: String, rel: String, bytes: PackedByteArray) -> Error:
+	if rel.is_empty() or not Limits.valid_image_path(rel) or bytes.size() > Limits.MAX_IMAGE_FILE_BYTES:
+		return ERR_INVALID_PARAMETER
+	DirAccess.make_dir_recursive_absolute(project_dir(dir_name) + "/images")
+	var f := FileAccess.open(project_dir(dir_name) + "/" + rel, FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	f.store_buffer(bytes)
+	f.close()
+	return OK
+
+
+## Apaga imagens que nenhuma peça usa (sobras de desfazer). Chamar só ao abrir o projeto.
+static func cleanup_orphans(project: AnimProject, dir_name: String) -> int:
+	var used := {}
+	for id in project.pieces:
+		used[(project.pieces[id] as Piece).image.trim_prefix("images/")] = true
+	var d := DirAccess.open(project_dir(dir_name) + "/images")
+	if d == null:
+		return 0
+	var n := 0
+	for f in d.get_files():
+		if f.get_extension() == "png" and not used.has(f) and d.remove(f) == OK:
+			n += 1
+	return n
