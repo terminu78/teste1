@@ -54,16 +54,25 @@ func sample(frame: float, default: float) -> float:
 	var a := j - 1
 	var t0 := float(times[a])
 	var t := (frame - t0) / (float(times[j]) - t0)
-	match modes[a]:
+	return lerpf(values[a], values[j], ease_value(modes[a], t))
+
+
+static func ease_value(mode: int, t: float) -> float:
+	match mode:
 		Interp.STEP:
-			return values[a]
+			return 0.0
 		Interp.EASE:
-			t = t * t * (3.0 - 2.0 * t)
+			return t * t * (3.0 - 2.0 * t)
 		Interp.EASE_IN:
-			t = t * t
+			return t * t
 		Interp.EASE_OUT:
-			t = 1.0 - (1.0 - t) * (1.0 - t)
-	return lerpf(values[a], values[j], t)
+			return 1.0 - (1.0 - t) * (1.0 - t)
+	return t
+
+
+## Conteúdo da chave de índice i (DeformTrack devolve a forma).
+func key_value(i: int) -> Variant:
+	return values[i]
 
 
 func to_dict() -> Dictionary:

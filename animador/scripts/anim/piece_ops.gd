@@ -28,6 +28,8 @@ static func _compensate_clip(clip: AnimClip, p: Piece, delta: Vector2, old_pos: 
 	var tr: Dictionary = clip.tracks[p.id]
 	var frames := {}
 	for prop in tr:
+		if prop == "m":
+			continue # a forma é relativa à imagem, não à âncora
 		for f in (tr[prop] as Track).times:
 			frames[f] = true
 	var updates := []  # calcula tudo antes de gravar: amostrar após alterar distorceria

@@ -36,8 +36,14 @@
 1. **(feito) Núcleo**: modelo, keyframes, master/slave, camadas, onion skin, salvar/carregar, exportar frames/spritesheet, testes.
 2. **Peças** (importar imagem, editar âncora e cortar: feito): desfazer/refazer e linha do tempo (folha + curvas, mover/copiar/colar/apagar chaves, tipos de curva, inserir/remover frames): feito. Falta: copiar/colar peça, curvas Bézier.
 3. **(feito) Camadas e física**: painel de camadas; física por peça (presa/solta/firmeza), colisão por `collision_group`, prévia ao vivo e gravação em chaves. Limites: colisor é o retângulo da peça; escala animada não muda o colisor de peça com física. Falta: colisor pelo contorno da imagem, massa por peça.
-4. **Malha**: deformar imagem inteira (grade de vértices), pesos, endurecer/amolecer (rigidez por vértice, molas).
+4. **Malha** (feito): grade por peça (`PieceMesh`), dureza por vértice, formas animadas (`DeformTrack`, prop `m`) e balanço das partes moles na reprodução (`SwaySim`).
+   O balanço é só visual: não vira chave e ainda não entra na exportação de frames nem em "Gravar física". Cortar uma peça cria a nova peça sem malha.
 5. **Esqueleto**: ossos 2D, IK, vincular malha aos ossos.
 6. **Pintura**: pincel, lápis, borracha, conta-gotas, preenchimento, recorte, copiar/colar, grade, modo pixel art (zoom inteiro, paleta, espelho).
 7. **Exportação**: GIF, MP4 (plugin), spritesheet+JSON, vários tamanhos.
 8. **Polimento**: desfazer/refazer (comandos), perfis de desempenho, testes em aparelhos, loja.
+
+## Modelos prontos
+
+`models/models.json` descreve cada modelo (peças, master, âncora, posição, ordem) e `models/<id>/*.png` guarda as imagens.
+`ModelLibrary.add` copia as imagens para o projeto, então apagar ou atualizar um modelo do app não altera projetos salvos.

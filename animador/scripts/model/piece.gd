@@ -19,17 +19,21 @@ var visible := true
 var inherit_rotation := true
 var physics := false       # física liga/desliga por peça
 var loose := false         # true = solta do master; false = presa a ele pela âncora
+var mesh: PieceMesh = null # malha de deformação (null = imagem rígida)
 var stiffness := 0.0       # 0 = mole (boneco de pano) ... 1 = dura (segue a animação)
 
 
 func to_dict() -> Dictionary:
-	return {
+	var d := {
 		"id": id, "name": name, "layer": layer_id, "parent": parent_id, "image": image,
 		"size": [size.x, size.y], "pos": [pos.x, pos.y], "rot": rot, "scl": [scl.x, scl.y],
 		"pivot": [pivot.x, pivot.y], "z": z, "visible": visible,
 		"inh_rot": inherit_rotation, "physics": physics,
 		"loose": loose, "stiff": stiffness,
 	}
+	if mesh != null:
+		d["mesh"] = mesh.to_dict()
+	return d
 
 
 static func from_dict(d: Variant) -> Piece:
@@ -55,5 +59,9 @@ static func from_dict(d: Variant) -> Piece:
 	p.inherit_rotation = d.get("inh_rot", true) == true
 	p.physics = d.get("physics", false) == true
 	p.loose = d.get("loose", false) == true
+	if d.has("mesh"):
+		p.mesh = PieceMesh.from_dict(d["mesh"])
+		if p.mesh == null:
+			return null
 	p.stiffness = Limits.num(d.get("stiff"), 0.0, 0.0, 1.0)
 	return p

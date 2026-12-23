@@ -23,7 +23,7 @@ static func _collect(clip: AnimClip, cells: Array, prop := "") -> Array:
 			var id := "%s/%s/%d" % [c[0], pr, c[1]]
 			if i < t.times.size() and t.times[i] == c[1] and not seen.has(id):
 				seen[id] = true
-				out.append({"pid": c[0], "prop": pr, "frame": c[1], "value": t.values[i], "mode": t.modes[i]})
+				out.append({"pid": c[0], "prop": pr, "frame": c[1], "value": t.key_value(i), "mode": t.modes[i]})
 	return out
 
 
@@ -92,6 +92,10 @@ static func copy_keys(clip: AnimClip, cells: Array, prop := "") -> Dictionary:
 static func paste_keys(project: AnimProject, clip: AnimClip, clipboard: Dictionary, at: int) -> int:
 	var n := 0
 	for it in clipboard.get("items", []):
+		if it["prop"] == "m" and project.pieces.has(it["pid"]):
+			var mesh := (project.pieces[it["pid"]] as Piece).mesh
+			if mesh == null or mesh.count() != it["value"].size():
+				continue # a malha mudou desde a cópia
 		if project.pieces.has(it["pid"]) and clip.set_key(it["pid"], it["prop"], at + it["dt"], it["value"], it["mode"]):
 			n += 1
 	return n
@@ -154,4 +158,7 @@ static func key_pose(project: AnimProject, clip: AnimClip, pid: String, frame: i
 		vals[prop] = rest[prop] if t == null else t.sample(float(frame), rest[prop])
 	for prop in AnimClip.PROPS:
 		clip.set_key(pid, prop, frame, vals[prop])
+	var shape := MeshOps.shape_at(clip, pid, frame)
+	if not shape.is_empty():
+		clip.set_key(pid, "m", frame, shape)
 	return true

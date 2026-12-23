@@ -105,6 +105,65 @@ func _panels_and_physics(ed: Control) -> void:
 	check(JSON.stringify(proj.to_dict()) == before and not ed.is_processing(), "cancelar não altera nada")
 
 
+## Projeto sem o contador de ids, que nunca diminui (nem ao desfazer).
+func _content(proj: AnimProject) -> String:
+	var d := proj.to_dict()
+	d.erase("counter")
+	return JSON.stringify(d)
+
+
+## Biblioteca de modelos e malha, com toques reais.
+func _models_and_mesh(ed: Control) -> void:
+	var proj: AnimProject = ed.project
+	var st: Stage = ed.stage
+	var n := proj.pieces.size()
+	var before := _content(proj)
+	ed.open_models()
+	await process_frame
+	check(ed._models_box != null, "tela de modelos abre")
+	ed.add_model("azul_d")
+	check(ed._models_box == null and proj.pieces.size() == n + 11, "modelo entra com 11 peças")
+	ed._undo()
+	check(_content(proj) == before, "um desfazer tira o modelo inteiro")
+	ed._redo()
+	check(proj.pieces.size() == n + 11, "refazer devolve o modelo")
+	ed.add_model("azul_lado")
+	var id: String = st.selected
+	ed._fit_stage()
+	ed._set_frame(5)
+	ed.panel.pick_tool(Stage.Mode.DEFORM)
+	check(st.mode == Stage.Mode.DEFORM and proj.pieces[id].mesh != null, "ferramenta liga a malha")
+	await process_frame
+	var at: Vector2 = st.get_global_transform() * (st._xf[id] as Transform2D).origin
+	var undo_n: int = ed.history._undo.size()
+	await _mouse(at, 1)
+	await _mouse(at + Vector2(15, 5), 3)
+	await _mouse(at + Vector2(30, 10), 3)
+	await _mouse(at + Vector2(30, 10), 2)
+	var t := proj.clips[0].track(id, "m") as DeformTrack
+	check(t != null and t.has_key(5) and ed.history._undo.size() == undo_n + 1, "arrasto real deforma e vira uma entrada")
+	check(not proj.clips[0].tracks[id].has("x"), "deformar não move a peça")
+	ed.panel.pick_tool(Stage.Mode.SOFTEN)
+	for k in 3:
+		await _mouse(at, 1)
+		await _mouse(at, 2)
+	check(proj.pieces[id].mesh.has_soft(), "amolecer pinta a malha")
+	ed._toggle_play()
+	for k in 20:
+		await process_frame
+	check(st.sway.points.has(id), "partes moles simuladas no play")
+	ed._toggle_play()
+	check(st.sway.points.is_empty(), "parar limpa o balanço")
+	ed._set_frame(5)
+	ed._reset_shape()
+	t = proj.clips[0].track(id, "m")
+	check(t.shapes[0][0] == Vector2.ZERO and t.shapes[0].count(Vector2.ZERO) == t.shapes[0].size(), "zerar forma")
+	ed.panel.pick_tool(Stage.Mode.MOVE)
+	while ed.history.can_undo() and _content(proj) != before:
+		ed._undo()
+	check(_content(proj) == before, "desfaz tudo da malha")
+
+
 func _init() -> void:
 	var ed: Control = load("res://scripts/ui/editor.gd").new()
 	ed.size = Vector2(1000, 700)
@@ -213,5 +272,6 @@ func _init() -> void:
 
 	await _real_input(ed)
 	await _panels_and_physics(ed)
+	await _models_and_mesh(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)

@@ -225,6 +225,12 @@ static func from_dict(d: Variant) -> Dictionary:
 		var c := AnimClip.from_dict(x)
 		if c == null:
 			return {"project": null, "error": "Animação inválida"}
+		for pid in c.tracks:
+			if c.tracks[pid].has("m"):
+				var mesh: PieceMesh = pr.pieces[pid].mesh if pr.pieces.has(pid) else null
+				for sh in (c.tracks[pid]["m"] as DeformTrack).shapes:
+					if mesh == null or sh.size() != mesh.count():
+						return {"project": null, "error": "Malha inválida"}
 		pr.clips.append(c)
 	if pr.clips.is_empty():
 		pr.clips.append(AnimClip.new())

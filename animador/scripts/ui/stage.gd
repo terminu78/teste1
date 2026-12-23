@@ -10,7 +10,7 @@ signal edit_end
 signal anchor_dragged(piece_id: String, new_pivot: Vector2)  # modo ÂNCORA
 signal cut_requested(piece_id: String, rect: Rect2i)          # modo CORTAR
 
-enum Mode { MOVE, ANCHOR, CUT }
+enum Mode { MOVE, ANCHOR, CUT, DEFORM, SOFTEN, HARDEN }
 var mode := Mode.MOVE
 var input_rect := Rect2()  # área (coords. da tela) que aceita toques novos; vazio = tudo
 
@@ -36,6 +36,12 @@ var _drag_offset := Vector2.ZERO
 var _cut_a := Vector2.ZERO  # coordenadas da imagem da peça selecionada
 var _cut_b := Vector2.ZERO
 var _cutting := false
+var brush := 0.25          # raio do pincel da malha, fração do lado maior da peça
+var sway := SwaySim.new()  # balanço das partes moles, só durante a reprodução
+var _brush_at := Vector2.ZERO  # coordenadas da imagem
+var _grab := PackedFloat32Array()
+var _grab_shape := PackedVector2Array()
+var _grab_from := Vector2.ZERO
 
 
 func setup(p: AnimProject, c: AnimClip, dname: String) -> String:
@@ -64,7 +70,7 @@ func set_frame(f: float) -> void:
 func _draw() -> void:
 	if project == null:
 		return
-	draw_rect(Rect2(Vector2.ZERO, Vector2(project.canvas)), Color(0.16, 0.16, 0.2), true)
+	draw_rect(Rect2(Vector2.ZERO, Vector2(project.canvas)), Color(0.86, 0.87, 0.9), true)
 	if not sim_pose.is_empty():
 		_xf = sim_pose.duplicate()
 		_draw_all(Color.WHITE)
@@ -72,7 +78,7 @@ func _draw() -> void:
 	if onion_on:
 		for g in OnionSkin.ghosts(int(frame), onion_before, onion_after, clip.length, clip.loop):
 			rig.solve(project, clip, g["frame"], _xf)
-			_draw_all(Color(g["tint"], g["alpha"]))
+			_draw_all(Color(g["tint"], g["alpha"]), g["frame"])
 	rig.solve(project, clip, frame, _xf)
 	_draw_all(Color.WHITE)
 	if selected != "" and _xf.has(selected):
@@ -84,10 +90,37 @@ func _draw() -> void:
 			var cr := Rect2(_cut_a - p.pivot, _cut_b - _cut_a).abs()
 			draw_rect(cr, Color(0.2, 0.7, 1, 0.25), true)
 			draw_rect(cr, Color(0.2, 0.7, 1), false, 2.0)
+		if mode >= Mode.DEFORM and p.mesh != null:
+			_draw_mesh_overlay(p)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-func _draw_all(tint: Color) -> void:
+## Grade e durezas: laranja = mole, cinza = normal, azul = duro.
+func _draw_mesh_overlay(p: Piece) -> void:
+	var pts := p.mesh.points(p.size, p.pivot, MeshOps.shape_at(clip, p.id, frame))
+	var px := 1.0 / maxf(((_xf[p.id] as Transform2D).x * scale.x).length(), 0.0001) # 1 unidade de tela
+	var lines := PackedVector2Array()
+	var w := p.mesh.cols + 1
+	for i in pts.size():
+		if i % w < w - 1:
+			lines.append_array([pts[i], pts[i + 1]])
+		if i + w < pts.size():
+			lines.append_array([pts[i], pts[i + w]])
+	draw_multiline(lines, Color(1, 1, 1, 0.35), px)
+	for i in pts.size():
+		var h := p.mesh.hard[i] / 255.0
+		var c := Color(1, 0.5, 0.1).lerp(Color(0.75, 0.75, 0.75), h * 2.0) if h < 0.5 else Color(0.75, 0.75, 0.75).lerp(Color(0.2, 0.5, 1), h * 2.0 - 1.0)
+		draw_circle(pts[i], 4.0 * px, c)
+	if _dragging:
+		draw_arc(_brush_at - p.pivot, brush_radius(p), 0.0, TAU, 40, Color(1, 0.9, 0.2), 2.0 * px)
+
+
+func brush_radius(p: Piece) -> float:
+	return brush * maxf(p.size.x, p.size.y)
+
+
+func _draw_all(tint: Color, at := -1.0) -> void:
+	var f := at if at >= 0.0 else frame
 	for id in _order:
 		if not _xf.has(id):
 			continue
@@ -95,7 +128,17 @@ func _draw_all(tint: Color) -> void:
 		draw_set_transform_matrix(_xf[id])
 		var r := Rect2(-p.pivot, p.size)
 		var tex: Texture2D = _tex.get(p.image)
-		if tex != null:
+		if p.mesh != null:
+			var pts: PackedVector2Array
+			if at < 0.0 and sway.points.has(id):
+				pts = sway.points[id]
+			else:
+				pts = p.mesh.points(p.size, p.pivot, MeshOps.shape_at(clip, id, f))
+			var col := tint if tex != null else Color.from_hsv(_hue(id), 0.55, 0.9) * tint
+			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), p.mesh.indices, pts,
+				PackedColorArray([col]), p.mesh.uvs, PackedInt32Array(), PackedFloat32Array(),
+				tex.get_rid() if tex != null else RID())
+		elif tex != null:
 			draw_texture_rect(tex, r, false, tint)
 		else:
 			draw_rect(r, Color.from_hsv(_hue(id), 0.55, 0.9) * tint, true)
@@ -139,6 +182,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Mode.MOVE: _input_move(kind, pt)
 		Mode.ANCHOR: _input_anchor(kind, pt)
 		Mode.CUT: _input_cut(kind, pt)
+		_: _input_mesh(kind, pt)
 
 
 func _to_image(id: String, pt: Vector2) -> Vector2:
@@ -196,6 +240,43 @@ func _input_cut(kind: int, pt: Vector2) -> void:
 		_cutting = false
 		var r := Rect2(_cut_a, _cut_b - _cut_a).abs()
 		cut_requested.emit(selected, Rect2i(Vector2i(r.position.round()), Vector2i(r.size.round())))
+	queue_redraw()
+
+
+func _input_mesh(kind: int, pt: Vector2) -> void:
+	if kind == 1 and (selected == "" or project.pieces[selected].mesh == null):
+		var hit := pick(pt) # ainda sem malha: o toque escolhe a peça
+		if hit != "" and hit != selected:
+			selected = hit
+			selection_changed.emit(hit)
+		return
+	if selected == "" or not _xf.has(selected) or project.is_piece_locked(selected):
+		return
+	var p: Piece = project.pieces[selected]
+	if p.mesh == null or absf((_xf[selected] as Transform2D).determinant()) < 0.000001:
+		return
+	var ip := _to_image(selected, pt)
+	if kind == 1 and not _dragging:
+		edit_begin.emit(["Deformar", "Amolecer", "Endurecer"][mode - Mode.DEFORM])
+		_dragging = true
+		_grab_from = ip
+		_grab_shape = MeshOps.shape_at(clip, selected, int(frame)).duplicate()
+		_grab = MeshOps.grab(p, _grab_shape, ip, brush_radius(p))
+	elif kind == 2 and _dragging:
+		_dragging = false
+		edit_end.emit()
+		queue_redraw()
+		return
+	if not _dragging:
+		return
+	if mode == Mode.DEFORM:
+		_brush_at = ip
+		if ip != _grab_from:
+			clip.set_key(selected, "m", int(frame), MeshOps.dragged(_grab_shape, _grab, ip - _grab_from))
+			edited.emit()
+	elif kind == 1 or ip.distance_to(_brush_at) > brush_radius(p) * 0.08: # por distância, não por evento
+		_brush_at = ip
+		MeshOps.paint(p, _grab_shape, ip, brush_radius(p), -36.0 if mode == Mode.SOFTEN else 36.0)
 	queue_redraw()
 
 

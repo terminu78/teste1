@@ -6,6 +6,8 @@ extends TabContainer
 
 signal structure_changed
 signal bake_requested
+signal tool_requested(mode: int)
+signal brush_changed(value: float)
 
 const BOUND_NAMES := ["Limites: nenhum", "Limites: chão", "Limites: caixa"]
 const KIND_NAMES := ["Peça: sem física", "Peça: presa ao master", "Peça: solta"]
@@ -25,6 +27,8 @@ var _enabled: Button
 var _bounds: Button
 var _kind: Button
 var _sliders := {}
+var _mesh: Button
+var _tools := {}
 var _loading := false
 var _dragging := false
 
@@ -37,6 +41,7 @@ func setup(p: AnimProject, edit_fn: Callable, begin_fn: Callable, end_fn: Callab
 	custom_minimum_size.x = 400
 	_build_layers()
 	_build_physics()
+	_build_mesh()
 	refresh()
 
 
@@ -102,6 +107,34 @@ func _build_physics() -> void:
 	_button(box, "Gravar física em chaves", func(): bake_requested.emit())
 
 
+func _build_mesh() -> void:
+	var box := _page("Malha")
+	_mesh = _button(box, "", cycle_mesh)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	box.add_child(grid)
+	for t in [[Stage.Mode.MOVE, "Mover peça"], [Stage.Mode.DEFORM, "Deformar"], [Stage.Mode.SOFTEN, "Amolecer"], [Stage.Mode.HARDEN, "Endurecer"]]:
+		var m: int = t[0]
+		_tools[m] = _button(grid, t[1], func(): pick_tool(m))
+	var l := Label.new()
+	l.text = "Tamanho do pincel"
+	box.add_child(l)
+	var s := HSlider.new()
+	s.min_value = 0.05
+	s.max_value = 0.7
+	s.step = 0.01
+	s.value = 0.25
+	s.custom_minimum_size.y = 44
+	s.value_changed.connect(func(v): brush_changed.emit(v))
+	box.add_child(s)
+	_button(box, "Zerar forma neste frame", reset_shape)
+	_slider(box, "sway", "Balanço das partes moles", 0, 2, 0.05)
+	var tip := Label.new()
+	tip.text = "Laranja: mole, balança no Play. Azul: duro, não deforma."
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(tip)
+
+
 func _slider(box: Node, key: String, title: String, lo: float, hi: float, step: float) -> void:
 	var l := Label.new()
 	box.add_child(l)
@@ -155,9 +188,11 @@ func refresh() -> void:
 	var ph := project.physics
 	_enabled.text = "Física: LIGADA" if ph.enabled else "Física: desligada"
 	_bounds.text = BOUND_NAMES[ph.bounds]
-	for key in ["gravity", "bounce", "friction"]:
+	for key in ["gravity", "bounce", "friction", "sway"]:
 		_sliders[key][0].value = ph.get(key)
 		_slider_text(key, ph.get(key))
+	_mesh.disabled = p == null
+	_mesh.text = "Selecione uma peça" if p == null else ("Malha: desligada" if p.mesh == null else "Malha: %d x %d" % [p.mesh.cols, p.mesh.rows])
 	_kind.disabled = p == null
 	_kind.text = "Selecione uma peça" if p == null else KIND_NAMES[_kind_of(p)]
 	var s: HSlider = _sliders["stiffness"][0]
@@ -216,6 +251,44 @@ func _rename() -> void:
 	var n := Limits.clean_name(_name.text, l.name if l else "Camada")
 	if l != null and n != l.name:
 		_change("Renomear camada", func(): l.name = n)
+
+
+const MESH_CELLS := [8, 16, 24]
+
+
+## Desligada -> grossa -> média -> fina -> desligada.
+func cycle_mesh() -> void:
+	var p: Piece = project.pieces.get(piece_id)
+	if p == null:
+		return
+	var i := -1 if p.mesh == null else MESH_CELLS.find(maxi(p.mesh.cols, p.mesh.rows))
+	var id := piece_id
+	_change("Malha", func():
+		if i + 1 < MESH_CELLS.size():
+			MeshOps.set_detail(project, id, MESH_CELLS[i + 1])
+		else:
+			MeshOps.remove(project, id))
+
+
+## Ferramentas de malha ligam a malha sozinhas na peça selecionada.
+func pick_tool(m: int) -> void:
+	var p: Piece = project.pieces.get(piece_id)
+	if m != Stage.Mode.MOVE and p != null and p.mesh == null and not project.is_piece_locked(piece_id):
+		var id := piece_id
+		_change("Malha", func(): MeshOps.set_detail(project, id, MESH_CELLS[1]))
+	tool_requested.emit(m)
+
+
+func show_tool(m: int) -> void:
+	for k in _tools:
+		(_tools[k] as Button).modulate = Color(1, 0.9, 0.4) if k == m else Color.WHITE
+
+
+signal shape_reset_requested
+
+
+func reset_shape() -> void:
+	shape_reset_requested.emit()
 
 
 static func _kind_of(p: Piece) -> int:

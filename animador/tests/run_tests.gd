@@ -23,6 +23,9 @@ func _init() -> void:
 	test_piece_ops()
 	test_key_ops()
 	test_history()
+	test_mesh()
+	test_sway()
+	test_models()
 	print("RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
 
@@ -340,3 +343,120 @@ func _mk(id: String) -> Piece:
 	var x := Piece.new()
 	x.id = id
 	return x
+
+
+func test_mesh() -> void:
+	var pr := AnimProject.create_default()
+	var p := _mk("a"); p.size = Vector2(100, 200); p.pivot = Vector2(50, 100)
+	pr.add_piece(p)
+	var clip: AnimClip = pr.clips[0]
+	check(not pr.to_dict()["pieces"][0].has("mesh"), "projeto sem malha continua no formato antigo")
+	check(MeshOps.set_detail(pr, "a", 10) and p.mesh.cols == 5 and p.mesh.rows == 10, "grade proporcional")
+	var n := p.mesh.count()
+	check(p.mesh.points(p.size, p.pivot, PackedVector2Array())[n - 1] == Vector2(50, 100), "malha em repouso = retângulo da imagem")
+	# partes duras não deformam
+	p.mesh.hard[0] = 255
+	var w := MeshOps.grab(p, PackedVector2Array(), Vector2(0, 0), 60.0)
+	check(w[0] == 0.0 and w[1] > 0.0 and w[n - 1] == 0.0, "duro e fora do raio não se mexem")
+	var sh := MeshOps.dragged(PackedVector2Array(), w, Vector2(16, 8))
+	check(clip.set_key("a", "m", 0, PackedVector2Array(sh)) and clip.set_key("a", "m", 10, MeshOps.dragged(sh, w, Vector2(16, 8))), "chaves de forma")
+	check(not clip.set_key("a", "m", clip.length, sh) and not clip.set_key("a", "m", 2, 3.0), "rejeita chave inválida")
+	var bad := sh.duplicate(); bad[3] = Vector2(NAN, 0)
+	check(not clip.set_key("a", "m", 3, bad), "rejeita NaN")
+	var mid := MeshOps.shape_at(clip, "a", 5)
+	check(mid[1].distance_to(sh[1] * 1.5) < 0.2, "forma interpola")
+	# operações de chaves
+	check(KeyOps.move_keys(clip, [["a", 10]], 5) and MeshOps.shape_at(clip, "a", 15)[1].distance_to(sh[1] * 2) < 0.2, "mover chave de forma")
+	var cb := KeyOps.copy_keys(clip, [["a", 15]])
+	check(KeyOps.paste_keys(pr, clip, cb, 20) == 1, "colar forma")
+	KeyOps.insert_frames(clip, 5, 2)
+	KeyOps.remove_frames(clip, 0, 1)
+	var t := clip.track("a", "m") as DeformTrack
+	check(t.shapes.size() == t.times.size() and t.times == PackedInt32Array([16, 21]), "formas alinhadas ao inserir/remover frames")
+	# salvar e abrir
+	var res := AnimProject.from_dict(JSON.parse_string(JSON.stringify(pr.to_dict())))
+	check(res["error"] == "" and JSON.stringify(res["project"].to_dict()) == JSON.stringify(pr.to_dict()), "ida e volta em JSON")
+	# muda a resolução preservando
+	MeshOps.set_detail(pr, "a", 16)
+	check(MeshOps.shape_at(clip, "a", 16).size() == p.mesh.count() and p.mesh.hard[0] == 255, "trocar resolução preserva")
+	check(KeyOps.paste_keys(pr, clip, cb, 25) == 0, "não cola forma de outra malha")
+	# arquivos adulterados
+	for f in [func(d): d["pieces"][0].erase("mesh"), func(d): d["pieces"][0]["mesh"]["c"] = 9999, func(d): d["pieces"][0]["mesh"]["h"] = "AAAA",
+			func(d): d["clips"][0]["tracks"]["a"]["m"]["s"][0] = "AAAAAA==", func(d): d["clips"][0]["tracks"]["a"]["m"]["s"].pop_back(),
+			func(d): d["clips"][0]["tracks"]["a"]["m"]["t"][1] = 1]:
+		var d: Dictionary = JSON.parse_string(JSON.stringify(pr.to_dict()))
+		f.call(d)
+		check(AnimProject.from_dict(d)["project"] == null, "malha adulterada é recusada")
+	MeshOps.remove(pr, "a")
+	check(p.mesh == null and not clip.tracks.has("a"), "desligar malha remove as formas")
+
+
+func test_sway() -> void:
+	var pr := AnimProject.create_default()
+	var p := _mk("a"); p.size = Vector2(100, 100); p.pivot = Vector2(50, 0)
+	pr.add_piece(p)
+	MeshOps.set_detail(pr, "a", 10)
+	for i in range(p.mesh.count() - 11, p.mesh.count()):
+		p.mesh.hard[i] = 0
+	var last := p.mesh.count() - 1
+	for fps in [30, 60, 144]:
+		var s := SwaySim.new()
+		var peak := 0.0
+		for k in fps * 4: # anda rápido 0,2 s e para
+			var x := minf(k / float(fps), 0.2) * 1000.0
+			s.update(pr, pr.clips[0], 0, {"a": Transform2D(0, Vector2(x, 0))}, 1.0 / fps)
+			peak = maxf(peak, absf(s.points["a"][last].x - 50.0))
+			check(s.points["a"][0] == Vector2(-50, 0), "vértice normal não balança")
+			if fails > 5: return
+		check(peak > 10.0 and peak <= 30.01, "ponta mole balança dentro do limite (%d FPS: %.1f)" % [fps, peak])
+		check(s.points["a"][last].distance_to(Vector2(50, 100)) < 0.5, "balanço para sozinho (%d FPS)" % fps)
+	pr.physics.sway = 0.0
+	var off := SwaySim.new()
+	off.update(pr, pr.clips[0], 0, {"a": Transform2D.IDENTITY}, 0.016)
+	check(off.points.is_empty(), "balanço desligado")
+	pr.physics.sway = 1.0
+	p.mesh.hard.fill(0)
+	var many := AnimProject.create_default()
+	var pose := {}
+	for i in 12:
+		var q := _mk("q%d" % i); q.size = Vector2(300, 300)
+		many.add_piece(q)
+		MeshOps.set_detail(many, q.id, 10)
+		q.mesh.hard.fill(0)
+	var sim := SwaySim.new()
+	var t0 := Time.get_ticks_usec()
+	for k in 60:
+		for id in many.pieces: pose[id] = Transform2D(0, Vector2(k * 5, 0))
+		sim.update(many, many.clips[0], 0, pose, 1.0 / 60)
+	print("  balanço, 12 peças todas moles: %.2f ms por quadro (neste computador)" % ((Time.get_ticks_usec() - t0) / 60000.0))
+
+
+func test_models() -> void:
+	var models := ModelLibrary.list()
+	check(models.size() == 16, "16 modelos")
+	for m in models:
+		check(ModelLibrary.thumb(m["id"]) != null, "miniatura " + m["id"])
+		var pr := AnimProject.create_default()
+		var res := ModelLibrary.add(pr, "teste_modelos", m["id"], pr.layers[0].id)
+		check(res.has("id") and pr.pieces.size() == m["parts"].size(), "adiciona " + m["id"])
+		var out := {}
+		var rig := Rig.new()
+		rig.rebuild(pr)
+		rig.solve(pr, pr.clips[0], 0, out)
+		var r := Rect2()
+		for id in pr.pieces:
+			var p: Piece = pr.pieces[id]
+			var img := ProjectIO.load_image("teste_modelos", p.image)
+			check(img != null and Vector2(img.get_size()) == p.size, "imagem de " + p.name)
+			check((p.parent_id == "") == (id == res["id"]), "só a raiz fica sem master")
+			var used := Rect2(-p.pivot, p.size)
+			var b: Rect2 = (out[id] as Transform2D) * used
+			r = b if r.size == Vector2.ZERO else r.merge(b)
+		check(Rect2(Vector2.ZERO, Vector2(pr.canvas)).grow(12).encloses(r), "%s cabe na folha %s" % [m["id"], r])
+		check(AnimProject.from_dict(JSON.parse_string(JSON.stringify(pr.to_dict())))["error"] == "", "modelo salva e abre")
+		if m["parts"].size() > 1:
+			check(m["parts"].size() == 11, "11 peças")
+	var full := AnimProject.create_default()
+	for i in Limits.MAX_PIECES - 5: full.add_piece(_mk("z%d" % i))
+	check(ModelLibrary.add(full, "teste_modelos", "azul_d", full.layers[0].id).has("error") and full.pieces.size() == Limits.MAX_PIECES - 5, "respeita o limite de peças")
+	check(ModelLibrary.add(full, "teste_modelos", "../x", full.layers[0].id).has("error"), "modelo inexistente")

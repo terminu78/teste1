@@ -15,6 +15,10 @@ Painel lateral: aba Camadas (ordem, ver, travar, grupo de colisão) e aba Físic
 Física: selecione a peça, escolha presa ou solta, ligue a física e aperte Play.
 "Gravar física em chaves" transforma o resultado em animação, do frame atual ao fim.
 
+Modelos: abre os personagens prontos; os marcados "(peças)" vêm articulados.
+Aba Malha: Deformar puxa a imagem (grava chave no frame), Amolecer e Endurecer pintam
+a dureza. Laranja balança no Play, azul não deforma.
+
 Detalhes e roadmap: `docs/ARQUITETURA.md`.
 
 ## Versão web (teste no iPhone)

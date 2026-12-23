@@ -84,6 +84,10 @@ func _ready() -> void:
 	panel.setup(project, _edit, func(l): history.begin(project, l), _commit)
 	panel.structure_changed.connect(func(): stage.refresh_structure(); timeline.queue_redraw())
 	panel.bake_requested.connect(bake_physics)
+	panel.tool_requested.connect(_set_mode)
+	panel.brush_changed.connect(func(v): stage.brush = v; stage.queue_redraw())
+	panel.shape_reset_requested.connect(_reset_shape)
+	panel.show_tool(Stage.Mode.MOVE)
 	stage.selection_changed.connect(func(id): timeline.selected_piece = id; timeline.queue_redraw(); _sync_panel(); _refresh_status())
 	stage.edited.connect(timeline.queue_redraw)
 	stage.edit_begin.connect(func(l): history.begin(project, l))
@@ -112,6 +116,7 @@ func _build_bar(bar: Container) -> void:
 	redo_btn = _btn(bar, "Refazer", _redo)
 	_btn(bar, "Salvar", func(): status.text = "Salvo" if ProjectIO.save(project, PROJECT_DIR) == OK else "Erro ao salvar")
 	_btn(bar, "Importar", _open_picker)
+	_btn(bar, "Modelos", open_models)
 	_btn(bar, "+Peça", _add_piece)
 	_btn(bar, "Painel", func(): panel.visible = not panel.visible)
 	_btn(bar, "Tempo", func(): timeline.visible = not timeline.visible)
@@ -228,6 +233,7 @@ func _toggle_play() -> void:
 func _reset_sim() -> void:
 	world = null
 	stage.sim_pose = {}
+	stage.sway.reset()
 	stage.queue_redraw()
 
 
@@ -239,6 +245,9 @@ func _process(delta: float) -> void:
 		_process_physics(delta)
 		return
 	stage.set_frame(stage.frame + delta * stage.clip.fps)
+	var pose := {}
+	stage.rig.solve(project, stage.clip, stage.frame, pose)
+	stage.sway.update(project, stage.clip, stage.frame, pose, delta)
 	timeline.frame = int(stage.frame)
 	timeline.ensure_visible(timeline.frame)
 	timeline.queue_redraw()
@@ -252,6 +261,7 @@ func _process_physics(delta: float) -> void:
 			_toggle_play()
 			return
 		world = null
+		stage.sway.reset()
 		stage.frame = 0.0
 	if world == null:
 		world = PhysicsWorld.new()
@@ -264,6 +274,7 @@ func _process_physics(delta: float) -> void:
 		world.advance(delta)
 	world.pose(stage.sim_pose)
 	stage.frame = minf(world.frame, stage.clip.length - 1)
+	stage.sway.update(project, stage.clip, stage.frame, stage.sim_pose, delta)
 	stage.queue_redraw()
 	timeline.frame = int(stage.frame)
 	timeline.ensure_visible(timeline.frame)
@@ -426,9 +437,93 @@ func _make_master_of_previous() -> void:
 
 
 func _cycle_mode() -> void:
-	stage.mode = (stage.mode + 1) % 3
-	mode_btn.text = ["Mover", "Âncora", "Cortar"][stage.mode]
+	_set_mode(stage.mode + 1 if stage.mode < Stage.Mode.CUT else Stage.Mode.MOVE)
+
+
+func _set_mode(m: int) -> void:
+	stage.mode = m as Stage.Mode
+	mode_btn.text = ["Mover", "Âncora", "Cortar", "Deformar", "Amolecer", "Endurecer"][m]
+	panel.show_tool(m)
+	if m >= Stage.Mode.DEFORM and stage.selected == "":
+		status.text = "Toque numa peça para escolher"
 	stage.queue_redraw()
+
+
+func _reset_shape() -> void:
+	var id := stage.selected
+	if id == "" or project.pieces[id].mesh == null or project.is_piece_locked(id):
+		return
+	_edit("Zerar forma", func():
+		var zero := PackedVector2Array()
+		zero.resize(project.pieces[id].mesh.count())
+		stage.clip.set_key(id, "m", int(stage.frame), zero))
+	timeline.queue_redraw()
+
+
+# ---------- modelos prontos ----------
+var _models_box: Control
+
+
+func open_models() -> void:
+	if _models_box != null or baker != null:
+		return
+	if playing:
+		_toggle_play()
+	var bg := ColorRect.new()
+	bg.color = Color(0.1, 0.1, 0.13, 0.97)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	_models_box = bg
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.add_child(box)
+	_btn(box, "Fechar", close_models)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(sc)
+	var grid := GridContainer.new()
+	grid.columns = maxi(2, int(size.x / 230.0))
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(grid)
+	for m in ModelLibrary.list():
+		var id: String = m["id"]
+		var b := _btn(grid, m["name"], func(): add_model(id))
+		b.icon = ModelLibrary.thumb(id)
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(150, 240)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_stylebox_override("normal", _model_style())
+
+
+## Fundo claro: as silhuetas são pretas.
+func _model_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.42, 0.45, 0.5)
+	s.set_corner_radius_all(8)
+	return s
+
+
+func close_models() -> void:
+	if _models_box != null:
+		_models_box.queue_free()
+		_models_box = null
+
+
+func add_model(id: String) -> void:
+	close_models()
+	history.begin(project, "Adicionar modelo")
+	var res := ModelLibrary.add(project, PROJECT_DIR, id, panel.active_layer)
+	if res.has("error"):
+		history.cancel()
+		status.text = res["error"]
+		return
+	_commit()
+	stage.refresh_structure()
+	timeline.layout()
+	_select_piece(res["id"])
 
 
 func _on_cut(id: String, rect: Rect2i) -> void:

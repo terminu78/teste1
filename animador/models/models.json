@@ -1,0 +1,1640 @@
+{
+"models": [
+{
+"id": "preta_lado_d",
+"name": "Preta de lado (peças)",
+"box": [
+-132.0,
+-546.0,
+284,
+1134
+],
+"parts": [
+{
+"key": "quadril",
+"name": "Quadril",
+"parent": "",
+"pivot": [
+132,
+133
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "tronco",
+"name": "Tronco",
+"parent": "quadril",
+"pivot": [
+58,
+227
+],
+"pos": [
+48,
+-125
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "tronco",
+"pivot": [
+136,
+211
+],
+"pos": [
+-7,
+-210
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 3
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "tronco",
+"pivot": [
+34,
+30
+],
+"pos": [
+-3,
+-147
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 6
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+35,
+19
+],
+"pos": [
+13,
+170
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 7
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "tronco",
+"pivot": [
+41,
+29
+],
+"pos": [
+5,
+-147
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": -4
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+35,
+19
+],
+"pos": [
+-15,
+172
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": -3
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "quadril",
+"pivot": [
+123,
+93
+],
+"pos": [
+1,
+6
+],
+"rot": 0.0,
+"scl": [
+1.07,
+1.07
+],
+"z": 1
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "ce",
+"pivot": [
+85,
+22
+],
+"pos": [
+30,
+238
+],
+"rot": 0.0,
+"scl": [
+0.96,
+0.96
+],
+"z": 1
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "quadril",
+"pivot": [
+116,
+60
+],
+"pos": [
+25,
+18
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": -2
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "cd",
+"pivot": [
+85,
+23
+],
+"pos": [
+10,
+230
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": -2
+}
+]
+},
+{
+"id": "preta_costas_d",
+"name": "Preta de costas (peças)",
+"box": [
+-212.3,
+-664.0,
+442,
+1213
+],
+"parts": [
+{
+"key": "quadril",
+"name": "Quadril",
+"parent": "",
+"pivot": [
+206,
+153
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "tronco",
+"name": "Tronco",
+"parent": "quadril",
+"pivot": [
+89,
+261
+],
+"pos": [
+0,
+-168
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 3
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "tronco",
+"pivot": [
+157,
+252
+],
+"pos": [
+4,
+-244
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "tronco",
+"pivot": [
+53,
+34
+],
+"pos": [
+-56,
+-200
+],
+"rot": 0.1396,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+26,
+22
+],
+"pos": [
+-17,
+175
+],
+"rot": 0.0698,
+"scl": [
+-1,
+1
+],
+"z": 6
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "tronco",
+"pivot": [
+40,
+34
+],
+"pos": [
+60,
+-198
+],
+"rot": -0.1396,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+28,
+22
+],
+"pos": [
+33,
+176
+],
+"rot": -0.0698,
+"scl": [
+1,
+1
+],
+"z": 6
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "quadril",
+"pivot": [
+150,
+118
+],
+"pos": [
+-93,
+25
+],
+"rot": 0.0,
+"scl": [
+0.8,
+0.8
+],
+"z": 0
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "ce",
+"pivot": [
+67,
+26
+],
+"pos": [
+-3,
+198
+],
+"rot": 0.0,
+"scl": [
+1.12,
+1.12
+],
+"z": -1
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "quadril",
+"pivot": [
+150,
+119
+],
+"pos": [
+95,
+25
+],
+"rot": 0.0,
+"scl": [
+0.8,
+0.8
+],
+"z": 0
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "cd",
+"pivot": [
+60,
+26
+],
+"pos": [
+3,
+197
+],
+"rot": 0.0,
+"scl": [
+1.12,
+1.12
+],
+"z": -1
+}
+]
+},
+{
+"id": "azul_d",
+"name": "Azul de frente (peças)",
+"box": [
+-242.0,
+-833.0,
+574,
+1523
+],
+"parts": [
+{
+"key": "quadril",
+"name": "Quadril",
+"parent": "",
+"pivot": [
+242,
+195
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "tronco",
+"name": "Tronco",
+"parent": "quadril",
+"pivot": [
+241,
+408
+],
+"pos": [
+14,
+-158
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "tronco",
+"pivot": [
+182,
+291
+],
+"pos": [
+48,
+-384
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 6
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "tronco",
+"pivot": [
+72,
+71
+],
+"pos": [
+-67,
+-320
+],
+"rot": 1.7977,
+"scl": [
+1,
+1
+],
+"z": 3
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+29,
+58
+],
+"pos": [
+262,
+4
+],
+"rot": -0.1047,
+"scl": [
+1,
+1
+],
+"z": 3
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "tronco",
+"pivot": [
+285,
+68
+],
+"pos": [
+153,
+-315
+],
+"rot": -1.7977,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+29,
+55
+],
+"pos": [
+-262,
+4
+],
+"rot": 0.1047,
+"scl": [
+-1,
+1
+],
+"z": 5
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "quadril",
+"pivot": [
+352,
+121
+],
+"pos": [
+-116,
+35
+],
+"rot": -1.5708,
+"scl": [
+0.87,
+0.87
+],
+"z": 1
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "ce",
+"pivot": [
+54,
+86
+],
+"pos": [
+-323,
+0
+],
+"rot": 0.0,
+"scl": [
+-1,
+-1
+],
+"z": 0
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "quadril",
+"pivot": [
+26,
+121
+],
+"pos": [
+118,
+35
+],
+"rot": 1.5708,
+"scl": [
+0.87,
+0.87
+],
+"z": 1
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "cd",
+"pivot": [
+53,
+86
+],
+"pos": [
+325,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+-1
+],
+"z": 0
+}
+]
+},
+{
+"id": "sil2_d",
+"name": "Silhueta com rabo de cavalo (peças)",
+"box": [
+-259.9,
+-689.0,
+520,
+1260
+],
+"parts": [
+{
+"key": "quadril",
+"name": "Quadril",
+"parent": "",
+"pivot": [
+209,
+171
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "tronco",
+"name": "Tronco",
+"parent": "quadril",
+"pivot": [
+203,
+314
+],
+"pos": [
+0,
+-145
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 3
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "tronco",
+"pivot": [
+108,
+211
+],
+"pos": [
+0,
+-333
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "tronco",
+"pivot": [
+55,
+58
+],
+"pos": [
+-111,
+-267
+],
+"rot": 1.885,
+"scl": [
+0.75,
+0.75
+],
+"z": 5
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+50,
+49
+],
+"pos": [
+321,
+0
+],
+"rot": -0.1396,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "tronco",
+"pivot": [
+380,
+58
+],
+"pos": [
+111,
+-267
+],
+"rot": -1.885,
+"scl": [
+0.75,
+0.75
+],
+"z": 5
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+341,
+49
+],
+"pos": [
+-321,
+0
+],
+"rot": 0.1396,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "quadril",
+"pivot": [
+107,
+95
+],
+"pos": [
+-98,
+-85
+],
+"rot": 0.0524,
+"scl": [
+1,
+1
+],
+"z": 1
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "ce",
+"pivot": [
+53,
+92
+],
+"pos": [
+-2,
+288
+],
+"rot": -0.0524,
+"scl": [
+1,
+1
+],
+"z": 1
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "quadril",
+"pivot": [
+107,
+95
+],
+"pos": [
+98,
+-85
+],
+"rot": -0.0524,
+"scl": [
+1,
+1
+],
+"z": 1
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "cd",
+"pivot": [
+53,
+92
+],
+"pos": [
+-1,
+288
+],
+"rot": 0.0524,
+"scl": [
+1,
+1
+],
+"z": 1
+}
+]
+},
+{
+"id": "semcab_d",
+"name": "Silhueta sem cabelo (peças)",
+"box": [
+-254.7,
+-600.0,
+508,
+1204
+],
+"parts": [
+{
+"key": "quadril",
+"name": "Quadril",
+"parent": "",
+"pivot": [
+168,
+129
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "tronco",
+"name": "Tronco",
+"parent": "quadril",
+"pivot": [
+181,
+299
+],
+"pos": [
+0,
+-118
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 3
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "tronco",
+"pivot": [
+83,
+190
+],
+"pos": [
+0,
+-292
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "tronco",
+"pivot": [
+38,
+41
+],
+"pos": [
+-135,
+-255
+],
+"rot": 1.8326,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+23,
+30
+],
+"pos": [
+250,
+10
+],
+"rot": -0.1396,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "tronco",
+"pivot": [
+268,
+41
+],
+"pos": [
+135,
+-255
+],
+"rot": -1.8326,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+23,
+29
+],
+"pos": [
+-250,
+9
+],
+"rot": 0.1396,
+"scl": [
+-1,
+1
+],
+"z": 5
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "quadril",
+"pivot": [
+95,
+83
+],
+"pos": [
+-79,
+8
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 1
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "ce",
+"pivot": [
+63,
+25
+],
+"pos": [
+-18,
+235
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 1
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "quadril",
+"pivot": [
+83,
+83
+],
+"pos": [
+79,
+8
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 1
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "cd",
+"pivot": [
+63,
+26
+],
+"pos": [
+3,
+237
+],
+"rot": 0.0,
+"scl": [
+-1,
+1
+],
+"z": 1
+}
+]
+},
+{
+"id": "sil_d",
+"name": "Silhueta com chapéu (peças)",
+"box": [
+-460.0,
+-679.0,
+919,
+1301
+],
+"parts": [
+{
+"key": "quadril",
+"name": "Quadril",
+"parent": "",
+"pivot": [
+211,
+168
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "tronco",
+"name": "Tronco",
+"parent": "quadril",
+"pivot": [
+152,
+304
+],
+"pos": [
+0,
+-146
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 3
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "tronco",
+"pivot": [
+212,
+293
+],
+"pos": [
+-13,
+-240
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "tronco",
+"pivot": [
+148,
+44
+],
+"pos": [
+-113,
+-210
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+238,
+32
+],
+"pos": [
+-109,
+154
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "tronco",
+"pivot": [
+49,
+45
+],
+"pos": [
+107,
+-215
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+32,
+32
+],
+"pos": [
+107,
+155
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "quadril",
+"pivot": [
+151,
+97
+],
+"pos": [
+-96,
+-60
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 1
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "ce",
+"pivot": [
+72,
+23
+],
+"pos": [
+10,
+278
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 1
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "quadril",
+"pivot": [
+101,
+98
+],
+"pos": [
+96,
+-60
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 1
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "cd",
+"pivot": [
+95,
+25
+],
+"pos": [
+-13,
+277
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 1
+}
+]
+},
+{
+"id": "preta_lado",
+"name": "Preta de lado",
+"box": [
+0,
+0,
+377,
+1542
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Preta de lado",
+"parent": "",
+"pivot": [
+188.5,
+771.0
+],
+"pos": [
+188.5,
+771.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "azul_lado",
+"name": "Azul de lado",
+"box": [
+0,
+0,
+473,
+1688
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Azul de lado",
+"parent": "",
+"pivot": [
+236.5,
+844.0
+],
+"pos": [
+236.5,
+844.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "azul_costas",
+"name": "Azul de costas",
+"box": [
+0,
+0,
+446,
+1693
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Azul de costas",
+"parent": "",
+"pivot": [
+223.0,
+846.5
+],
+"pos": [
+223.0,
+846.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "azul_joelhos",
+"name": "Azul de joelhos",
+"box": [
+0,
+0,
+1374,
+1009
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Azul de joelhos",
+"parent": "",
+"pivot": [
+687.0,
+504.5
+],
+"pos": [
+687.0,
+504.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "fem_t",
+"name": "Silhueta rabo de cavalo, braços abertos",
+"box": [
+0,
+0,
+1308,
+1562
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Silhueta rabo de cavalo, braços abertos",
+"parent": "",
+"pivot": [
+654.0,
+781.0
+],
+"pos": [
+654.0,
+781.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "fem",
+"name": "Silhueta rabo de cavalo",
+"box": [
+0,
+0,
+568,
+1763
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Silhueta rabo de cavalo",
+"parent": "",
+"pivot": [
+284.0,
+881.5
+],
+"pos": [
+284.0,
+881.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "abertas",
+"name": "Silhueta rabo de cavalo, pernas abertas",
+"box": [
+0,
+0,
+1310,
+1554
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Silhueta rabo de cavalo, pernas abertas",
+"parent": "",
+"pivot": [
+655.0,
+777.0
+],
+"pos": [
+655.0,
+777.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "semcab_t",
+"name": "Silhueta sem cabelo, braços abertos",
+"box": [
+0,
+0,
+1404,
+1546
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Silhueta sem cabelo, braços abertos",
+"parent": "",
+"pivot": [
+702.0,
+773.0
+],
+"pos": [
+702.0,
+773.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "sil_t",
+"name": "Silhueta com chapéu, braços abertos",
+"box": [
+0,
+0,
+1466,
+1466
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Silhueta com chapéu, braços abertos",
+"parent": "",
+"pivot": [
+733.0,
+733.0
+],
+"pos": [
+733.0,
+733.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "bracos",
+"name": "Silhueta com chapéu, em pose",
+"box": [
+0,
+0,
+994,
+1585
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Silhueta com chapéu, em pose",
+"parent": "",
+"pivot": [
+497.0,
+792.5
+],
+"pos": [
+497.0,
+792.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+}
+]
+}
