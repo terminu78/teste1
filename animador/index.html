@@ -1250,16 +1250,25 @@ function mirrorBones(root){
   const nb=addBone(par,isRoot?lx:b.x,isRoot?ly:-b.y,isRoot?lr:-b.rot,b.w,mirName(b.name));
   if(!nb)return;nb.fill=b.fill;map.set(b.id,nb);first=first||nb;
  }
+ // peças rígidas (formas/imagens/textos presas aos ossos copiados): cópia refletida no eixo do osso
+ const parts=L().filter(x=>x.kind!=='bone'&&!x.skin&&!x.phys?.on&&map.has(x.parent));
+ if(L().length+parts.length>200){alert('Camadas demais para copiar as peças; só os ossos foram espelhados.')}
+ else for(const x of parts){
+  const nl={...x,id:newLayerId(),name:mirName(x.name),parent:map.get(x.parent).id,y:-x.y,rot:-x.rot,sy:-x.sy};
+  if(x.phys)nl.phys=JSON.parse(JSON.stringify(x.phys));
+  proj.layers.push(nl);map.set(x.id,nl);
+ }
  // copia e espelha as keyframes de todas as animações
  let pa=0;if(root.parent){const po=player.idx.get(root.parent)*6;pa=Math.atan2(M[po+1],M[po])*180/Math.PI}
  const c2=Math.cos((180-2*pa)*Math.PI/180),s2=Math.sin((180-2*pa)*Math.PI/180);let nk=0;
  for(const an of proj.anims){
   const add=[];
   for(const tr of an.tracks){
-   const nb=map.get(tr.layer);if(!nb)continue;const isR=tr.layer===root.id;
+   const nb=map.get(tr.layer);if(!nb)continue;const isR=tr.layer===root.id,isPart=!sub.some(q=>q.id===tr.layer);
    add.push({layer:nb.id,keys:tr.keys.map(k=>{
     const o={...k};
-    if(!isR){o.y=-k.y;o.rot=-k.rot}
+    if(isPart){o.y=-k.y;o.rot=-k.rot;o.sy=-(k.sy??1)}
+    else if(!isR){o.y=-k.y;o.rot=-k.rot}
     else if(!root.parent){o.x=2*ax-k.x;o.rot=180-k.rot}
     else{o.x=c2*k.x-s2*(-k.y);o.y=s2*k.x+c2*(-k.y);o.rot=180-2*pa-k.rot}
     return o})});nk+=tr.keys.length;
@@ -1524,7 +1533,7 @@ class Hist{
  undo(){const e=this.u.pop();if(!e)return;e.undo();this.r.push(e);this.onchange&&this.onchange()}
  redo(){const e=this.r.pop();if(!e)return;e.redo();this.u.push(e);this.onchange&&this.onchange()}
 }
-const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,pixel:false,all:false,tol:32,contig:true,wand:'erase',
+const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,pixel:false,grid:false,cell:8,gsnap:true,gline:true,all:false,tol:32,contig:true,wand:'erase',
  onion:false,onionN:1,diff:false,playing:false,speed:1,sel:null,clip:null,drag:null,hover:null,hist:new Hist(),bg:'#ffffff',name:'quadros',
  bones:[],bseq:0,boneSel:null,boneMode:'create',showBones:true,refFrame:null};
 const gcv=$('gcv'),gov=$('gov'),gctx=gcv.getContext('2d');
@@ -1640,6 +1649,16 @@ function gAfter(){gRender();gPalette()}
 function applyStroke(ctx,pts,erase){
  ctx.save();ctx.globalAlpha=g.op;ctx.fillStyle=ctx.strokeStyle=g.color;if(erase)ctx.globalCompositeOperation='destination-out';
  const s=g.size;
+ if(g.grid&&g.gsnap){
+  const c=g.cell,n=Math.max(1,Math.round(s/c)),o=Math.floor((n-1)/2);ctx.beginPath();
+  const R=(cx,cy)=>ctx.rect((cx-o)*c,(cy-o)*c,n*c,n*c),cc=p=>[Math.floor(p[0]/c),Math.floor(p[1]/c)];
+  let[x0,y0]=cc(pts[0]);R(x0,y0);
+  for(let k=1;k<pts.length;k++){
+   const[x1,y1]=cc(pts[k]),dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy,m=0;
+   for(;;){R(x0,y0);if((x0===x1&&y0===y1)||++m>8192)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}
+  }
+  ctx.fill();ctx.restore();return;
+ }
  if(g.pixel){
   ctx.beginPath();
   const R=(x,y)=>ctx.rect(Math.round(x-s/2),Math.round(y-s/2),s,s);
@@ -1759,6 +1778,34 @@ const gsld=(box,lab,o,k,min,max,step,cb)=>{
  const i=h('input',{type:'range',min,max,step,value:o[k],on:{input:()=>{o[k]=+i.value;val.textContent=i.value;cb&&cb()}}});rowOf(box,lab,i,val);
 };
 const gchk=(box,lab,o,k,cb)=>box.append(h('label',{className:'row'},h('input',{type:'checkbox',checked:!!o[k],on:{change:e=>{o[k]=e.target.checked;cb&&cb()}}}),lab));
+function gPixelize(){
+ const c=g.cell,idxs=gIdxs(),before=snapFrames(idxs),w=g.w,h=g.h,sw=Math.ceil(w/c),sh=Math.ceil(h/c);
+ for(const i of idxs){
+  const fr=g.frames[i],t=mkCv(sw,sh),tc=t.getContext('2d',{willReadFrequently:true});tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality='high';
+  tc.drawImage(fr.cv,0,0,sw,sh);
+  // cada célula: média ponderada pelo alpha do bloco real (evita bordas desbotadas)
+  const src=fr.ctx.getImageData(0,0,w,h).data,out=tc.createImageData(sw,sh);
+  for(let cy=0;cy<sh;cy++)for(let cx=0;cx<sw;cx++){
+   let r=0,gg=0,b=0,a=0,n=0;
+   for(let y=cy*c;y<Math.min(h,cy*c+c);y++)for(let x=cx*c;x<Math.min(w,cx*c+c);x++){const o=(y*w+x)*4,al=src[o+3];r+=src[o]*al;gg+=src[o+1]*al;b+=src[o+2]*al;a+=al;n++}
+   const o=(cy*sw+cx)*4;
+   if(a>0&&a/n>127){out.data[o]=r/a;out.data[o+1]=gg/a;out.data[o+2]=b/a;out.data[o+3]=255}
+  }
+  tc.putImageData(out,0,0);
+  fr.ctx.save();fr.ctx.clearRect(0,0,w,h);fr.ctx.imageSmoothingEnabled=false;fr.ctx.drawImage(t,0,0,sw,sh,0,0,sw*c,sh*c);fr.ctx.restore();
+ }
+ pushPixels(before);
+}
+function gGridBox(box){
+ box.append(h('h4',{textContent:'Grade (pixel-art)'}));
+ gchk(box,'Mostrar grade',g,'grid',()=>{gOverlay();gSide()});
+ if(!g.grid)return;
+ gsld(box,'Pixels por célula',g,'cell',1,64,1,()=>{gOverlay()});
+ gchk(box,'Linhas da grade',g,'gline',gOverlay);
+ gchk(box,'Pincel alinhado à grade (pinta células)',g,'gsnap',gOverlay);
+ box.append(h('div',{className:'row'},btn('Pixelizar (blocos da grade)',gPixelize)));
+ box.append(h('p',{className:'muted',textContent:'Com o alinhamento, o pincel/borracha pintam células inteiras (Tamanho ÷ célula = nº de células). "Pixelizar" converte a imagem em blocos do tamanho da célula (cor média; no quadro atual ou em todos, conforme a opção abaixo).'}));
+}
 function gSide(){
  const box=$('gside');box.replaceChildren();const t=g.tool;
  box.append(h('h4',{textContent:'Ferramenta'}));
@@ -1775,6 +1822,7 @@ function gSide(){
  }
  if(t==='pick')box.append(h('p',{className:'muted',textContent:'Clique na imagem para pegar a cor (vira a cor do pincel).'}));
  if(t==='bone')gBoneSide(box);
+ gGridBox(box);
  gchk(box,'Aplicar em TODOS os quadros',g,'all');
  box.append(h('h4',{textContent:'Seleção'}));
  box.append(h('div',{className:'row'},btn('Apagar dentro',()=>editSel('in')),btn('Apagar fora',()=>editSel('out'))));
@@ -1855,10 +1903,20 @@ function gOverlay(){
   polyPath(c,g.sel);c.lineWidth=1.5/z;c.strokeStyle='#000';c.setLineDash([]);c.stroke();c.strokeStyle='#fff';c.setLineDash([5/z,4/z]);c.stroke();c.setLineDash([]);
   c.fillStyle='rgba(90,160,255,.12)';c.fill();
  }
+ if(g.grid&&g.gline&&g.cell*z>=3){
+  c.lineWidth=1/z;c.strokeStyle='rgba(255,255,255,.35)';c.beginPath();
+  for(let x=g.cell;x<g.w;x+=g.cell){c.moveTo(x,0);c.lineTo(x,g.h)}
+  for(let y=g.cell;y<g.h;y+=g.cell){c.moveTo(0,y);c.lineTo(g.w,y)}
+  c.stroke();c.strokeStyle='rgba(0,0,0,.35)';c.beginPath();
+  for(let x=g.cell+1/z;x<g.w;x+=g.cell){c.moveTo(x,0);c.lineTo(x,g.h)}
+  for(let y=g.cell+1/z;y<g.h;y+=g.cell){c.moveTo(0,y);c.lineTo(g.w,y)}
+  c.stroke();
+ }
  gDrawBones(c);
  if(g.hover&&(g.tool==='brush'||g.tool==='eraser')){
   c.strokeStyle='#fff';c.lineWidth=1/z;c.beginPath();
-  if(g.pixel)c.rect(Math.round(g.hover[0]-g.size/2),Math.round(g.hover[1]-g.size/2),g.size,g.size);else c.arc(g.hover[0],g.hover[1],g.size/2,0,6.2832);
+  if(g.grid&&g.gsnap){const n=Math.max(1,Math.round(g.size/g.cell)),o=Math.floor((n-1)/2);c.rect((Math.floor(g.hover[0]/g.cell)-o)*g.cell,(Math.floor(g.hover[1]/g.cell)-o)*g.cell,n*g.cell,n*g.cell)}
+  else if(g.pixel)c.rect(Math.round(g.hover[0]-g.size/2),Math.round(g.hover[1]-g.size/2),g.size,g.size);else c.arc(g.hover[0],g.hover[1],g.size/2,0,6.2832);
   c.stroke();
  }
 }

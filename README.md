@@ -47,3 +47,8 @@ Com a carne vinculada, escolha o osso e pinte: **Somar**, **Subtrair**, **Defini
 **Espelhar pesos:** copia os pesos de um lado para o outro em torno do centro da malha (ajustável por *Eixo*). Cada osso é trocado pelo osso espelhado, encontrado pela posição (ex.: braço E ↔ braço D); ossos centrais mapeiam para si mesmos. Use na pose base.
 
 **Espelhar ossos:** botão *Espelhar osso* (aba Montagem e ferramenta 🦴 do Editor de GIF) cria uma cópia espelhada do osso selecionado e de todos os filhos em torno do centro do palco/quadro. Nomes terminados em D/E são trocados (senão recebem “(esp.)”). No Editor de GIF as poses dos quadros-chave também são espelhadas; no Animador as keyframes de todas as animações também são copiadas e espelhadas para os ossos novos.
+
+**Espelhar ossos também copia as peças rígidas** presas aos ossos copiados (refletidas no eixo do osso, com suas keyframes). Carnes com malha/física não são copiadas.
+
+### Grade de pixel-art (Editor de GIF)
+Em qualquer ferramenta, marque **Mostrar grade** e ajuste **Pixels por célula** (1–64). Com **Pincel alinhado à grade** o pincel e a borracha pintam células inteiras (Tamanho ÷ célula = nº de células). **Pixelizar** converte o quadro (ou todos, com “Aplicar em TODOS”) em blocos do tamanho da célula, usando a cor média de cada bloco. Tudo com undo.
