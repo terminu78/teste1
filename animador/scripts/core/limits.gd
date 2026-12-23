@@ -6,6 +6,7 @@ extends RefCounted
 const MAX_JSON_BYTES := 8 * 1024 * 1024
 const MAX_IMAGE_FILE_BYTES := 16 * 1024 * 1024
 const MAX_IMAGE_DIM := 4096
+const IMPORT_MAX_DIM := 2048 # imagens maiores são reduzidas ao importar
 const MAX_PIECES := 512
 const MAX_LAYERS := 64
 const MAX_CLIPS := 64

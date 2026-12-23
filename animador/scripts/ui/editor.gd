@@ -23,6 +23,7 @@ func _ready() -> void:
 	_build_bar()
 	_fit_stage()
 	resized.connect(_fit_stage)
+	get_window().files_dropped.connect(import_paths) # arrastar e soltar (desktop)
 	set_process(false)
 
 
@@ -43,6 +44,7 @@ func _build_bar() -> void:
 	label = Label.new()
 	label.custom_minimum_size.x = 260
 	bar.add_child(label)
+	_btn(bar, "Importar", _open_picker)
 	_btn(bar, "+Peça", _add_piece)
 	_btn(bar, "Girar+", func(): _rotate(0.2))
 	_btn(bar, "Girar-", func(): _rotate(-0.2))
@@ -105,3 +107,54 @@ func _make_master_of_previous() -> void:
 	var i := project.piece_order.find(stage.selected)
 	if i > 0 and project.set_master(stage.selected, project.piece_order[i - 1]):
 		stage.refresh_structure()
+
+
+# ---------- Importar imagem ----------
+const IMAGE_FILTER := "*.png,*.jpg,*.jpeg,*.webp;Imagens"
+var _fallback_dialog: FileDialog
+
+
+func _open_picker() -> void:
+	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
+		DisplayServer.file_dialog_show("Importar imagem", "", "", false,
+			DisplayServer.FILE_DIALOG_MODE_OPEN_FILES, [IMAGE_FILTER], _on_native_picked)
+		return
+	if _fallback_dialog == null:
+		_fallback_dialog = FileDialog.new()
+		_fallback_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_fallback_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+		_fallback_dialog.filters = PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Imagens"])
+		_fallback_dialog.files_selected.connect(import_paths)
+		_fallback_dialog.size = Vector2i(900, 500)
+		add_child(_fallback_dialog)
+	_fallback_dialog.popup_centered()
+
+
+func _on_native_picked(ok: bool, paths: PackedStringArray, _filter: int) -> void:
+	if ok:
+		import_paths(paths)
+
+
+## Cria uma peça por imagem válida. Arquivos inválidos são ignorados e contados.
+func import_paths(paths: PackedStringArray) -> void:
+	var added := 0
+	var rejected := 0
+	for path in paths:
+		var p := Piece.new()
+		p.id = project.new_id("p")
+		var info := ProjectIO.import_image(PROJECT_DIR, path, p.id)
+		if info.is_empty():
+			rejected += 1
+			continue
+		p.name = Limits.clean_name(path.get_file().get_basename(), "Peça")
+		p.image = info["path"]
+		p.size = Vector2(info["size"])
+		p.pivot = p.size * 0.5
+		p.pos = Vector2(project.canvas) * 0.5
+		if not project.add_piece(p):
+			rejected += 1
+			continue
+		added += 1
+	if added > 0:
+		stage.refresh_structure()
+	label.text = "Importadas: %d  rejeitadas: %d" % [added, rejected]

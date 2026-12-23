@@ -19,6 +19,7 @@ func _init() -> void:
 	test_onion()
 	test_spritesheet()
 	test_io()
+	test_import()
 	print("RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
 
@@ -112,3 +113,44 @@ func test_io() -> void:
 	check(ProjectIO.save(p, "teste_unit") == OK, "salvar")
 	var r := ProjectIO.load_project("teste_unit")
 	check(r["project"] != null and r["project"].pieces.has("a"), "carregar")
+
+
+func _tmp(name: String, bytes: PackedByteArray) -> String:
+	var path := "user://tmp_" + name
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_buffer(bytes)
+	f.close()
+	return path
+
+
+func test_import() -> void:
+	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color.RED)
+	var png := img.save_png_to_buffer()
+	var jpg := img.save_jpg_to_buffer()
+	var webp := img.save_webp_to_buffer(true)
+	for pair in [["png", png], ["jpg", jpg], ["webp", webp]]:
+		var inf := ImageSniffer.inspect(pair[1])
+		check(inf.get("format") == pair[0] and inf["w"] == 64 and inf["h"] == 32, "sniff " + pair[0] + " " + str(inf))
+	var r := ProjectIO.import_image("teste_unit", _tmp("a.png", png), "pa")
+	check(r.get("size") == Vector2i(64, 32), "importa png")
+	check(ProjectIO.load_texture("teste_unit", r["path"]) != null, "carrega textura importada")
+	# extensão mentirosa, mas conteúdo válido: aceita pelo conteúdo
+	check(not ProjectIO.import_image("teste_unit", _tmp("b.jpg", png), "pb").is_empty(), "png com extensão jpg")
+	# não é imagem
+	check(ProjectIO.import_image("teste_unit", _tmp("c.png", "#!/bin/sh\nrm -rf".to_utf8_buffer()), "pc").is_empty(), "recusa não-imagem")
+	check(ProjectIO.import_image("teste_unit", _tmp("d.txt", png), "pd").is_empty(), "recusa extensão")
+	check(ProjectIO.import_image("teste_unit", _tmp("e.png", png), "../x").is_empty(), "recusa id malicioso")
+	check(ProjectIO.import_image("teste_unit", "user://nao_existe.png", "pe").is_empty(), "arquivo inexistente")
+	# bomba: cabeçalho PNG declarando 60000x60000
+	var bomb := png.duplicate()
+	for i in 4:
+		bomb[16 + i] = [0, 0, 0xEA, 0x60][i]
+		bomb[20 + i] = [0, 0, 0xEA, 0x60][i]
+	check(ImageSniffer.inspect(bomb).is_empty(), "recusa dimensões enormes no cabeçalho")
+	check(ProjectIO.import_image("teste_unit", _tmp("f.png", bomb), "pf").is_empty(), "recusa bomba")
+	check(ImageSniffer.inspect(png.slice(0, 10)).is_empty() and ImageSniffer.inspect(PackedByteArray()).is_empty(), "arquivo truncado/vazio")
+	# redução de imagem grande
+	var big := Image.create(3000, 1000, false, Image.FORMAT_RGBA8)
+	var rb := ProjectIO.import_image("teste_unit", _tmp("g.png", big.save_png_to_buffer()), "pg")
+	check(rb.get("size") == Vector2i(2048, 683), "reduz para 2048: " + str(rb.get("size")))

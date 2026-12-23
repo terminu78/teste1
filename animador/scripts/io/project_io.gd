@@ -47,43 +47,45 @@ static func load_project(dir_name: String) -> Dictionary:
 	return AnimProject.from_dict(json.data)
 
 
-## Importa uma imagem externa: confere tamanho/extensão/dimensões e a regrava
-## como PNG limpo (descarta metadados e dados extras). Retorna o caminho
-## relativo ("images/<id>.png") ou "" em caso de erro.
-static func import_image(dir_name: String, src_path: String, piece_id: String) -> String:
+## Importa uma imagem externa (png/jpg/webp). Confere o tamanho do arquivo,
+## inspeciona o cabeçalho antes de decodificar, reduz para no máximo
+## Limits.IMPORT_MAX_DIM (poupa memória de vídeo) e regrava como PNG limpo
+## (sem metadados nem dados extras). Retorna {"path": "images/<id>.png",
+## "size": Vector2i} ou {} em caso de erro.
+static func import_image(dir_name: String, src_path: String, piece_id: String) -> Dictionary:
 	if not Limits.valid_id(piece_id) or not src_path.get_extension().to_lower() in Limits.IMAGE_EXTENSIONS:
-		return ""
-	if not FileAccess.file_exists(src_path) or _file_size(src_path) > Limits.MAX_IMAGE_FILE_BYTES:
-		return ""
-	var img := Image.load_from_file(src_path)
-	if img == null or img.is_empty():
-		return ""
-	if img.get_width() > Limits.MAX_IMAGE_DIM or img.get_height() > Limits.MAX_IMAGE_DIM:
-		return ""
+		return {}
+	var bytes := _read_limited(src_path, Limits.MAX_IMAGE_FILE_BYTES)
+	var img := ImageSniffer.decode(bytes)
+	if img == null:
+		return {}
+	var longest := maxi(img.get_width(), img.get_height())
+	if longest > Limits.IMPORT_MAX_DIM:
+		var k := float(Limits.IMPORT_MAX_DIM) / longest
+		img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
 	img.convert(Image.FORMAT_RGBA8)
 	var rel := "images/%s.png" % piece_id
 	DirAccess.make_dir_recursive_absolute(project_dir(dir_name) + "/images")
 	if img.save_png(project_dir(dir_name) + "/" + rel) != OK:
-		return ""
-	return rel
+		return {}
+	return {"path": rel, "size": Vector2i(img.get_width(), img.get_height())}
 
 
 static func load_texture(dir_name: String, rel: String) -> Texture2D:
-	if not Limits.valid_image_path(rel) or rel.is_empty():
+	if rel.is_empty() or not Limits.valid_image_path(rel):
 		return null
-	var path := project_dir(dir_name) + "/" + rel
-	if not FileAccess.file_exists(path) or _file_size(path) > Limits.MAX_IMAGE_FILE_BYTES:
-		return null
-	var img := Image.load_from_file(path)
-	if img == null or img.is_empty() or img.get_width() > Limits.MAX_IMAGE_DIM or img.get_height() > Limits.MAX_IMAGE_DIM:
-		return null
-	return ImageTexture.create_from_image(img)
+	var img := ImageSniffer.decode(_read_limited(project_dir(dir_name) + "/" + rel, Limits.MAX_IMAGE_FILE_BYTES))
+	return ImageTexture.create_from_image(img) if img != null else null
 
 
-static func _file_size(path: String) -> int:
+## Lê o arquivo inteiro só se tiver até `max_bytes`; senão devolve vazio.
+static func _read_limited(path: String, max_bytes: int) -> PackedByteArray:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
-		return 1 << 40
-	var n := f.get_length()
+		return PackedByteArray()
+	if f.get_length() > max_bytes:
+		f.close()
+		return PackedByteArray()
+	var b := f.get_buffer(f.get_length())
 	f.close()
-	return n
+	return b
