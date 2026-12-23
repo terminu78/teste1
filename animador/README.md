@@ -10,10 +10,12 @@ Animação por peças estilo Flash, offline. Projeto Godot independente (esta pa
     node tests/video_test.js /caminho/do/ffmpeg   # codificador de GIF
     # abrir project.godot no Godot e F5 para o editor
 
-Editor atual: toque numa peça para selecionar, arraste para mover (grava keyframe),
-Girar+/-, Master (liga a peça ao master anterior), Onion, Salvar. Linha do tempo e ▶.
+Editor: toque numa peça para selecionar, arraste para mover (grava chave). O botão Tutorial,
+com a mascote, ensina o básico num projeto à parte e abre sozinho na primeira vez.
 
-Painel lateral: aba Camadas (ordem, ver, travar, grupo de colisão) e aba Física.
+Painel lateral: aba Peças (adicionar, nomear, camada, a quem está presa, física, opacidade, ordem,
+duplicar, excluir), Camadas (ordem, ver, travar, grupo de colisão), Física e Malha.
+Formato: tamanho da folha (horizontal, vertical, quadrado ou livre), FPS e total de frames.
 Física: selecione a peça, escolha presa ou solta, ligue a física e aperte Play.
 "Gravar física em chaves" transforma o resultado em animação, do frame atual ao fim.
 

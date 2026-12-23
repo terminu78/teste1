@@ -130,12 +130,16 @@ func brush_radius(p: Piece) -> float:
 	return brush * maxf(p.size.x, p.size.y)
 
 
-func _draw_all(tint: Color, at := -1.0) -> void:
+func _draw_all(base: Color, at := -1.0) -> void:
 	var f := at if at >= 0.0 else frame
 	for id in _order:
 		if not _xf.has(id):
 			continue
 		var p: Piece = project.pieces[id]
+		var alpha := PieceOps.opacity(clip, p, f)
+		if alpha <= 0.0:
+			continue
+		var tint := Color(base, base.a * alpha)
 		draw_set_transform_matrix(_xf[id])
 		var r := Rect2(-p.pivot, p.size)
 		var tex: Texture2D = _tex.get(p.image)
@@ -166,6 +170,8 @@ func pick(point: Vector2) -> String:
 		var p: Piece = project.pieces[id]
 		if project.is_piece_locked(id) or not _xf.has(id):
 			continue
+		if PieceOps.opacity(clip, p, frame) < 0.02:
+			continue # invisível neste frame
 		var local: Vector2 = (_xf[id] as Transform2D).affine_inverse() * point
 		if Rect2(-p.pivot, p.size).has_point(local):
 			return id

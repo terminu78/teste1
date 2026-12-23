@@ -19,9 +19,11 @@ const RULER_H := 32.0
 const ROW_H := 40.0
 const BAR_W := 26.0
 const MODE_NAMES := ["Linear", "Degrau", "Suave", "Entrada", "Saída"]
+const PROP_NAMES := {"x": "Posição X", "y": "Posição Y", "r": "Rotação", "sx": "Largura", "sy": "Altura", "o": "Opacidade"}
 const PROP_COLORS := {
 	"x": Color(1.0, 0.45, 0.45), "y": Color(0.45, 1.0, 0.5), "r": Color(0.5, 0.65, 1.0),
 	"sx": Color(1.0, 0.85, 0.4), "sy": Color(0.9, 0.55, 1.0),
+	"o": Color(0.85, 0.85, 0.85),
 }
 
 var project: AnimProject
@@ -210,13 +212,18 @@ func _fit_range(t: Track) -> void:
 	_range = Vector2(lo - pad, hi + pad)
 
 
+## Altura das linhas de propriedade: cabem todas, mesmo na tela pequena.
+func _prop_h() -> float:
+	return minf(ROW_H, (size.y - RULER_H) / AnimClip.NUMERIC.size())
+
+
 func _draw_curves(font: Font, f0: int, f1: int) -> void:
 	draw_rect(Rect2(NAME_W, RULER_H, size.x - NAME_W, size.y - RULER_H), Color(0.13, 0.13, 0.17))
 	var t: Track = clip.track(selected_piece, curve_prop) if selected_piece != "" else null
 	if t != null and _drag != "point":
 		_fit_range(t)
 	if t == null:
-		draw_string(font, Vector2(NAME_W + 20, RULER_H + 50), "Sem chaves em '%s' nesta peça" % curve_prop, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.7, 0.7, 0.8))
+		draw_string(font, Vector2(NAME_W + 20, RULER_H + 50), "Sem chaves de %s nesta peça" % PROP_NAMES[curve_prop], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.7, 0.7, 0.8))
 	else:
 		var pts := PackedVector2Array()
 		for f in range(f0, f1 + 1):
@@ -233,12 +240,12 @@ func _draw_curves(font: Font, f0: int, f1: int) -> void:
 			draw_circle(pos, 9.0, Color(1, 0.85, 0.2) if sel else col)
 			draw_circle(pos, 4.0, Color(0.1, 0.1, 0.12))
 	draw_rect(Rect2(0, RULER_H, NAME_W, size.y - RULER_H), Color(0.14, 0.14, 0.19))
-	for i in AnimClip.PROPS.size():
-		var pr: String = AnimClip.PROPS[i]
-		var y := RULER_H + i * ROW_H
+	for i in AnimClip.NUMERIC.size():
+		var pr: String = AnimClip.NUMERIC[i]
+		var y := RULER_H + i * _prop_h()
 		if pr == curve_prop:
-			draw_rect(Rect2(0, y, NAME_W, ROW_H), Color(0.22, 0.24, 0.34))
-		draw_string(font, Vector2(12, y + 26), pr, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, PROP_COLORS[pr])
+			draw_rect(Rect2(0, y, NAME_W, _prop_h()), Color(0.22, 0.24, 0.34))
+		draw_string(font, Vector2(12, y + _prop_h() * 0.5 + 5), PROP_NAMES[pr], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, PROP_COLORS[pr])
 
 
 # ---------- entrada ----------
@@ -322,9 +329,9 @@ func press(pt: Vector2) -> void:
 		queue_redraw()
 	else:
 		if pt.x < NAME_W:
-			var i := floori((pt.y - RULER_H) / ROW_H)
-			if i >= 0 and i < AnimClip.PROPS.size():
-				curve_prop = AnimClip.PROPS[i]
+			var i := floori((pt.y - RULER_H) / _prop_h())
+			if i >= 0 and i < AnimClip.NUMERIC.size():
+				curve_prop = AnimClip.NUMERIC[i]
 				queue_redraw()
 			return
 		var t: Track = clip.track(selected_piece, curve_prop) if selected_piece != "" else null

@@ -198,7 +198,7 @@ func _desktop(ed: Control) -> void:
 	check(st.mode == Stage.Mode.ANCHOR, "tecla 2 = âncora")
 	await _key(KEY_1)
 	ed.panel.visible = true
-	ed.panel.current_tab = 0
+	ed.panel.current_tab = 1
 	await process_frame
 	ed.panel._name.grab_focus()
 	check(ed.panel._name.has_focus(), "campo de nome com foco")
@@ -246,10 +246,104 @@ func _desktop(ed: Control) -> void:
 	ed._close_menu()
 
 
+func _pieces_tab(ed: Control) -> void:
+	var pn: SidePanel = ed.panel
+	var proj: AnimProject = ed.project
+	ed.show_panel_tab(0)
+	ed.add_model("masc_d")
+	await process_frame
+	var root_id: String = ed.stage.selected
+	check(pn.piece_tree.get_selected().get_metadata(0) == root_id, "lista acompanha a seleção")
+	var arm := ""
+	for id in proj.piece_order:
+		if proj.pieces[id].name == "Braço E" and id > root_id: arm = id
+	pn._items[arm].select(0)
+	await process_frame
+	check(ed.stage.selected == arm, "tocar na lista seleciona no palco")
+	pn._piece_name.grab_focus()
+	pn._piece_name.text = "Bracinho"
+	ed._select_piece(root_id) # trocar de peça com o nome ainda aberto
+	pn._piece_name.release_focus()
+	check(proj.pieces[arm].name == "Bracinho" and proj.pieces[root_id].name == "Quadril", "o nome vai para a peça certa")
+	ed._select_piece(arm)
+	pn._sliders["opacity"][0].value = 0.5
+	check(is_equal_approx(proj.pieces[arm].opacity, 0.5), "opacidade")
+	ed._set_frame(0)
+	pn._opacity_key.pressed.emit()
+	ed._set_frame(4)
+	pn._sliders["opacity"][0].value = 1.0
+	ed._set_frame(2)
+	check(is_equal_approx(pn._sliders["opacity"][0].value, 0.75), "opacidade animada e mostrada no painel")
+	pn.set_piece_kind(1)
+	check(proj.pieces[arm].physics and proj.physics.enabled, "física pela aba Peças")
+	var n := proj.pieces.size()
+	ed._duplicate_piece()
+	check(proj.pieces.size() == n + 1 and ed.stage.selected != arm, "duplicar")
+	ed._delete_piece()
+	check(proj.pieces.size() == n and ed.stage.selected == "" and not pn._piece_attrs.visible, "excluir")
+	ed._select_piece(root_id)
+	ed._delete_piece()
+	check(proj.pieces.size() == n - 1 and proj.pieces[arm] != null, "excluir a raiz deixa as outras")
+	ed._undo()
+	check(proj.pieces.size() == n and proj.pieces.has(root_id), "desfazer traz a peça de volta")
+
+
+func _format(ed: Control) -> void:
+	var before := _content(ed.project)
+	ed.open_format()
+	await process_frame
+	var d: FormatDialog = ed.format_box
+	var len0: int = ed.stage.clip.length
+	d.size_box.select(3)
+	d.size_box.item_selected.emit(3)
+	d.fps.value = 24
+	check(int(d.frames.value) == len0 * 2 and d.rate_box.selected == 4, "o dobro de FPS pede o dobro de frames")
+	d.apply()
+	await process_frame
+	check(ed.format_box == null and ed.project.canvas == Vector2i(1080, 1920) and ed.stage.clip.fps == 24 and ed.stage.clip.length == len0 * 2, "formato aplicado")
+	ed._undo()
+	check(_content(ed.project) == before, "um desfazer volta o formato")
+	ed.open_format()
+	await _key(KEY_ESCAPE)
+	check(ed.format_box == null and _content(ed.project) == before, "Esc fecha o formato")
+
+
+func _tutorial(ed: Control) -> void:
+	var before := _content(ed.project)
+	var hist: int = ed.history._undo.size()
+	var saved := ProjectIO.read_bytes("demo", ed.project.pieces[ed.project.piece_order[0]].image)
+	ed.start_tutorial()
+	await process_frame
+	check(ed.project.pieces.is_empty() and ed.tutorial != null, "tutorial começa numa folha vazia")
+	ed._save()
+	check(not FileAccess.file_exists("user://projects/tutorial/project.json"), "não salva durante o tutorial")
+	for i in 40:
+		if ed.tutorial.step == ed.tutorial._steps.size() - 1:
+			break
+		var at: int = ed.tutorial.step
+		if ed.tutorial._help.visible: ed.tutorial.do_it()
+		else: ed.tutorial._next.pressed.emit()
+		for k in 6: await process_frame
+		check(ed.tutorial.step == at + 1, "passo %d avança" % (at + 1))
+	check(ed.playing and not ed.tutorial._quit.visible, "chega ao fim tocando; com projeto aberto não oferece guardar a cena")
+	ed.tutorial._next.pressed.emit()
+	await process_frame
+	check(ed.tutorial == null and _content(ed.project) == before and ed.history._undo.size() == hist, "projeto e histórico voltam iguais")
+	check(ed.project_dir == "demo" and ProjectIO.read_bytes("demo", ed.project.pieces[ed.project.piece_order[0]].image) == saved, "imagens intactas")
+	ed.project.assign(AnimProject.create_default())
+	ed._after_restore()
+	ed.start_tutorial()
+	ed.add_model("masc_d")
+	ed.end_tutorial(true)
+	await process_frame
+	check(ed.project.pieces.size() == 11 and ed.stage._tex.values().all(func(t): return t != null), "guardar a cena vira o projeto")
+
+
 func _init() -> void:
 	ProjectFile._wipe("demo") # começa sempre do zero (dados de teste deste usuário do sistema)
 	var ed: Control = load("res://scripts/ui/editor.gd").new()
 	ed.size = Vector2(1000, 700)
+	ed.auto_tutorial = false
 	root.add_child(ed)
 	await process_frame
 	await process_frame
@@ -357,5 +451,8 @@ func _init() -> void:
 	await _panels_and_physics(ed)
 	await _models_and_mesh(ed)
 	await _desktop(ed)
+	await _pieces_tab(ed)
+	await _format(ed)
+	await _tutorial(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)

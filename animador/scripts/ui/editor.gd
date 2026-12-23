@@ -2,10 +2,14 @@ extends Control
 ## Editor: palco (em cima), linha do tempo (meio) e barra de ferramentas (embaixo).
 ## Toda edição passa por `history` (desfazer/refazer).
 
-const PROJECT_DIR := "demo"
+const MAIN_DIR := "demo"
+const TUTORIAL_DIR := "tutorial"
+const PREFS := "user://prefs.cfg"
 
 var project: AnimProject
-var history := History.new(PROJECT_DIR)
+var project_dir := MAIN_DIR # muda só durante o tutorial
+var history := History.new(MAIN_DIR)
+var auto_tutorial := true   # oferece o tutorial na primeira abertura
 var view: Control
 var stage: Stage
 var timeline: Timeline
@@ -31,14 +35,15 @@ var multi_btn: Button
 var undo_btn: Button
 var redo_btn: Button
 var help_btn: Button
+var bar_buttons := {}         # texto inicial -> Button (usado pelo tutorial)
 var _fallback_dialog: FileDialog
 
 
 func _ready() -> void:
-	var loaded := ProjectIO.load_project(PROJECT_DIR)
+	var loaded := ProjectIO.load_project(project_dir)
 	if loaded["project"] != null:
 		project = loaded["project"]
-		ProjectIO.cleanup_orphans(project, PROJECT_DIR)
+		ProjectIO.cleanup_orphans(project, project_dir)
 	else:
 		project = AnimProject.create_default()
 
@@ -77,16 +82,18 @@ func _ready() -> void:
 	status.add_theme_constant_override("outline_size", 6)
 	view.add_child(status)
 
-	var err := stage.setup(project, project.clips[0], PROJECT_DIR)
+	var err := stage.setup(project, project.clips[0], project_dir)
 	if err != "":
 		push_error(err)
 	timeline.setup(project, project.clips[0])
-	panel.setup(project, _edit, func(l): history.begin(project, l), _commit)
+	panel.setup(project, stage, _edit, func(l): history.begin(project, l), _commit)
 	panel.structure_changed.connect(func(): stage.refresh_structure(); timeline.queue_redraw())
 	panel.bake_requested.connect(bake_physics)
 	panel.tool_requested.connect(_set_mode)
 	panel.brush_changed.connect(func(v): stage.brush = v; stage.queue_redraw())
 	panel.shape_reset_requested.connect(_reset_shape)
+	panel.piece_requested.connect(_select_piece)
+	panel.piece_command.connect(_piece_command)
 	panel.show_tool(Stage.Mode.MOVE)
 	stage.selection_changed.connect(func(id): timeline.selected_piece = id; timeline.queue_redraw(); _sync_panel(); _refresh_status())
 	stage.edited.connect(timeline.queue_redraw)
@@ -107,6 +114,8 @@ func _ready() -> void:
 	_fit_stage()
 	_refresh_status()
 	set_process(false)
+	if auto_tutorial and project.pieces.is_empty() and not _pref("tutorial_seen"):
+		start_tutorial.call_deferred()
 
 
 # ---------- construção da barra ----------
@@ -116,17 +125,17 @@ func _build_bar(bar: Container) -> void:
 	redo_btn = _btn(bar, "Refazer", _redo)
 	_btn(bar, "Salvar", _save)
 	_btn(bar, "Arquivo", open_file_menu)
+	_btn(bar, "Formato", open_format)
 	_btn(bar, "Importar", _open_picker)
 	_btn(bar, "Exportar", open_export)
 	_btn(bar, "Modelos", open_models)
-	_btn(bar, "+Peça", _add_piece)
+	_btn(bar, "Tutorial", start_tutorial)
 	_btn(bar, "Painel", func(): panel.visible = not panel.visible)
 	_btn(bar, "Tempo", func(): timeline.visible = not timeline.visible)
 	mode_btn = _btn(bar, "Mover", _cycle_mode)
 	cut_btn = _btn(bar, "Corte: tira", func():
 		cut_removes = not cut_removes
 		cut_btn.text = "Corte: tira" if cut_removes else "Corte: copia")
-	_btn(bar, "Master", _make_master_of_previous)
 	_btn(bar, "Girar+", func(): _rotate(0.2))
 	_btn(bar, "Girar-", func(): _rotate(-0.2))
 	_btn(bar, "+Chave", timeline_call.bind("add_key_pose"))
@@ -147,6 +156,8 @@ func _build_bar(bar: Container) -> void:
 	_btn(bar, "Zoom-", func(): timeline.zoom(0.8))
 	_btn(bar, "Onion", _toggle_onion)
 	help_btn = _btn(bar, "Atalhos", open_help)
+	for b in bar.get_children():
+		bar_buttons[(b as Button).text] = b
 
 
 func _btn(parent: Node, text: String, cb: Callable) -> Button:
@@ -246,6 +257,7 @@ func _set_frame(f: float) -> void:
 	stage.set_frame(f)
 	timeline.frame = int(stage.frame)
 	timeline.queue_redraw()
+	panel.sync_frame()
 	_refresh_status()
 
 
@@ -265,7 +277,9 @@ func _sync_panel() -> void:
 
 func _refresh_status() -> void:
 	var c := stage.clip
-	status.text = "frame %d/%d  sel: %s" % [int(stage.frame), c.length, stage.selected if stage.selected != "" else "-"]
+	var p: Piece = project.pieces.get(stage.selected)
+	status.text = "frame %d de %d, %d FPS, folha %d x %d%s" % [int(stage.frame), c.length - 1, c.fps, project.canvas.x, project.canvas.y,
+		"" if p == null else ", peça: " + p.name]
 	undo_btn.disabled = not history.can_undo()
 	redo_btn.disabled = not history.can_redo()
 
@@ -441,6 +455,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _busy():
 		if k.keycode == KEY_ESCAPE and _menu_box != null:
 			_close_menu()
+		elif k.keycode == KEY_ESCAPE and format_box != null:
+			format_box.close()
 		return
 	if not k.is_command_or_control_pressed() and k.keycode in [KEY_LEFT, KEY_RIGHT]: # segurar repete
 		_step(-1 if k.keycode == KEY_LEFT else 1)
@@ -506,12 +522,14 @@ func _toggle_onion() -> void:
 
 
 func _save() -> void:
-	status.text = "Salvo" if ProjectIO.save(project, PROJECT_DIR) == OK else "Erro ao salvar"
+	if _in_tutorial():
+		return
+	status.text = "Salvo" if ProjectIO.save(project, project_dir) == OK else "Erro ao salvar"
 
 
 ## Alguma tela por cima do editor.
 func _busy() -> bool:
-	return baker != null or export_box != null or _models_box != null or _menu_box != null
+	return baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
 
 
 # ---------- menu simples (texto + botões) ----------
@@ -550,6 +568,8 @@ func _close_menu() -> void:
 
 # ---------- arquivo do projeto ----------
 func open_file_menu() -> void:
+	if _in_tutorial():
+		return
 	if not _busy():
 		_menu("O projeto fica guardado neste navegador. Baixe uma cópia para ter um backup ou continuar em outro aparelho.",
 			[["Baixar projeto (.animador)", func(): _close_menu(); download_project()],
@@ -558,7 +578,7 @@ func open_file_menu() -> void:
 
 
 func download_project() -> bool:
-	var res := ProjectFile.pack(project, PROJECT_DIR)
+	var res := ProjectFile.pack(project, project_dir)
 	status.text = res["error"] if res.has("error") else FrameExporter.deliver(res)
 	return not res.has("error")
 
@@ -583,6 +603,8 @@ func _open_project_path(path: String) -> void:
 
 ## Abrir troca o projeto inteiro e não tem desfazer: pergunta antes.
 func ask_open(bytes: PackedByteArray) -> void:
+	if _in_tutorial():
+		return
 	if ProjectFile.entries(bytes).is_empty():
 		status.text = "Este arquivo não é um projeto do animador"
 	elif project.pieces.is_empty():
@@ -595,7 +617,7 @@ func ask_open(bytes: PackedByteArray) -> void:
 
 
 func load_project_file(bytes: PackedByteArray) -> void:
-	var res := ProjectFile.unpack(bytes, PROJECT_DIR)
+	var res := ProjectFile.unpack(bytes, project_dir)
 	if res["project"] == null:
 		status.text = res["error"]
 		return
@@ -611,15 +633,62 @@ func load_project_file(bytes: PackedByteArray) -> void:
 
 # ---------- edições ----------
 func _add_piece() -> void:
+	var made := [""]
 	_edit("Adicionar peça", func():
 		var p := Piece.new()
 		p.id = project.new_id("p")
-		p.name = "Peça %s" % p.id
-		p.pos = Vector2(200 + 120 * (project.pieces.size() % 8), 300)
+		p.name = "Peça %d" % (project.pieces.size() + 1)
+		p.pos = Vector2(project.canvas) * 0.5 + Vector2(110 * (project.pieces.size() % 5 - 2), 0)
 		p.layer_id = panel.active_layer
+		p.z = _front_z(p.layer_id)
 		if project.add_piece(p):
-			stage.refresh_structure()
-			timeline.layout())
+			made[0] = p.id)
+	_after_pieces(made[0])
+
+
+## Peça nova entra na frente das outras da camada.
+func _front_z(layer_id: String) -> int:
+	var ids := project.layer_pieces(layer_id)
+	return 0 if ids.is_empty() else (project.pieces[ids[-1]] as Piece).z + 1
+
+
+func _after_pieces(select: String) -> void:
+	stage.refresh_structure()
+	timeline.layout()
+	_select_piece(select)
+
+
+func _piece_command(cmd: String) -> void:
+	match cmd:
+		"import": _open_picker()
+		"model": open_models()
+		"block": _add_piece()
+		"duplicate": _duplicate_piece()
+		"delete": _delete_piece()
+
+
+func _duplicate_piece() -> void:
+	if not project.pieces.has(stage.selected):
+		return
+	history.begin(project, "Duplicar peça")
+	var res := PieceOps.copy_piece(project, project_dir, stage.selected)
+	if res.has("error"):
+		history.cancel()
+		status.text = res["error"]
+		return
+	_commit()
+	_after_pieces(res["id"])
+
+
+func _delete_piece() -> void:
+	var id := stage.selected
+	if not project.pieces.has(id) or project.is_piece_locked(id):
+		return
+	var n: String = project.pieces[id].name
+	_edit("Excluir peça", func(): PieceOps.remove(project, id, stage.frame))
+	timeline.selection.clear()
+	_after_pieces("")
+	status.text = "Excluída: %s (Desfazer traz de volta)" % n
 
 
 func _rotate(delta: float) -> void:
@@ -632,15 +701,6 @@ func _rotate(delta: float) -> void:
 		var p: Piece = project.pieces[stage.selected]
 		var cur := stage.clip.track(p.id, "r")
 		stage.set_pose_key(p.id, "r", (cur.sample(stage.frame, p.rot) if cur else p.rot) + delta))
-
-
-## Atalho de demonstração: a peça selecionada passa a ser slave da anterior.
-func _make_master_of_previous() -> void:
-	var i := project.piece_order.find(stage.selected)
-	if i > 0:
-		_edit("Definir master", func():
-			if project.set_master(stage.selected, project.piece_order[i - 1]):
-				stage.refresh_structure())
 
 
 func _cycle_mode() -> void:
@@ -665,6 +725,117 @@ func _reset_shape() -> void:
 		zero.resize(project.pieces[id].mesh.count())
 		stage.clip.set_key(id, "m", int(stage.frame), zero))
 	timeline.queue_redraw()
+
+
+# ---------- formato, FPS e duração ----------
+var format_box: FormatDialog
+
+
+func open_format() -> void:
+	if _busy():
+		return
+	if playing:
+		_toggle_play()
+	format_box = FormatDialog.new(project, stage.clip)
+	format_box.closed.connect(func(): format_box = null)
+	format_box.applied.connect(apply_format)
+	add_child(format_box)
+
+
+func apply_format(o: Dictionary) -> void:
+	_edit("Formato", func():
+		DocOps.resize_canvas(project, o["size"], o["fit"])
+		DocOps.set_fps(stage.clip, o["fps"], o["keep_time"])
+		DocOps.set_length(stage.clip, o["length"]))
+	timeline.selection.clear()
+	timeline.layout()
+	reset_zoom()
+	_set_frame(clampf(stage.frame, 0, stage.clip.length - 1))
+
+
+# ---------- tutorial ----------
+var tutorial: Tutorial
+var _kept := {}            # projeto da pessoa, guardado durante o tutorial
+
+
+func _pref(key: String) -> bool:
+	var c := ConfigFile.new()
+	return c.load(PREFS) == OK and c.get_value("app", key, false) == true
+
+
+func _set_pref(key: String) -> void:
+	var c := ConfigFile.new()
+	c.load(PREFS)
+	c.set_value("app", key, true)
+	c.save(PREFS)
+
+
+func _in_tutorial() -> bool:
+	if tutorial != null:
+		status.text = "Saia do tutorial primeiro"
+	return tutorial != null
+
+
+## O tutorial usa um projeto e uma pasta próprios. O da pessoa fica na memória,
+## com o histórico, e volta igual no fim.
+func start_tutorial() -> void:
+	if tutorial != null or _busy():
+		return
+	if playing:
+		_toggle_play()
+	_kept = {"json": JSON.stringify(project.to_dict()), "history": history, "empty": project.pieces.is_empty()}
+	ProjectFile._wipe(TUTORIAL_DIR)
+	_use_project(TUTORIAL_DIR, History.new(TUTORIAL_DIR), AnimProject.create_default())
+	timeline.visible = true
+	_set_mode(Stage.Mode.MOVE)
+	tutorial = Tutorial.new(self)
+	tutorial.finished.connect(end_tutorial)
+	top.get_parent().add_child(tutorial)
+	top.get_parent().move_child(tutorial, 1)
+
+
+func _use_project(dir: String, h: History, p: AnimProject) -> void:
+	project_dir = dir
+	history = h
+	stage.dir_name = dir
+	project.assign(p)
+	stage.selected = ""
+	timeline.selected_piece = ""
+	_after_restore()
+	_set_frame(0)
+	reset_zoom()
+
+
+func tutorial_can_keep() -> bool:
+	return _kept["empty"]
+
+
+## `keep` = a cena do tutorial vira o projeto (só se o da pessoa estava vazio).
+func end_tutorial(keep: bool) -> void:
+	if playing:
+		_toggle_play()
+	var file := ProjectFile.pack(project, project_dir) if keep and tutorial_can_keep() else {}
+	tutorial.queue_free()
+	tutorial = null
+	var old := AnimProject.from_dict(JSON.parse_string(_kept["json"]))
+	_use_project(MAIN_DIR, _kept["history"], old["project"])
+	_kept = {}
+	ProjectFile._wipe(TUTORIAL_DIR)
+	_set_pref("tutorial_seen")
+	bar_scroll.scroll_horizontal = 0
+	if file.has("bytes"):
+		load_project_file(file["bytes"])
+
+
+func show_panel_tab(i: int) -> void:
+	panel.visible = true
+	panel.current_tab = i
+
+
+## Na tela pequena o painel sai da frente do palco.
+func compact_panel() -> void:
+	if _small:
+		panel.visible = false
 
 
 # ---------- exportar ----------
@@ -736,7 +907,7 @@ func close_models() -> void:
 func add_model(id: String) -> void:
 	close_models()
 	history.begin(project, "Adicionar modelo")
-	var res := ModelLibrary.add(project, PROJECT_DIR, id, panel.active_layer)
+	var res := ModelLibrary.add(project, project_dir, id, panel.active_layer)
 	if res.has("error"):
 		history.cancel()
 		status.text = res["error"]
@@ -750,7 +921,7 @@ func add_model(id: String) -> void:
 func _on_cut(id: String, rect: Rect2i) -> void:
 	var src := (project.pieces[id] as Piece).image
 	history.begin(project, "Cortar", [src])
-	var res := PieceOps.cut(project, PROJECT_DIR, id, rect, cut_removes)
+	var res := PieceOps.cut(project, project_dir, id, rect, cut_removes)
 	if res.has("error"):
 		history.cancel()
 		status.text = res["error"]
@@ -807,7 +978,7 @@ func _on_web_picked(args: Array) -> void:
 		var bytes := PackedByteArray()
 		if buf is JavaScriptObject and JavaScriptBridge.is_js_buffer(buf):
 			bytes = JavaScriptBridge.js_buffer_to_packed_byte_array(buf)
-		items.append([str(args[i]), func(id): return ProjectIO.import_bytes(PROJECT_DIR, bytes, id)])
+		items.append([str(args[i]), func(id): return ProjectIO.import_bytes(project_dir, bytes, id)])
 	_import(items)
 
 
@@ -820,7 +991,7 @@ func import_paths(paths: PackedStringArray) -> void:
 			return
 	var items := []
 	for path in paths:
-		items.append([path, func(id): return ProjectIO.import_image(PROJECT_DIR, path, id)])
+		items.append([path, func(id): return ProjectIO.import_image(project_dir, path, id)])
 	_import(items)
 
 
@@ -832,6 +1003,7 @@ func _import(items: Array) -> void:
 	history.begin(project, "Importar imagem")
 	var added := 0
 	var rejected := 0
+	var last := ""
 	for item in items:
 		var p := Piece.new()
 		p.id = project.new_id("p")
@@ -847,14 +1019,15 @@ func _import(items: Array) -> void:
 		p.scl = Vector2.ONE * minf(1.0, minf(fit.x, fit.y))
 		p.pos = Vector2(project.canvas) * 0.5
 		p.layer_id = panel.active_layer
+		p.z = _front_z(p.layer_id)
 		if not project.add_piece(p):
 			rejected += 1
 			continue
+		last = p.id
 		added += 1
 	if added > 0:
 		_commit()
-		stage.refresh_structure()
-		timeline.layout()
+		_after_pieces(last) # já selecionada, pronta para dar nome
 	else:
 		history.cancel()
 	status.text = "Importadas: %d  rejeitadas: %d" % [added, rejected]

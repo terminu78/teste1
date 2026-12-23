@@ -148,20 +148,28 @@ func can_collide(layer_a: String, layer_b: String) -> bool:
 	return ga > 0 and ga == layers[b].collision_group
 
 
-## Ordem de desenho: camada (de baixo p/ cima) e depois z.
+## Ordem de desenho: camada (de baixo p/ cima), depois z, depois criação.
 func draw_order() -> Array[String]:
 	var ids: Array[String] = []
+	for l in layers:
+		if l.visible:
+			for id in layer_pieces(l.id):
+				if (pieces[id] as Piece).visible:
+					ids.append(id)
+	return ids
+
+
+## Peças de uma camada, de trás para a frente (inclui as ocultas).
+func layer_pieces(layer_id: String) -> Array[String]:
+	var ids: Array[String] = []
+	var at := {}
 	for id in piece_order:
-		var p: Piece = pieces[id]
-		var li := _layer_index(p.layer_id)
-		if li >= 0 and layers[li].visible and p.visible:
+		if (pieces[id] as Piece).layer_id == layer_id:
+			at[id] = at.size()
 			ids.append(id)
 	ids.sort_custom(func(a, b):
-		var pa: Piece = pieces[a]
-		var pb: Piece = pieces[b]
-		var la := _layer_index(pa.layer_id)
-		var lb := _layer_index(pb.layer_id)
-		return la < lb or (la == lb and pa.z < pb.z))
+		var d: int = (pieces[a] as Piece).z - (pieces[b] as Piece).z
+		return d < 0 or (d == 0 and at[a] < at[b]))
 	return ids
 
 

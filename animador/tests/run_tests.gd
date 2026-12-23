@@ -26,6 +26,8 @@ func _init() -> void:
 	test_mesh()
 	test_sway()
 	test_models()
+	test_doc_ops()
+	test_piece_attrs()
 	test_project_file()
 	print("RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
@@ -438,7 +440,7 @@ func test_sway() -> void:
 
 func test_models() -> void:
 	var models := ModelLibrary.list()
-	check(models.size() == 27, "27 modelos")
+	check(models.size() == 47, "47 modelos")
 	for m in models:
 		check(ModelLibrary.thumb(m["id"]) != null, "miniatura " + m["id"])
 		var pr := AnimProject.create_default()
@@ -453,7 +455,7 @@ func test_models() -> void:
 			var p: Piece = pr.pieces[id]
 			var img := ProjectIO.load_image("teste_modelos", p.image)
 			check(img != null and Vector2(img.get_size()) == p.size, "imagem de " + p.name)
-			check((p.parent_id == "") == (id == res["id"]) or m["id"] == "p2_extra", "só a raiz fica sem master")
+			check((p.parent_id == "") == (id == res["id"]) or m["id"] in ["p2_extra", "masc_andando"], "só a raiz fica sem master")
 			var used := Rect2(-p.pivot, p.size)
 			var b: Rect2 = (out[id] as Transform2D) * used
 			r = b if r.size == Vector2.ZERO else r.merge(b)
@@ -507,3 +509,95 @@ func _zip(files: Dictionary) -> PackedByteArray:
 		z.close_file()
 	z.close()
 	return FileAccess.get_file_as_bytes("user://t_pf.zip")
+
+
+func _world(pr: AnimProject, id: String, f: float) -> Transform2D:
+	var out := {}
+	var rig := Rig.new()
+	rig.rebuild(pr)
+	rig.solve(pr, pr.clips[0], f, out)
+	return out[id]
+
+
+func _close(a: Transform2D, b: Transform2D) -> bool:
+	return a.origin.distance_to(b.origin) < 0.05 and a.x.distance_to(b.x) < 0.001 and a.y.distance_to(b.y) < 0.001
+
+
+func test_doc_ops() -> void:
+	var pr := AnimProject.create_default()
+	ModelLibrary.add(pr, "teste_doc", "masc_d", pr.layers[0].id)
+	var c := pr.clips[0]
+	var root_id: String = pr.piece_order[0]
+	c.set_key(root_id, "x", 0, 640.0)
+	c.set_key(root_id, "x", 12, 680.0, Track.Interp.EASE)
+	var r0 := DocOps.content_rect(pr)
+	var w0 := _world(pr, pr.piece_order[2], 6)
+	check(DocOps.resize_canvas(pr, Vector2i(1080, 1920), true), "troca o formato")
+	var r1 := DocOps.content_rect(pr)
+	check(absf(maxf(r1.size.x / 1080.0, r1.size.y / 1920.0) - maxf(r0.size.x / 1280.0, r0.size.y / 720.0)) < 0.01, "ocupa a folha nova na mesma proporção")
+	check(Rect2(0, 0, 1080, 1920).grow(1).encloses(r1), "cabe na folha nova")
+	check(is_equal_approx(r1.size.aspect(), r0.size.aspect()), "sem distorcer")
+	DocOps.resize_canvas(pr, Vector2i(1280, 720), true)
+	check(_world(pr, pr.piece_order[2], 6).origin.distance_to(w0.origin) < 0.5, "voltar ao formato antigo devolve o desenho")
+	DocOps.resize_canvas(pr, Vector2i(1280, 1720), false)
+	check(_world(pr, pr.piece_order[2], 6).origin.distance_to(w0.origin + Vector2(0, 500)) < 0.5, "sem ajustar, só recentra")
+	check(not DocOps.resize_canvas(pr, pr.canvas), "mesmo tamanho não muda nada")
+	DocOps.resize_canvas(pr, Vector2i(999999, 1))
+	check(pr.canvas == Vector2i(Limits.MAX_IMAGE_DIM, DocOps.MIN_SIDE), "tamanho limitado")
+	check(DocOps.set_fps(c, 24, true) and c.length == 48 and c.track(root_id, "x").has_key(24) and c.track(root_id, "x").modes[1] == Track.Interp.EASE, "24 FPS mantém a duração")
+	check(DocOps.set_fps(c, 12, true) and c.length == 24 and c.track(root_id, "x").has_key(12), "e volta")
+	check(DocOps.set_fps(c, 30, false) and c.length == 24 and c.track(root_id, "x").has_key(12), "sem manter a duração as chaves ficam")
+	c.length = Limits.MAX_FRAMES
+	check(not DocOps.set_fps(c, 60, true) and c.fps == 30, "recusa passar do limite de frames")
+	check(DocOps.set_length(c, 6) and c.length == 6 and not c.track(root_id, "x").has_key(12), "encurtar apaga o que sobra")
+
+
+func test_piece_attrs() -> void:
+	var pr := AnimProject.create_default()
+	ModelLibrary.add(pr, "teste_attr", "masc_d", pr.layers[0].id)
+	var c := pr.clips[0]
+	var by := {}
+	for id in pr.pieces: by[pr.pieces[id].name] = id
+	var arm: String = by["Braço E"]
+	c.set_key(by["Tronco"], "r", 0, 0.0)
+	c.set_key(by["Tronco"], "r", 10, 1.0)
+	c.set_key(arm, "r", 0, 0.1)
+	c.set_key(arm, "r", 10, 2.0)
+	var w0 := _world(pr, arm, 0)
+	var w10 := _world(pr, arm, 10)
+	check(PieceOps.reparent(pr, arm, "") and pr.pieces[arm].parent_id == "", "solta do master")
+	check(_close(_world(pr, arm, 0), w0) and _close(_world(pr, arm, 10), w10), "não sai do lugar ao soltar")
+	check(PieceOps.reparent(pr, arm, by["Cabeça"]) and _close(_world(pr, arm, 0), w0) and _close(_world(pr, arm, 10), w10), "nem ao prender noutra")
+	check(not PieceOps.reparent(pr, by["Tronco"], arm) and pr.pieces[by["Tronco"]].parent_id == by["Quadril"], "recusa ciclo")
+	var hand := _world(pr, by["Antebraço E"], 10)
+	PieceOps.remove(pr, arm, 10)
+	check(not pr.pieces.has(arm) and pr.pieces[by["Antebraço E"]].parent_id == by["Cabeça"] and _close(_world(pr, by["Antebraço E"], 10), hand), "excluir passa os filhos adiante sem mexer")
+	# opacidade
+	var head: Piece = pr.pieces[by["Cabeça"]]
+	PieceOps.set_opacity(c, head, 5, 2.0)
+	check(head.opacity == 1.0, "opacidade limitada")
+	PieceOps.set_opacity(c, head, 5, 0.4)
+	check(c.track(head.id, "o") == null and is_equal_approx(PieceOps.opacity(c, head, 20), 0.4), "sem chaves vale para tudo")
+	PieceOps.toggle_opacity_key(c, head, 0)
+	PieceOps.set_opacity(c, head, 10, 0.8)
+	check(is_equal_approx(PieceOps.opacity(c, head, 5), 0.6), "opacidade animada")
+	PieceOps.toggle_opacity_key(c, head, 0)
+	PieceOps.toggle_opacity_key(c, head, 10)
+	check(c.track(head.id, "o") == null and is_equal_approx(head.opacity, 0.8), "tirar as chaves mantém o valor")
+	# ordem e cópia
+	var ids := pr.layer_pieces(head.layer_id)
+	var i := ids.find(head.id)
+	check(PieceOps.move_z(pr, head.id, -1) and pr.layer_pieces(head.layer_id).find(head.id) == i - 1, "para trás")
+	check(PieceOps.move_z(pr, head.id, 1) and not PieceOps.move_z(pr, pr.layer_pieces(head.layer_id)[-1], 1), "para a frente até o topo")
+	c.set_key(head.id, "o", 3, 0.5)
+	var dup := PieceOps.copy_piece(pr, "teste_attr", head.id)
+	var d: Piece = pr.pieces[dup["id"]]
+	check(d.image != head.image and ProjectIO.load_image("teste_attr", d.image) != null and c.track(d.id, "o").has_key(3), "cópia com imagem e chaves próprias")
+	var back := AnimProject.from_dict(JSON.parse_string(JSON.stringify(pr.to_dict())))
+	check(back["error"] == "" and is_equal_approx(back["project"].pieces[head.id].opacity, 0.8), "opacidade salva e abre")
+	# caminhada: exatamente um desenho por frame
+	pr = AnimProject.create_default()
+	ModelLibrary.add(pr, "teste_attr", "masc_andando", pr.layers[0].id)
+	for f in pr.clips[0].length:
+		var on := pr.piece_order.filter(func(id): return PieceOps.opacity(pr.clips[0], pr.pieces[id], f) > 0.0)
+		check(on == [pr.piece_order[f % 12]], "caminhada: frame %d" % f)

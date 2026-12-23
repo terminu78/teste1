@@ -57,3 +57,11 @@ GIF e MP4 são codificados no navegador por `web/video.js`: o Godot envia cada f
 ## Arquivo do projeto
 
 `.animador` é um .zip com `project.json` e `images/`. `ProjectFile.unpack` lê os tamanhos no índice antes de descompactar, só extrai imagens citadas pelo projeto, decodifica e regrava cada uma, e só troca o projeto atual se tudo estiver válido.
+
+## Formato, opacidade e tutorial
+
+- `DocOps` muda folha, FPS e duração. Só as peças sem master são reposicionadas; as presas acompanham.
+- A opacidade é `Piece.opacity`, ou a prop `o` do clipe se houver chaves. Modelos com `"swap": true` (caminhada da mascote) são um desenho por peça, mostrados um de cada vez por essas chaves.
+- `PieceOps.reparent` troca o master recalculando repouso e chaves, para a peça não sair do lugar.
+- `Tutorial` roda na pasta `tutorial`; o projeto da pessoa e o histórico ficam na memória e voltam no fim. Cada passo avança pela ação real.
+- As imagens do app são importadas em WebP com perda (qualidade 0,9), definido em `[importer_defaults]`: o site baixa menos dados.

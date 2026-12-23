@@ -1,6 +1,6 @@
 class_name SidePanel
 extends TabContainer
-## Painel lateral com as abas "Camadas" e "Física". Não altera o projeto
+## Painel lateral com as abas "Peças", "Camadas", "Física" e "Malha". Não altera o projeto
 ## sozinho: toda mudança passa por `edit` (Callable(rótulo, função)), que o
 ## editor liga ao histórico.
 
@@ -8,12 +8,16 @@ signal structure_changed
 signal bake_requested
 signal tool_requested(mode: int)
 signal brush_changed(value: float)
+signal piece_requested(id: String)
+signal piece_command(command: String) # import, block, model, duplicate, delete
 
 const BOUND_NAMES := ["Limites: nenhum", "Limites: chão", "Limites: caixa"]
 const KIND_NAMES := ["Peça: sem física", "Peça: presa ao master", "Peça: solta"]
 
 var project: AnimProject
 var piece_id := ""
+var stage: Stage
+var piece_tree: Tree
 var active_layer := ""
 var edit: Callable
 var gesture_begin: Callable
@@ -33,13 +37,15 @@ var _loading := false
 var _dragging := false
 
 
-func setup(p: AnimProject, edit_fn: Callable, begin_fn: Callable, end_fn: Callable) -> void:
+func setup(p: AnimProject, st: Stage, edit_fn: Callable, begin_fn: Callable, end_fn: Callable) -> void:
 	project = p
+	stage = st
 	edit = edit_fn
 	gesture_begin = begin_fn
 	gesture_end = end_fn
 	custom_minimum_size.x = 400
 	get_tab_bar().focus_mode = Control.FOCUS_NONE
+	_build_pieces()
 	_build_layers()
 	_build_physics()
 	_build_mesh()
@@ -70,6 +76,209 @@ func _button(parent: Node, text: String, cb: Callable, width := 0.0) -> Button:
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
+
+
+func _option(box: Node, title: String, cb: Callable) -> OptionButton:
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var l := Label.new()
+	l.text = title
+	l.custom_minimum_size.x = 84
+	row.add_child(l)
+	var o := OptionButton.new()
+	o.custom_minimum_size.y = 48
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	o.clip_text = true
+	o.fit_to_longest_item = false
+	o.focus_mode = Control.FOCUS_NONE
+	o.get_popup().add_theme_constant_override("v_separation", 18)
+	o.item_selected.connect(func(i): cb.call(o.get_item_metadata(i)))
+	row.add_child(o)
+	return o
+
+
+var _piece_name: LineEdit
+var _piece_attrs: Control
+var _piece_layer: OptionButton
+var _piece_parent: OptionButton
+var _piece_kind: OptionButton
+var _piece_visible: CheckBox
+var _opacity_key: Button
+var _dup: Button
+var _del: Button
+var _renaming := ""        # peça cujo nome está sendo digitado
+var _tree_sig := []
+
+
+func _build_pieces() -> void:
+	var box := _page("Peças")
+	var add := HBoxContainer.new()
+	box.add_child(add)
+	for c in [["+ Imagem", "import"], ["+ Modelo", "model"], ["+ Bloco", "block"]]:
+		var cmd: String = c[1]
+		_button(add, c[0], func(): piece_command.emit(cmd))
+	piece_tree = Tree.new()
+	piece_tree.columns = 2
+	piece_tree.hide_root = true
+	piece_tree.custom_minimum_size.y = 250
+	piece_tree.focus_mode = Control.FOCUS_NONE
+	piece_tree.select_mode = Tree.SELECT_ROW
+	piece_tree.set_column_expand(1, false)
+	piece_tree.set_column_custom_minimum_width(1, 52)
+	piece_tree.add_theme_constant_override("v_separation", 10)
+	piece_tree.item_selected.connect(func():
+		if not _loading:
+			piece_requested.emit(piece_tree.get_selected().get_metadata(0)))
+	piece_tree.item_edited.connect(func(): # caixinha "aparece"
+		var it := piece_tree.get_edited()
+		var p: Piece = project.pieces.get(it.get_metadata(0))
+		if p != null and not _loading:
+			var on := it.is_checked(1)
+			_change.call_deferred("Mostrar peça", func(): p.visible = on))
+	box.add_child(piece_tree)
+	var attrs := VBoxContainer.new()
+	_piece_attrs = attrs
+	box.add_child(attrs)
+	_piece_name = LineEdit.new()
+	_piece_name.max_length = Limits.MAX_NAME
+	_piece_name.placeholder_text = "Nome da peça"
+	_piece_name.custom_minimum_size.y = 52
+	_piece_name.focus_entered.connect(func(): _renaming = piece_id)
+	_piece_name.text_submitted.connect(func(_t): _piece_name.release_focus())
+	_piece_name.focus_exited.connect(_rename_piece)
+	attrs.add_child(_piece_name)
+	_piece_layer = _option(attrs, "Camada", func(v): _change("Mudar de camada", func(): project.set_piece_layer(piece_id, v)))
+	_piece_parent = _option(attrs, "Presa a", func(v): _change("Mudar master", func(): PieceOps.reparent(project, piece_id, v, stage.frame)))
+	_piece_kind = _option(attrs, "Física", set_piece_kind)
+	_slider(attrs, "opacity", "Opacidade", 0, 1, 0.05)
+	_opacity_key = _button(attrs, "", func(): _change("Chave de opacidade", func():
+		PieceOps.toggle_opacity_key(stage.clip, project.pieces[piece_id], int(stage.frame))))
+	var bar := HBoxContainer.new()
+	attrs.add_child(bar)
+	_button(bar, "Para trás", func(): _change("Ordem", func(): PieceOps.move_z(project, piece_id, -1)))
+	_button(bar, "Para a frente", func(): _change("Ordem", func(): PieceOps.move_z(project, piece_id, 1)))
+	bar = HBoxContainer.new()
+	attrs.add_child(bar)
+	_dup = _button(bar, "Duplicar", func(): piece_command.emit("duplicate"))
+	_del = _button(bar, "Excluir", func(): piece_command.emit("delete"))
+
+
+func _rename_piece() -> void:
+	var p: Piece = project.pieces.get(_renaming)
+	_renaming = ""
+	if p == null:
+		return
+	var n := Limits.clean_name(_piece_name.text, p.name)
+	if n != p.name:
+		_change("Renomear peça", func(): p.name = n)
+
+
+## 0 = sem física, 1 = presa ao master, 2 = solta. Liga a física do projeto junto.
+func set_piece_kind(k: int) -> void:
+	var p: Piece = project.pieces.get(piece_id)
+	if p == null:
+		return
+	_change("Física da peça", func():
+		p.physics = k > 0
+		p.loose = k == 2
+		if k > 0:
+			project.physics.enabled = true)
+
+
+## Só o que depende do frame atual (chamado ao trocar de frame).
+func sync_frame() -> void:
+	var p: Piece = project.pieces.get(piece_id)
+	if p == null or _dragging:
+		return
+	var was := _loading
+	_loading = true
+	var v := PieceOps.opacity(stage.clip, p, stage.frame)
+	_sliders["opacity"][0].value = v
+	_opacity_text(v)
+	_loading = was
+	var t := stage.clip.track(piece_id, "o")
+	_opacity_key.text = "Animar opacidade: criar chave" if t == null else ("Tirar chave de opacidade" if t.has_key(int(stage.frame)) else "Criar chave de opacidade")
+
+
+func _opacity_text(v: float) -> void:
+	_sliders["opacity"][1].text = "Opacidade: %d%%" % roundi(v * 100)
+
+
+func _refresh_pieces() -> void:
+	var sig := []
+	for id in project.piece_order:
+		var q: Piece = project.pieces[id]
+		sig.append([id, q.name, q.parent_id, q.visible])
+	if sig != _tree_sig: # a lista só é refeita quando muda
+		_tree_sig = sig
+		_fill_tree()
+	piece_tree.deselect_all()
+	if _items.has(piece_id):
+		(_items[piece_id] as TreeItem).select(0)
+		piece_tree.scroll_to_item(_items[piece_id])
+	var p: Piece = project.pieces.get(piece_id)
+	_piece_attrs.visible = p != null
+	if p == null:
+		return
+	if not _piece_name.has_focus():
+		_piece_name.text = p.name
+	_fill(_piece_layer, project.layers.map(func(l): return [l.name, l.id]), p.layer_id)
+	var parents := [["Nada (livre)", ""]]
+	for id in project.piece_order:
+		if id != piece_id and not _is_under(id, piece_id):
+			parents.append([(project.pieces[id] as Piece).name, id])
+	_fill(_piece_parent, parents, p.parent_id)
+	_fill(_piece_kind, [["Sem física", 0], ["Balança, presa", 1], ["Cai, solta", 2]], _kind_of(p))
+	var locked := project.is_piece_locked(piece_id)
+	_piece_parent.disabled = locked
+	_opacity_key.disabled = locked
+	_del.disabled = locked
+	(_sliders["opacity"][0] as HSlider).editable = not locked
+	sync_frame()
+
+
+func _fill(o: OptionButton, items: Array, current: Variant) -> void:
+	o.clear()
+	for i in items.size():
+		o.add_item(items[i][0])
+		o.set_item_metadata(i, items[i][1])
+		if items[i][1] == current:
+			o.select(i)
+
+
+func _is_under(id: String, root_id: String) -> bool:
+	while id != "" and project.pieces.has(id):
+		if id == root_id:
+			return true
+		id = (project.pieces[id] as Piece).parent_id
+	return false
+
+
+var _items := {}           # id -> TreeItem
+
+
+func _fill_tree() -> void:
+	piece_tree.clear()
+	_items = {"": piece_tree.create_item()}
+	var rig := Rig.new()
+	rig.rebuild(project)
+	var kids := {}
+	for id in project.piece_order:
+		kids.get_or_add((project.pieces[id] as Piece).parent_id, []).append(id)
+	for id in rig.order: # master sempre antes; irmãos na ordem de criação
+		for k in kids.get((project.pieces[id] as Piece).parent_id, []):
+			if _items.has(k):
+				continue
+			var p: Piece = project.pieces[k]
+			var it := piece_tree.create_item(_items.get(p.parent_id, _items[""]))
+			it.set_text(0, p.name)
+			it.set_metadata(0, k)
+			it.disable_folding = true # um toque perto do nome esconderia peças
+			it.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
+			it.set_editable(1, true)
+			it.set_checked(1, p.visible)
+			it.set_tooltip_text(1, "Mostrar ou ocultar")
+			_items[k] = it
 
 
 func _build_layers() -> void:
@@ -161,6 +370,10 @@ func _slide(key: String, v: float) -> void:
 		if key == "stiffness":
 			if project.pieces.has(piece_id):
 				(project.pieces[piece_id] as Piece).stiffness = v
+		elif key == "opacity":
+			if project.pieces.has(piece_id):
+				PieceOps.set_opacity(stage.clip, project.pieces[piece_id], int(stage.frame), v)
+				stage.queue_redraw()
 		else:
 			project.physics.set(key, v)
 	if _dragging:
@@ -171,6 +384,9 @@ func _slide(key: String, v: float) -> void:
 
 
 func _slider_text(key: String, v: float) -> void:
+	if key == "opacity":
+		_opacity_text(v)
+		return
 	_sliders[key][1].text = "%s: %s" % [_sliders[key][2], str(snappedf(v, 0.01))]
 
 
@@ -179,6 +395,7 @@ func refresh() -> void:
 	if project.layer_by_id(active_layer) == null:
 		active_layer = project.layers[-1].id
 	_loading = true
+	_refresh_pieces()
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()

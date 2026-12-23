@@ -15,6 +15,7 @@ var rot := 0.0
 var scl := Vector2.ONE
 var pivot := Vector2(50, 50)
 var z := 0
+var opacity := 1.0         # 0 = invisível; chaves "o" do clipe têm prioridade
 var visible := true
 var inherit_rotation := true
 var physics := false       # física liga/desliga por peça
@@ -27,7 +28,7 @@ func to_dict() -> Dictionary:
 	var d := {
 		"id": id, "name": name, "layer": layer_id, "parent": parent_id, "image": image,
 		"size": [size.x, size.y], "pos": [pos.x, pos.y], "rot": rot, "scl": [scl.x, scl.y],
-		"pivot": [pivot.x, pivot.y], "z": z, "visible": visible,
+		"pivot": [pivot.x, pivot.y], "z": z, "op": opacity, "visible": visible,
 		"inh_rot": inherit_rotation, "physics": physics,
 		"loose": loose, "stiff": stiffness,
 	}
@@ -55,6 +56,7 @@ static func from_dict(d: Variant) -> Piece:
 	p.scl = Limits.vec2(d.get("scl"), Vector2.ONE)
 	p.pivot = Limits.vec2(d.get("pivot"), p.size * 0.5)
 	p.z = int(Limits.num(d.get("z"), 0, -10000, 10000))
+	p.opacity = Limits.num(d.get("op"), 1.0, 0.0, 1.0)
 	p.visible = d.get("visible", true) == true
 	p.inherit_rotation = d.get("inh_rot", true) == true
 	p.physics = d.get("physics", false) == true

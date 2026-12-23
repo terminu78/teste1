@@ -59,4 +59,20 @@ static func add(project: AnimProject, dir_name: String, model_id: String, layer_
 			p.scl *= k
 		project.add_piece(p)
 		ids[d["key"]] = p.id
+	if model.get("swap", false):
+		_swap_keys(project, ids.values())
 	return {"id": ids[parts[0]["key"]]}
+
+
+## Sequência desenhada quadro a quadro: uma peça por desenho, e a opacidade
+## mostra uma de cada vez, em volta contínua.
+static func _swap_keys(project: AnimProject, ids: Array) -> void:
+	var clip := project.clips[0]
+	var hold := maxi(1, roundi(clip.fps / 12.0)) # frames por desenho
+	for i in ids.size():
+		(project.pieces[ids[i]] as Piece).opacity = 1.0 if i == 0 else 0.0
+		for slot in ceili(float(clip.length) / hold):
+			if slot % ids.size() == i:
+				clip.set_key(ids[i], "o", slot * hold, 1.0, Track.Interp.STEP)
+			elif slot == 0 or (slot - 1) % ids.size() == i:
+				clip.set_key(ids[i], "o", slot * hold, 0.0, Track.Interp.STEP)

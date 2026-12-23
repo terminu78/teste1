@@ -28,8 +28,8 @@ static func _compensate_clip(clip: AnimClip, p: Piece, delta: Vector2, old_pos: 
 	var tr: Dictionary = clip.tracks[p.id]
 	var frames := {}
 	for prop in tr:
-		if prop == "m":
-			continue # a forma é relativa à imagem, não à âncora
+		if not prop in AnimClip.PROPS:
+			continue # forma e opacidade não dependem da âncora
 		for f in (tr[prop] as Track).times:
 			frames[f] = true
 	var updates := []  # calcula tudo antes de gravar: amostrar após alterar distorceria
@@ -105,3 +105,153 @@ static func cut(project: AnimProject, dir_name: String, id: String, rect: Rect2i
 	if not project.add_piece(np):
 		return {"error": "Não foi possível adicionar a peça"}
 	return {"id": np.id}
+
+
+# ---------- opacidade ----------
+static func opacity(clip: AnimClip, p: Piece, frame: float) -> float:
+	var tr: Dictionary = clip.tracks.get(p.id, {}) if clip else {}
+	var t: Track = tr.get("o")
+	return p.opacity if t == null else clampf(t.sample(frame, p.opacity), 0.0, 1.0)
+
+
+## Sem chaves de opacidade muda a peça inteira; com chaves, grava no frame.
+static func set_opacity(clip: AnimClip, p: Piece, frame: int, value: float) -> void:
+	value = clampf(value, 0.0, 1.0)
+	if clip.track(p.id, "o") == null:
+		p.opacity = value
+	else:
+		clip.set_key(p.id, "o", frame, value, _mode_at(clip.tracks[p.id], "o", frame))
+
+
+static func toggle_opacity_key(clip: AnimClip, p: Piece, frame: int) -> void:
+	var v := opacity(clip, p, frame)
+	var t := clip.track(p.id, "o")
+	if t == null or not t.has_key(frame):
+		clip.set_key(p.id, "o", frame, v)
+		return
+	t.remove_key(frame)
+	if t.is_empty():
+		p.opacity = v
+	KeyOps._prune(clip)
+
+
+# ---------- master, ordem, duplicar, excluir ----------
+## Troca o master sem a peça sair do lugar: recalcula o repouso e cada chave
+## de movimento. `frame` = o que está na tela, usado se a peça não tem chaves.
+static func reparent(project: AnimProject, id: String, parent: String, frame := 0.0) -> bool:
+	if not project.pieces.has(id):
+		return false
+	var p: Piece = project.pieces[id]
+	var old_parent := p.parent_id
+	if parent == old_parent:
+		return true
+	var rig := Rig.new()
+	rig.rebuild(project)
+	var rest_clip: AnimClip = null
+	if project.clips.all(func(c): return _move_frames(c, id).is_empty()):
+		rest_clip = project.clips[0]
+	var pose := {}
+	rig.solve(project, rest_clip, frame, pose)
+	var rest: Transform2D = pose[id]
+	var world := [] # por clipe: {frame: [transformação global, modo]}
+	for c in project.clips:
+		var w := {}
+		for f in _move_frames(c, id):
+			rig.solve(project, c, f, pose)
+			w[f] = [pose[id], _mode_at(c.tracks[id], "x", f)]
+		world.append(w)
+	if not project.set_master(id, parent):
+		return false
+	rig.rebuild(project)
+	rig.solve(project, rest_clip, frame, pose)
+	var l := _local(pose, p, rest)
+	p.pos = l["pos"]
+	p.rot = l["r"]
+	p.scl = l["scl"]
+	for i in project.clips.size():
+		var c: AnimClip = project.clips[i]
+		var prev: float = p.rot
+		for f in world[i]:
+			rig.solve(project, c, f, pose)
+			l = _local(pose, p, world[i][f][0])
+			prev += wrapf(l["r"] - prev, -PI, PI) # não dá uma volta a mais entre chaves
+			var vals := {"x": l["pos"].x, "y": l["pos"].y, "r": prev, "sx": l["scl"].x, "sy": l["scl"].y}
+			for prop in vals:
+				c.set_key(id, prop, f, vals[prop], world[i][f][1])
+	return true
+
+
+static func _move_frames(c: AnimClip, id: String) -> Array:
+	var out := {}
+	var tr: Dictionary = c.tracks.get(id, {})
+	for prop in tr:
+		if prop in AnimClip.PROPS:
+			for f in (tr[prop] as Track).times:
+				out[f] = true
+	var frames := out.keys()
+	frames.sort()
+	return frames
+
+
+static func _local(pose: Dictionary, p: Piece, world: Transform2D) -> Dictionary:
+	var par: Variant = pose.get(p.parent_id) if p.parent_id != "" else null
+	if par == null or absf((par as Transform2D).determinant()) < 0.000001:
+		return {"pos": world.origin, "r": world.get_rotation(), "scl": world.get_scale()}
+	var inv := (par as Transform2D).affine_inverse()
+	var l := inv * world if p.inherit_rotation else world
+	return {"pos": inv * world.origin, "r": l.get_rotation(), "scl": l.get_scale()}
+
+
+## Um passo para a frente (+1) ou para trás (-1) dentro da camada.
+static func move_z(project: AnimProject, id: String, dir: int) -> bool:
+	if not project.pieces.has(id):
+		return false
+	var ids := project.layer_pieces((project.pieces[id] as Piece).layer_id)
+	var i := ids.find(id)
+	var j := i + signi(dir)
+	if j < 0 or j >= ids.size() or i == j:
+		return false
+	ids[i] = ids[j]
+	ids[j] = id
+	for n in ids.size():
+		(project.pieces[ids[n]] as Piece).z = n
+	return true
+
+
+## Copia a peça (imagem, malha e chaves), um pouco deslocada.
+static func copy_piece(project: AnimProject, dir_name: String, id: String) -> Dictionary:
+	if not project.pieces.has(id):
+		return {"error": "Peça inexistente"}
+	if project.pieces.size() >= Limits.MAX_PIECES:
+		return {"error": "Limite de peças atingido"}
+	var src: Piece = project.pieces[id]
+	var np := Piece.from_dict(src.to_dict())
+	np.id = project.new_id("p")
+	np.name = Limits.clean_name(src.name.left(Limits.MAX_NAME - 8) + " (cópia)", "Cópia")
+	if src.image != "": # imagem própria: cortar uma não muda a outra
+		np.image = "images/%s.png" % np.id
+		var bytes := ProjectIO.read_bytes(dir_name, src.image)
+		if bytes.is_empty() or ProjectIO.write_bytes(dir_name, np.image, bytes) != OK:
+			return {"error": "Falha ao copiar a imagem"}
+	np.pos += Vector2(20, 20)
+	if not project.add_piece(np):
+		return {"error": "Não foi possível adicionar a peça"}
+	for c in project.clips:
+		var tr: Dictionary = c.tracks.get(id, {})
+		for prop in tr:
+			var t: Track = tr[prop]
+			for i in t.times.size():
+				var v: Variant = t.key_value(i)
+				c.set_key(np.id, prop, t.times[i], v + 20.0 if prop in ["x", "y"] else v, t.modes[i])
+	return {"id": np.id}
+
+
+## As peças presas a ela passam para o master dela, sem sair do lugar.
+static func remove(project: AnimProject, id: String, frame := 0.0) -> void:
+	if not project.pieces.has(id):
+		return
+	var par := (project.pieces[id] as Piece).parent_id
+	for pid in project.piece_order:
+		if (project.pieces[pid] as Piece).parent_id == id:
+			reparent(project, pid, par, frame)
+	project.remove_piece(id)

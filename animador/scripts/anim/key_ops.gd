@@ -158,6 +158,8 @@ static func key_pose(project: AnimProject, clip: AnimClip, pid: String, frame: i
 		vals[prop] = rest[prop] if t == null else t.sample(float(frame), rest[prop])
 	for prop in AnimClip.PROPS:
 		clip.set_key(pid, prop, frame, vals[prop])
+	if clip.track(pid, "o") != null: # só se a opacidade já é animada
+		clip.set_key(pid, "o", frame, PieceOps.opacity(clip, p, frame))
 	var shape := MeshOps.shape_at(clip, pid, frame)
 	if not shape.is_empty():
 		clip.set_key(pid, "m", frame, shape)

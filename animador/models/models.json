@@ -1,6 +1,1026 @@
 {
 "models": [
 {
+"id": "masc_d",
+"name": "Mascote (peças)",
+"box": [
+-210.1,
+-533.0,
+431,
+1065
+],
+"parts": [
+{
+"key": "quadril",
+"name": "Quadril",
+"parent": "",
+"pivot": [
+155,
+99
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "tronco",
+"name": "Tronco",
+"parent": "quadril",
+"pivot": [
+148,
+216
+],
+"pos": [
+0,
+-77
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "tronco",
+"pivot": [
+168,
+264
+],
+"pos": [
+0,
+-192
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 8
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "tronco",
+"pivot": [
+49,
+40
+],
+"pos": [
+-114,
+-160
+],
+"rot": 0.1745,
+"scl": [
+1,
+1
+],
+"z": -4
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+45.5,
+32
+],
+"pos": [
+-10.0,
+140
+],
+"rot": -0.0873,
+"scl": [
+1,
+1
+],
+"z": -3
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "tronco",
+"pivot": [
+46,
+36
+],
+"pos": [
+114,
+-160
+],
+"rot": -0.1745,
+"scl": [
+1,
+1
+],
+"z": -4
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+53.5,
+31
+],
+"pos": [
+9.0,
+140
+],
+"rot": 0.0873,
+"scl": [
+1,
+1
+],
+"z": -3
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "quadril",
+"pivot": [
+79.0,
+74
+],
+"pos": [
+-80.0,
+47
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "ce",
+"pivot": [
+55.5,
+53
+],
+"pos": [
+11.5,
+225
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 5
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "quadril",
+"pivot": [
+79.5,
+74
+],
+"pos": [
+79.5,
+47
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 3
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "cd",
+"pivot": [
+56.0,
+54
+],
+"pos": [
+11.0,
+225
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+}
+]
+},
+{
+"id": "masc_andando",
+"name": "Mascote andando (12 frames)",
+"box": [
+0,
+0,
+400,
+490
+],
+"swap": true,
+"parts": [
+{
+"key": "f1",
+"name": "Passo 1",
+"parent": "",
+"pivot": [
+144.0,
+240.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f2",
+"name": "Passo 2",
+"parent": "",
+"pivot": [
+137.0,
+240.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f3",
+"name": "Passo 3",
+"parent": "",
+"pivot": [
+135.0,
+240.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f4",
+"name": "Passo 4",
+"parent": "",
+"pivot": [
+136.0,
+241.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f5",
+"name": "Passo 5",
+"parent": "",
+"pivot": [
+139.0,
+240.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f6",
+"name": "Passo 6",
+"parent": "",
+"pivot": [
+133.0,
+234.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f7",
+"name": "Passo 7",
+"parent": "",
+"pivot": [
+143.0,
+237.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f8",
+"name": "Passo 8",
+"parent": "",
+"pivot": [
+137.0,
+239.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f9",
+"name": "Passo 9",
+"parent": "",
+"pivot": [
+135.0,
+240.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f10",
+"name": "Passo 10",
+"parent": "",
+"pivot": [
+144.0,
+239.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f11",
+"name": "Passo 11",
+"parent": "",
+"pivot": [
+138.0,
+241.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "f12",
+"name": "Passo 12",
+"parent": "",
+"pivot": [
+140.0,
+240.0
+],
+"pos": [
+200.0,
+245.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_frente",
+"name": "Mascote de frente",
+"box": [
+0,
+0,
+324,
+1000
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote de frente",
+"parent": "",
+"pivot": [
+162.0,
+500.0
+],
+"pos": [
+162.0,
+500.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_costas",
+"name": "Mascote de costas",
+"box": [
+0,
+0,
+311,
+1000
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote de costas",
+"parent": "",
+"pivot": [
+155.5,
+500.0
+],
+"pos": [
+155.5,
+500.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_lado",
+"name": "Mascote de lado",
+"box": [
+0,
+0,
+324,
+1000
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote de lado",
+"parent": "",
+"pivot": [
+162.0,
+500.0
+],
+"pos": [
+162.0,
+500.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_lado2",
+"name": "Mascote de lado, olhando para cima",
+"box": [
+0,
+0,
+350,
+1000
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote de lado, olhando para cima",
+"parent": "",
+"pivot": [
+175.0,
+500.0
+],
+"pos": [
+175.0,
+500.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_paz",
+"name": "Mascote, sinal de paz",
+"box": [
+0,
+0,
+436,
+1000
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote, sinal de paz",
+"parent": "",
+"pivot": [
+218.0,
+500.0
+],
+"pos": [
+218.0,
+500.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_paz_costas",
+"name": "Mascote de costas, sinal de paz",
+"box": [
+0,
+0,
+437,
+1000
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote de costas, sinal de paz",
+"parent": "",
+"pivot": [
+218.5,
+500.0
+],
+"pos": [
+218.5,
+500.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_selfie",
+"name": "Mascote, selfie",
+"box": [
+0,
+0,
+682,
+1000
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote, selfie",
+"parent": "",
+"pivot": [
+341.0,
+500.0
+],
+"pos": [
+341.0,
+500.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_apoio",
+"name": "Mascote apoiada nas mãos",
+"box": [
+0,
+0,
+1000,
+869
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote apoiada nas mãos",
+"parent": "",
+"pivot": [
+500.0,
+434.5
+],
+"pos": [
+500.0,
+434.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_dormindo",
+"name": "Mascote dormindo",
+"box": [
+0,
+0,
+1000,
+497
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote dormindo",
+"parent": "",
+"pivot": [
+500.0,
+248.5
+],
+"pos": [
+500.0,
+248.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_espacate",
+"name": "Mascote, espacate",
+"box": [
+0,
+0,
+1000,
+548
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote, espacate",
+"parent": "",
+"pivot": [
+500.0,
+274.0
+],
+"pos": [
+500.0,
+274.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_pulo1",
+"name": "Mascote pulando 1",
+"box": [
+0,
+0,
+531,
+801
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote pulando 1",
+"parent": "",
+"pivot": [
+265.5,
+400.5
+],
+"pos": [
+265.5,
+400.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_queda1",
+"name": "Mascote caindo",
+"box": [
+0,
+0,
+596,
+955
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote caindo",
+"parent": "",
+"pivot": [
+298.0,
+477.5
+],
+"pos": [
+298.0,
+477.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_pulo2",
+"name": "Mascote pulando 2",
+"box": [
+0,
+0,
+577,
+850
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote pulando 2",
+"parent": "",
+"pivot": [
+288.5,
+425.0
+],
+"pos": [
+288.5,
+425.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_queda2",
+"name": "Mascote aterrissando 1",
+"box": [
+0,
+0,
+663,
+763
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote aterrissando 1",
+"parent": "",
+"pivot": [
+331.5,
+381.5
+],
+"pos": [
+331.5,
+381.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_pulo3",
+"name": "Mascote pulando 3",
+"box": [
+0,
+0,
+524,
+986
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote pulando 3",
+"parent": "",
+"pivot": [
+262.0,
+493.0
+],
+"pos": [
+262.0,
+493.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_queda3",
+"name": "Mascote aterrissando 2",
+"box": [
+0,
+0,
+613,
+706
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote aterrissando 2",
+"parent": "",
+"pivot": [
+306.5,
+353.0
+],
+"pos": [
+306.5,
+353.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_pulo4",
+"name": "Mascote pulando 4",
+"box": [
+0,
+0,
+583,
+927
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote pulando 4",
+"parent": "",
+"pivot": [
+291.5,
+463.5
+],
+"pos": [
+291.5,
+463.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "masc_queda4",
+"name": "Mascote aterrissando 3",
+"box": [
+0,
+0,
+656,
+734
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Mascote aterrissando 3",
+"parent": "",
+"pivot": [
+328.0,
+367.0
+],
+"pos": [
+328.0,
+367.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
 "id": "preta_lado_d",
 "name": "Preta de lado (peças)",
 "box": [
