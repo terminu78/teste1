@@ -1250,6 +1250,22 @@ function mirrorBones(root){
   const nb=addBone(par,isRoot?lx:b.x,isRoot?ly:-b.y,isRoot?lr:-b.rot,b.w,mirName(b.name));
   if(!nb)return;nb.fill=b.fill;map.set(b.id,nb);first=first||nb;
  }
+ // copia e espelha as keyframes de todas as animações
+ let pa=0;if(root.parent){const po=player.idx.get(root.parent)*6;pa=Math.atan2(M[po+1],M[po])*180/Math.PI}
+ const c2=Math.cos((180-2*pa)*Math.PI/180),s2=Math.sin((180-2*pa)*Math.PI/180);let nk=0;
+ for(const an of proj.anims){
+  const add=[];
+  for(const tr of an.tracks){
+   const nb=map.get(tr.layer);if(!nb)continue;const isR=tr.layer===root.id;
+   add.push({layer:nb.id,keys:tr.keys.map(k=>{
+    const o={...k};
+    if(!isR){o.y=-k.y;o.rot=-k.rot}
+    else if(!root.parent){o.x=2*ax-k.x;o.rot=180-k.rot}
+    else{o.x=c2*k.x-s2*(-k.y);o.y=s2*k.x+c2*(-k.y);o.rot=180-2*pa-k.rot}
+    return o})});nk+=tr.keys.length;
+  }
+  for(const t of add)if(an.tracks.length<400)an.tracks.push(t);
+ }
  ed.sel=first.id;rebuild();refreshAll();
 }
 function humanoid(){
