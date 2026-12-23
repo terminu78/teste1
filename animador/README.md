@@ -16,3 +16,8 @@ Física: selecione a peça, escolha presa ou solta, ligue a física e aperte Pla
 "Gravar física em chaves" transforma o resultado em animação, do frame atual ao fim.
 
 Detalhes e roadmap: `docs/ARQUITETURA.md`.
+
+## Versão web (teste no iPhone)
+`GODOT=/caminho/do/godot tools/export_web.sh` gera o site em `<repo>/docs`, a única
+pasta publicada pelo GitHub Pages. Tudo roda no navegador: a página não envia dados
+(política CSP só permite o próprio site). Os projetos ficam no armazenamento do Safari.

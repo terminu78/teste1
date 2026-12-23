@@ -59,6 +59,7 @@ func _button(parent: Node, text: String, cb: Callable, width := 0.0) -> Button:
 	if width == 0.0:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_text = true
+	b.mouse_filter = Control.MOUSE_FILTER_PASS # permite rolar o painel arrastando
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b

@@ -16,6 +16,12 @@ var baker: PhysicsBaker
 var _bake_box: Control
 var _bake_label: Label
 var play_btn: Button
+var top: BoxContainer
+var bar_scroll: ScrollContainer
+var _web_cb: JavaScriptObject # precisa ficar referenciado enquanto o JS puder chamar
+
+const CSS_PER_UNIT := 0.61     # no celular: botão de 72 unidades = 44 pt (mínimo da Apple)
+const SMALL_SCREEN := 600.0    # menor lado, em pt, abaixo do qual usa o layout compacto
 var status: Label
 var playing := false
 var cut_removes := true
@@ -43,7 +49,7 @@ func _ready() -> void:
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.clip_contents = true
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var top := HBoxContainer.new()
+	top = BoxContainer.new()
 	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(top)
 	top.add_child(view)
@@ -57,9 +63,19 @@ func _ready() -> void:
 	timeline = Timeline.new()
 	timeline.custom_minimum_size.y = 260
 	root.add_child(timeline)
-	var bar := HFlowContainer.new()
-	root.add_child(bar)
+	bar_scroll = ScrollContainer.new()
+	bar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bar_scroll.custom_minimum_size.y = 84
+	root.add_child(bar_scroll)
+	var bar := HBoxContainer.new()
+	bar_scroll.add_child(bar)
 	_build_bar(bar)
+	status = Label.new()
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.position = Vector2(8, 4)
+	status.add_theme_color_override("font_outline_color", Color.BLACK)
+	status.add_theme_constant_override("outline_size", 6)
+	view.add_child(status)
 
 	var err := stage.setup(project, project.clips[0], PROJECT_DIR)
 	if err != "":
@@ -81,6 +97,9 @@ func _ready() -> void:
 	timeline.piece_requested.connect(_select_piece)
 	view.resized.connect(_fit_stage)
 	get_window().files_dropped.connect(import_paths) # arrastar e soltar (desktop)
+	get_window().size_changed.connect(_adapt_to_screen)
+	_adapt_to_screen()
+	panel.visible = not _small
 	_fit_stage()
 	_refresh_status()
 	set_process(false)
@@ -91,8 +110,11 @@ func _build_bar(bar: Container) -> void:
 	play_btn = _btn(bar, "Play", _toggle_play)
 	undo_btn = _btn(bar, "Desfazer", _undo)
 	redo_btn = _btn(bar, "Refazer", _redo)
+	_btn(bar, "Salvar", func(): status.text = "Salvo" if ProjectIO.save(project, PROJECT_DIR) == OK else "Erro ao salvar")
 	_btn(bar, "Importar", _open_picker)
 	_btn(bar, "+Peça", _add_piece)
+	_btn(bar, "Painel", func(): panel.visible = not panel.visible)
+	_btn(bar, "Tempo", func(): timeline.visible = not timeline.visible)
 	mode_btn = _btn(bar, "Mover", _cycle_mode)
 	cut_btn = _btn(bar, "Corte: tira", func():
 		cut_removes = not cut_removes
@@ -116,18 +138,14 @@ func _build_bar(bar: Container) -> void:
 		multi_btn.text = "Multi: sim" if timeline.toggle_multi() else "Multi: não")
 	_btn(bar, "Zoom+", func(): timeline.zoom(1.25))
 	_btn(bar, "Zoom-", func(): timeline.zoom(0.8))
-	_btn(bar, "Painel", func(): panel.visible = not panel.visible)
 	_btn(bar, "Onion", func(): stage.onion_on = not stage.onion_on; stage.queue_redraw())
-	_btn(bar, "Salvar", func(): status.text = "Salvo" if ProjectIO.save(project, PROJECT_DIR) == OK else "Erro ao salvar")
-	status = Label.new()
-	status.custom_minimum_size.x = 300
-	bar.add_child(status)
 
 
 func _btn(parent: Node, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(84, 72)
+	b.mouse_filter = Control.MOUSE_FILTER_PASS # permite rolar a barra arrastando
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
@@ -135,6 +153,29 @@ func _btn(parent: Node, text: String, cb: Callable) -> Button:
 
 func timeline_call(method: String) -> void:
 	timeline.call(method)
+
+
+# ---------- tamanho de tela ----------
+var _small := false
+
+
+func _adapt_to_screen() -> void:
+	apply_layout(Vector2(get_window().size) / maxf(DisplayServer.screen_get_scale(), 1.0))
+
+
+## `pt` = tamanho da janela em pontos (independe da densidade da tela).
+func apply_layout(pt: Vector2) -> void:
+	if pt.x < 1.0 or pt.y < 1.0:
+		return
+	_small = minf(pt.x, pt.y) < SMALL_SCREEN
+	var win := get_window()
+	var units := Vector2i(pt / CSS_PER_UNIT) if _small else Vector2i(1920, 1080)
+	if win.content_scale_size != units:
+		win.content_scale_size = units
+	var portrait := pt.y > pt.x
+	top.vertical = portrait
+	panel.custom_minimum_size = Vector2(0, 330) if portrait else Vector2(400, 0)
+	timeline.custom_minimum_size.y = 170 if _small and not portrait else 260
 
 
 # ---------- palco / quadro atual ----------
@@ -407,6 +448,9 @@ func _on_cut(id: String, rect: Rect2i) -> void:
 
 # ---------- importar imagem ----------
 func _open_picker() -> void:
+	if OS.has_feature("web"):
+		_open_web_picker()
+		return
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		DisplayServer.file_dialog_show("Importar imagem", "", "", false,
 			DisplayServer.FILE_DIALOG_MODE_OPEN_FILES, [IMAGE_FILTER], _on_native_picked)
@@ -427,24 +471,57 @@ func _on_native_picked(ok: bool, paths: PackedStringArray, _filter: int) -> void
 		import_paths(paths)
 
 
-## Cria uma peça por imagem válida (uma única entrada no histórico).
+## Web: web/import.js abre as fotos do aparelho e devolve PNGs já reduzidos.
+## Os bytes passam pela mesma validação de qualquer arquivo.
+func _open_web_picker() -> void:
+	var win := JavaScriptBridge.get_interface("window")
+	if win == null or win.animadorPick == null:
+		status.text = "Seletor de fotos indisponível"
+		return
+	_web_cb = JavaScriptBridge.create_callback(_on_web_picked)
+	win.animadorPick(_web_cb)
+
+
+## args = [nome, ArrayBuffer, nome, ArrayBuffer, ...]; ArrayBuffer null = falhou.
+func _on_web_picked(args: Array) -> void:
+	var items := []
+	for i in range(0, args.size() - 1, 2):
+		var buf: Variant = args[i + 1]
+		var bytes := PackedByteArray()
+		if buf is JavaScriptObject and JavaScriptBridge.is_js_buffer(buf):
+			bytes = JavaScriptBridge.js_buffer_to_packed_byte_array(buf)
+		items.append([str(args[i]), func(id): return ProjectIO.import_bytes(PROJECT_DIR, bytes, id)])
+	_import(items)
+
+
 func import_paths(paths: PackedStringArray) -> void:
+	var items := []
+	for path in paths:
+		items.append([path, func(id): return ProjectIO.import_image(PROJECT_DIR, path, id)])
+	_import(items)
+
+
+## Cria uma peça por imagem válida (uma única entrada no histórico).
+## items = [[nome, Callable(id) -> Dictionary], ...]
+func _import(items: Array) -> void:
 	if baker != null:
 		return
 	history.begin(project, "Importar imagem")
 	var added := 0
 	var rejected := 0
-	for path in paths:
+	for item in items:
 		var p := Piece.new()
 		p.id = project.new_id("p")
-		var info := ProjectIO.import_image(PROJECT_DIR, path, p.id)
+		var info: Dictionary = item[1].call(p.id)
 		if info.is_empty():
 			rejected += 1
 			continue
-		p.name = Limits.clean_name(path.get_file().get_basename(), "Peça")
+		p.name = Limits.clean_name((item[0] as String).get_file().get_basename(), "Peça")
 		p.image = info["path"]
 		p.size = Vector2(info["size"])
 		p.pivot = p.size * 0.5
+		var fit := Vector2(project.canvas) * 0.8 / p.size # foto grande entra inteira no palco
+		p.scl = Vector2.ONE * minf(1.0, minf(fit.x, fit.y))
 		p.pos = Vector2(project.canvas) * 0.5
 		p.layer_id = panel.active_layer
 		if not project.add_piece(p):

@@ -55,7 +55,13 @@ static func load_project(dir_name: String) -> Dictionary:
 static func import_image(dir_name: String, src_path: String, piece_id: String) -> Dictionary:
 	if not Limits.valid_id(piece_id) or not src_path.get_extension().to_lower() in Limits.IMAGE_EXTENSIONS:
 		return {}
-	var bytes := _read_limited(src_path, Limits.MAX_IMAGE_FILE_BYTES)
+	return import_bytes(dir_name, _read_limited(src_path, Limits.MAX_IMAGE_FILE_BYTES), piece_id)
+
+
+## Igual a import_image, para dados que já estão na memória (seletor da web).
+static func import_bytes(dir_name: String, bytes: PackedByteArray, piece_id: String) -> Dictionary:
+	if not Limits.valid_id(piece_id) or bytes.size() > Limits.MAX_IMAGE_FILE_BYTES:
+		return {}
 	var img := ImageSniffer.decode(bytes)
 	if img == null:
 		return {}

@@ -17,7 +17,7 @@ enum View { DOPESHEET, CURVES }
 const NAME_W := 150.0
 const RULER_H := 32.0
 const ROW_H := 40.0
-const BAR_W := 16.0
+const BAR_W := 26.0
 const MODE_NAMES := ["Linear", "Degrau", "Suave", "Entrada", "Saída"]
 const PROP_COLORS := {
 	"x": Color(1.0, 0.45, 0.45), "y": Color(0.45, 1.0, 0.5), "r": Color(0.5, 0.65, 1.0),
