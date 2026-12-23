@@ -34,6 +34,7 @@ Abra o arquivo no navegador.
 - Estudo: casca de cebola, diferença com o quadro anterior, zoom, velocidade, paleta e leitura de pixel.
 - Undo/redo próprio (pixels e operações de quadros). Exporta GIF (com transparência), MP4 e PNG.
 - **Enviar ao Animador**: quadro, seleção ou todos os quadros (camadas + animação) para aplicar ossos, física e eventos.
+- **Ossos nos quadros** (ferramenta 🦴, tecla K): desenhe um esqueleto sobre o quadro (modo *Criar*; comece na ponta de um osso para criar um filho) e, no modo *Posar*, ajuste a pose em quadros-chave (marcados com 🦴); entre eles a pose é interpolada no tempo. Casca de cebola também mostra os ossos do quadro anterior. **🦴 Ossos + carne → animação** envia ao Animador a imagem de referência como carne (malha) já vinculada aos ossos, com a animação das poses em loop. Tudo com undo/redo.
 
 ### Segurança e desempenho
 - CSP restritiva (`default-src 'none'`, sem rede, sem scripts externos); nenhum `eval`/`innerHTML`.

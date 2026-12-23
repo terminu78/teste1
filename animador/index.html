@@ -1424,7 +1424,8 @@ class Hist{
  redo(){const e=this.r.pop();if(!e)return;e.redo();this.u.push(e);this.onchange&&this.onchange()}
 }
 const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,pixel:false,all:false,tol:32,contig:true,wand:'erase',
- onion:false,onionN:1,diff:false,playing:false,speed:1,sel:null,clip:null,drag:null,hover:null,hist:new Hist(),bg:'#ffffff',name:'quadros'};
+ onion:false,onionN:1,diff:false,playing:false,speed:1,sel:null,clip:null,drag:null,hover:null,hist:new Hist(),bg:'#ffffff',name:'quadros',
+ bones:[],bseq:0,boneSel:null,boneMode:'create',showBones:true,refFrame:null};
 const gcv=$('gcv'),gov=$('gov'),gctx=gcv.getContext('2d');
 const mkCv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const mkFrame=(cv,delay)=>({cv,ctx:cv.getContext('2d',{willReadFrequently:true}),delay});
@@ -1497,7 +1498,7 @@ function decodeGIF(buf){
 // ---- carregar / abrir ----
 function gLoad(w,h,list,name){
  g.w=w;g.h=h;g.frames=list.map(f=>{const c=mkCv(w,h);const fr=mkFrame(c,f.delay);if(f.data)fr.ctx.putImageData(new ImageData(f.data,w,h),0,0);else if(f.draw)f.draw(fr.ctx);return fr});
- g.cur=0;g.sel=null;g.hist=new Hist();g.hist.onchange=gUndoBtns;g.name=name||'quadros';
+ g.cur=0;g.sel=null;g.hist=new Hist();g.hist.onchange=gUndoBtns;g.name=name||'quadros';g.bones=[];g.bseq=0;g.boneSel=null;g.refFrame=g.frames[0];
  g.zoom=[.25,.5,1,2,3,4,6,8].reduce((b,z)=>(z*w<=760&&z*h<=470&&z>b?z:b),.25);
  gUndoBtns();gBuildStrip();gSide();gRender();gPalette();
 }
@@ -1593,21 +1594,21 @@ function editSel(kind){
 
 // ---- operações estruturais (undo via troca de arrays) ----
 function structOp(fn){
- const oldF=g.frames.slice(),oldW=g.w,oldH=g.h,oldCur=g.cur;fn();
- const newF=g.frames.slice(),newW=g.w,newH=g.h,newCur=g.cur;
- const set=(f,w,h,c)=>{g.frames=f.slice();g.w=w;g.h=h;g.cur=Math.min(c,g.frames.length-1);g.sel=null;gBuildStrip();gSide();gRender();gPalette()};
- g.hist.push({undo(){set(oldF,oldW,oldH,oldCur)},redo(){set(newF,newW,newH,newCur)}});
+ const oldF=g.frames.slice(),oldW=g.w,oldH=g.h,oldCur=g.cur,oldB=JSON.stringify(g.bones);fn();
+ const newF=g.frames.slice(),newW=g.w,newH=g.h,newCur=g.cur,newB=JSON.stringify(g.bones);
+ const set=(f,w,h,c,b)=>{g.frames=f.slice();g.w=w;g.h=h;g.bones=JSON.parse(b);g.cur=Math.min(c,g.frames.length-1);g.sel=null;gBuildStrip();gSide();gRender();gPalette()};
+ g.hist.push({undo(){set(oldF,oldW,oldH,oldCur,oldB)},redo(){set(newF,newW,newH,newCur,newB)}});
  gBuildStrip();gRender();gPalette();
 }
 function cropAll(){
  const b=selBBox();if(!b){alert('Faça uma seleção para cortar a tela.');return}
- structOp(()=>{g.frames=g.frames.map(f=>{const c=mkCv(b.w,b.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,-b.x,-b.y);return n});g.w=b.w;g.h=b.h;g.sel=null});
+ structOp(()=>{const fx=q=>({x:q.x-b.x,y:q.y-b.y});g.frames=g.frames.map(f=>{const c=mkCv(b.w,b.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,-b.x,-b.y);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,1);g.w=b.w;g.h=b.h;g.sel=null});
 }
 function scaleAll(pct){
  const nw=clampN(Math.round(g.w*pct/100),1,4096),nh=clampN(Math.round(g.h*pct/100),1,4096);if(nw===g.w&&nh===g.h)return;
- structOp(()=>{g.frames=g.frames.map(f=>{const c=mkCv(nw,nh),n=mkFrame(c,f.delay);n.ctx.imageSmoothingEnabled=!g.pixel;n.ctx.drawImage(f.cv,0,0,nw,nh);return n});g.w=nw;g.h=nh;g.sel=null});
+ structOp(()=>{const kx=nw/g.w,ky=nh/g.h,fx=q=>({x:q.x*kx,y:q.y*ky});g.frames=g.frames.map(f=>{const c=mkCv(nw,nh),n=mkFrame(c,f.delay);n.ctx.imageSmoothingEnabled=!g.pixel;n.ctx.drawImage(f.cv,0,0,nw,nh);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,(kx+ky)/2);g.w=nw;g.h=nh;g.sel=null});
 }
-const cloneFrame=f=>{const c=mkCv(g.w,g.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,0,0);return n};
+const cloneFrame=f=>{const c=mkCv(g.w,g.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,0,0);if(f.pose)n.pose=JSON.parse(JSON.stringify(f.pose));return n};
 const frameOps={
  dup:()=>structOp(()=>{if(g.frames.length>=500)return;g.frames.splice(g.cur+1,0,cloneFrame(gCur()));g.cur++}),
  del:()=>{if(g.frames.length<2)return;structOp(()=>{g.frames.splice(g.cur,1);g.cur=Math.min(g.cur,g.frames.length-1)})},
@@ -1647,7 +1648,7 @@ function sendAll(){
 }
 
 // ---- interface ----
-const GT=[['brush','🖌','Pincel (B)'],['eraser','🧽','Borracha (E)'],['wand','🪄','Varinha / balde (W)'],['pick','💧','Conta-gotas (I)'],['rect','▭','Seleção retangular (R)'],['lasso','➰','Laço (L)']];
+const GT=[['brush','🖌','Pincel (B)'],['eraser','🧽','Borracha (E)'],['wand','🪄','Varinha / balde (W)'],['pick','💧','Conta-gotas (I)'],['rect','▭','Seleção retangular (R)'],['lasso','➰','Laço (L)'],['bone','🦴','Ossos (K)']];
 function gBuildTools(){
  const box=$('gtools');box.replaceChildren(...GT.map(([t,ic,tt])=>h('button',{textContent:ic,title:tt,className:g.tool===t?'on':'',on:{click:()=>{g.tool=t;gBuildTools();gSide()}}})));
 }
@@ -1672,6 +1673,7 @@ function gSide(){
   box.append(h('p',{className:'muted',textContent:'Desmarque "área ligada" para trocar a cor em toda a imagem. Marque "todos os quadros" abaixo para remover fundo de tudo.'}));
  }
  if(t==='pick')box.append(h('p',{className:'muted',textContent:'Clique na imagem para pegar a cor (vira a cor do pincel).'}));
+ if(t==='bone')gBoneSide(box);
  gchk(box,'Aplicar em TODOS os quadros',g,'all');
  box.append(h('h4',{textContent:'Seleção'}));
  box.append(h('div',{className:'row'},btn('Apagar dentro',()=>editSel('in')),btn('Apagar fora',()=>editSel('out'))));
@@ -1696,6 +1698,7 @@ function gSide(){
  box.append(h('h4',{textContent:'Enviar ao Animador (ossos, física…)'}));
  box.append(h('div',{className:'row'},btn('Quadro → camada',sendFrame),btn('Seleção → camada',sendSel)));
  box.append(h('div',{className:'row'},btn('Todos os quadros → animação',sendAll)));
+ box.append(h('div',{className:'row'},btn('🦴 Ossos + carne → animação',sendRig)));
  gPalette();
 }
 function gPalette(){
@@ -1711,7 +1714,7 @@ function gBuildStrip(){
  const box=$('gframes');box.replaceChildren();
  g.frames.forEach((f,i)=>{
   const c=mkCv(Math.max(1,Math.round(56*g.w/g.h)),56);
-  box.append(h('div',{className:'gf'+(i===g.cur?' sel':''),dataset:{i},on:{click:()=>gGo(i)}},c,h('span',{textContent:(i+1)+' · '+f.delay+'ms'})));
+  box.append(h('div',{className:'gf'+(i===g.cur?' sel':''),dataset:{i},on:{click:()=>gGo(i)}},c,h('span',{textContent:(f.pose?'🦴 ':'')+(i+1)+' · '+f.delay+'ms'})));
   gThumb(i);
  });
  $('gInfo').textContent=g.frames.length?`${g.w}×${g.h} · ${g.frames.length} quadros · ${(g.frames.reduce((s,f)=>s+f.delay,0)/1000).toFixed(2)} s`:'';
@@ -1751,6 +1754,7 @@ function gOverlay(){
   polyPath(c,g.sel);c.lineWidth=1.5/z;c.strokeStyle='#000';c.setLineDash([]);c.stroke();c.strokeStyle='#fff';c.setLineDash([5/z,4/z]);c.stroke();c.setLineDash([]);
   c.fillStyle='rgba(90,160,255,.12)';c.fill();
  }
+ gDrawBones(c);
  if(g.hover&&(g.tool==='brush'||g.tool==='eraser')){
   c.strokeStyle='#fff';c.lineWidth=1/z;c.beginPath();
   if(g.pixel)c.rect(Math.round(g.hover[0]-g.size/2),Math.round(g.hover[1]-g.size/2),g.size,g.size);else c.arc(g.hover[0],g.hover[1],g.size/2,0,6.2832);
@@ -1773,7 +1777,7 @@ gov.addEventListener('pointerdown',e=>{
   const p=gCur().ctx.getImageData(ix,iy,1,1).data;if(p[3]>0){g.color='#'+[p[0],p[1],p[2]].map(v=>v.toString(16).padStart(2,'0')).join('');g.tool='brush';gBuildTools();gSide()}
  }else if(t==='rect'||t==='lasso'){
   g.drag={mode:t,x0:x,y0:y};g.sel=t==='lasso'?[[x,y]]:null;gOverlay();
- }
+ }else if(t==='bone')boneDown(x,y);
 });
 gov.addEventListener('pointermove',e=>{
  if(!gCur())return;const[x,y]=gpt(e);g.hover=[x,y];const d=g.drag;
@@ -1785,6 +1789,7 @@ gov.addEventListener('pointermove',e=>{
   gCur().ctx.putImageData(d.before[d.idxs.indexOf(g.cur)].d,0,0);applyStroke(gCur().ctx,d.pts,g.tool==='eraser');gRender();
  }else if(d&&d.mode==='rect'){g.sel=[[d.x0,d.y0],[x,d.y0],[x,y],[d.x0,y]];gOverlay()}
  else if(d&&d.mode==='lasso'){if(g.sel.length<5000)g.sel.push([x,y]);gOverlay()}
+ else if(d&&d.mode.startsWith('b'))boneMove(d,x,y);
  else gOverlay();
 });
 gov.addEventListener('pointerup',()=>{
@@ -1792,11 +1797,135 @@ gov.addEventListener('pointerup',()=>{
  if(d.mode==='stroke'){
   for(const i of d.idxs)if(i!==g.cur){g.frames[i].ctx.putImageData(d.before[d.idxs.indexOf(i)].d,0,0);applyStroke(g.frames[i].ctx,d.pts,g.tool==='eraser')}
   pushPixels(d.before);
- }else if(g.sel&&(!selBBox()||g.sel.length<3))g.sel=null;
+ }else if(d.mode.startsWith('b'))boneUp(d);
+ else if(g.sel&&(!selBBox()||g.sel.length<3))g.sel=null;
  gRender();
 });
 gov.addEventListener('pointerleave',()=>{g.hover=null;gOverlay()});
 
+// ---- ossos nos quadros ----
+const clonePose=p=>p?JSON.parse(JSON.stringify(p)):undefined;
+const poseVal=(P,b)=>(P&&P[b.id])||b.rest;
+function mapPose(p,fn){const o={};for(const b of g.bones){const v=p[b.id];if(!v)continue;o[b.id]=b.parent?{...v}:{...v,...fn(v)}}return o}
+function mapRest(fn,k){for(const b of g.bones){b.len*=k;if(!b.parent)Object.assign(b.rest,fn(b.rest))}}
+function gTimes(){const T=[0];for(const f of g.frames)T.push(T[T.length-1]+f.delay);return T}
+function gPoseAt(i){
+ let a=-1,b=-1;for(let k=i;k>=0;k--)if(g.frames[k].pose){a=k;break}
+ for(let k=i;k<g.frames.length;k++)if(g.frames[k].pose){b=k;break}
+ if(a<0&&b<0)return null;if(a<0)return g.frames[b].pose;if(b<0||a===b)return g.frames[a].pose;
+ const T=gTimes(),t=(T[i]-T[a])/Math.max(1,T[b]-T[a]),A=g.frames[a].pose,B=g.frames[b].pose,o={};
+ for(const bn of g.bones){const pa=poseVal(A,bn),pb=poseVal(B,bn);o[bn.id]={x:pa.x+(pb.x-pa.x)*t,y:pa.y+(pb.y-pa.y)*t,rot:pa.rot+(pb.rot-pa.rot)*t}}
+ return o;
+}
+function gFK(i){
+ const out=new Map(),P=gPoseAt(i);
+ for(const b of g.bones){
+  const v=poseVal(P,b);let ox,oy,ang;const pa=b.parent&&out.get(b.parent);
+  if(pa){ox=pa.tx;oy=pa.ty;ang=pa.ang+v.rot}else{ox=v.x;oy=v.y;ang=v.rot}
+  const r=ang*Math.PI/180;out.set(b.id,{ox,oy,ang,tx:ox+Math.cos(r)*b.len,ty:oy+Math.sin(r)*b.len});
+ }
+ return out;
+}
+function ensurePose(i){const fr=g.frames[i];if(!fr.pose){const src=gPoseAt(i);fr.pose=src?JSON.parse(JSON.stringify(src)):{}}return fr.pose}
+function gDrawBones(c){
+ if(!g.bones.length||!g.showBones)return;const z=g.zoom;
+ const draw=(fk,alpha)=>{
+  for(const b of g.bones){
+   const f=fk.get(b.id),wd=Math.min(8,Math.max(3,b.len*.12));
+   c.save();c.translate(f.ox,f.oy);c.rotate(f.ang*Math.PI/180);c.beginPath();c.moveTo(0,0);c.lineTo(wd,-wd);c.lineTo(b.len,0);c.lineTo(wd,wd);c.closePath();
+   c.globalAlpha=alpha;c.fillStyle=b.id===g.boneSel?'rgba(255,220,80,.6)':'rgba(255,160,60,.4)';c.fill();c.strokeStyle=b.id===g.boneSel?'#ffe066':'#ffb04a';c.lineWidth=1.5/z;c.stroke();
+   c.fillStyle='#fff';c.beginPath();c.arc(0,0,3/z,0,6.2832);c.fill();c.restore();
+  }
+ };
+ if(g.onion&&g.cur>0)draw(gFK(g.cur-1),.3);
+ draw(gFK(g.cur),1);c.globalAlpha=1;
+ const d=g.drag;
+ if(d&&d.mode==='bnew'){c.strokeStyle='#ffe066';c.lineWidth=2/z;c.beginPath();c.moveTo(d.x0,d.y0);c.lineTo(d.x,d.y);c.stroke()}
+}
+function boneDown(x,y){
+ const fk=gFK(g.cur),thr=12/g.zoom;
+ if(g.boneMode==='create'){
+  let par=null;for(const b of g.bones){const f=fk.get(b.id);if(Math.hypot(x-f.tx,y-f.ty)<thr)par=b.id}
+  if(g.bones.length>=60){alert('Máximo de 60 ossos.');return}
+  const f=par&&fk.get(par);g.drag={mode:'bnew',par,x0:f?f.tx:x,y0:f?f.ty:y,x,y,pang:f?f.ang:0};gOverlay();return;
+ }
+ let best=null;for(const b of g.bones){const f=fk.get(b.id),d=distSeg(x,y,f);if(!best||d<best.d)best={b,d,f}}
+ if(!best||best.d>thr*1.6)return;
+ g.boneSel=best.b.id;const tip=Math.hypot(x-best.f.tx,y-best.f.ty)<thr;
+ g.drag={mode:(tip||best.b.parent)?'baim':'bmove',id:best.b.id,x,y,fr:gCur(),before:JSON.stringify(gCur().pose||null)};gOverlay();
+}
+function boneMove(d,x,y){
+ if(d.mode==='bnew'){d.x=x;d.y=y;gOverlay();return}
+ const b=g.bones.find(q=>q.id===d.id);if(!b)return;
+ const i=g.frames.indexOf(d.fr),fk=gFK(i),f=fk.get(b.id),P=ensurePose(i),v={...poseVal(P,b)};
+ if(d.mode==='baim'){
+  const ang=Math.atan2(y-f.oy,x-f.ox)*180/Math.PI,pa=b.parent?fk.get(b.parent).ang:0;v.rot=ang-pa;
+ }else{v.x+=x-d.x;v.y+=y-d.y}
+ P[b.id]=v;d.x=x;d.y=y;gOverlay();
+}
+function boneUp(d){
+ if(d.mode==='bnew'){
+  const len=Math.hypot(d.x-d.x0,d.y-d.y0);if(len<3){gRender();return}
+  const before=JSON.stringify(g.bones),ang=Math.atan2(d.y-d.y0,d.x-d.x0)*180/Math.PI,id='k'+(++g.bseq);
+  g.bones.push({id,name:'Osso '+g.bseq,parent:d.par,len,rest:d.par?{x:0,y:0,rot:ang-d.pang}:{x:d.x0,y:d.y0,rot:ang}});g.boneSel=id;
+  const after=JSON.stringify(g.bones),set=j=>{g.bones=JSON.parse(j);gRender();gSide()};
+  g.hist.push({undo(){set(before)},redo(){set(after)}});gSide();gRender();return;
+ }
+ const fr=d.fr,before=d.before,after=JSON.stringify(fr.pose||null),set=j=>{const v=JSON.parse(j);if(v)fr.pose=v;else delete fr.pose;gBuildStrip();gRender()};
+ if(before!==after)g.hist.push({undo(){set(before)},redo(){set(after)}});
+ gBuildStrip();gRender();
+}
+function gBoneSide(box){
+ rowOf(box,'Modo',opts([['create','Criar ossos'],['pose','Posar (por quadro)']],g.boneMode,v=>{g.boneMode=v;gSide()}));
+ gchk(box,'Mostrar ossos',g,'showBones',gRender);
+ box.append(h('p',{className:'muted',textContent:g.boneMode==='create'
+  ?'Arraste no quadro para desenhar um osso. Comece a arrastar na PONTA de outro osso para criar um filho.'
+  :'Em cada quadro-chave, arraste a ponta (ou o osso filho) para apontar; o osso raiz também move pelo corpo. Entre quadros-chave a pose é interpolada. Quadros com 🦴 têm pose própria.'}));
+ box.append(h('div',{className:'row'},
+  btn('Copiar pose do quadro anterior',()=>{if(g.cur<1)return;const fr=gCur(),b=JSON.stringify(fr.pose||null),pa=gPoseAt(g.cur-1);fr.pose=clonePose(pa)||{};const a=JSON.stringify(fr.pose);
+   g.hist.push({undo(){const v=JSON.parse(b);v?fr.pose=v:delete fr.pose;gBuildStrip();gRender()},redo(){fr.pose=JSON.parse(a);gBuildStrip();gRender()}});gBuildStrip();gRender()}),
+  btn('Limpar pose do quadro',()=>{const fr=gCur();if(!fr.pose)return;const b=JSON.stringify(fr.pose);delete fr.pose;g.hist.push({undo(){fr.pose=JSON.parse(b);gBuildStrip();gRender()},redo(){delete fr.pose;gBuildStrip();gRender()}});gBuildStrip();gRender()})));
+ box.append(h('div',{className:'row'},btn('Quadro atual = textura',()=>{g.refFrame=gCur();alert('Quadro '+(g.cur+1)+' será a imagem presa ao esqueleto.')}),
+  btn('Excluir osso',()=>{
+   if(!g.boneSel)return;const before=JSON.stringify(g.bones),del=new Set([g.boneSel]);
+   for(let k=0;k<g.bones.length;k++)for(const b of g.bones)if(b.parent&&del.has(b.parent))del.add(b.id);
+   g.bones=g.bones.filter(b=>!del.has(b.id));g.boneSel=null;const after=JSON.stringify(g.bones),set=j=>{g.bones=JSON.parse(j);gRender();gSide()};
+   g.hist.push({undo(){set(before)},redo(){set(after)}});gRender();gSide()})));
+ if(g.bones.length)box.append(h('p',{className:'muted',textContent:g.bones.length+' ossos. Textura: quadro '+(g.frames.indexOf(g.refFrame)+1||1)+'.'}));
+}
+function sendRig(){
+ if(!g.bones.length){alert('Crie ossos primeiro (ferramenta 🦴 → Criar ossos).');return}
+ const n=g.frames.length;if(L().length+1+g.bones.length>200){alert('Camadas demais no projeto.');return}
+ if(nodesUsed(null)+400>5000){alert('Limite de nós de física atingido.');return}
+ const ref=g.frames.includes(g.refFrame)?g.refFrame:g.frames[0],ri=g.frames.indexOf(ref);
+ const lay=sendLayer(ref.cv,g.name+' carne');if(!lay)return;
+ const s=lay.w/g.w,mx=v=>lay.x+(v-g.w/2)*s,my=v=>lay.y+(v-g.h/2)*s;
+ lay.phys=RT.defPhys(20);Object.assign(lay.phys,{gravity:0,damp:.12,skinK:.95,iters:3});
+ const P0=gPoseAt(ri),ids=new Map(),bl=[];
+ for(const b of g.bones){
+  const v=poseVal(P0,b),par=b.parent?ids.get(b.parent):null;
+  const L2=addBone(par?.id,par?par.w:mx(v.x),par?0:my(v.y),v.rot,Math.max(5,b.len*s),b.name);
+  if(!L2){alert('Limite de camadas.');return}
+  ids.set(b.id,L2);bl.push([b,L2]);
+ }
+ // animação: chaves só nos quadros com pose própria (+ início e fim para loop)
+ const T=gTimes(),dur=Math.min(120,Math.max(.1,T[n]/1000)),keyIdx=[];
+ g.frames.forEach((f,i)=>{if(f.pose&&i<300)keyIdx.push(i)});
+ const tracks=bl.map(([b,l2])=>{
+  const pa=b.parent?ids.get(b.parent):null,mk=(t,v)=>({t:Math.min(120,t),x:pa?pa.w:mx(v.x),y:pa?0:my(v.y),rot:v.rot,sx:1,sy:1,op:1,ease:'linear'});
+  const keys=[];
+  if(!keyIdx.includes(0))keys.push(mk(0,poseVal(null,b)));
+  for(const i of keyIdx)keys.push(mk(T[i]/1000,poseVal(g.frames[i].pose,b)));
+  keys.push({...keys[0],t:dur});
+  return{layer:l2.id,keys};
+ });
+ let name=(g.name.slice(0,24)||'gif')+'-ossos',k=1;const base=name;while(animOf(name))name=base+(++k);
+ proj.anims.push({name,dur,loop:true,tracks});
+ rebuild();ed.anim='';player.active=new Map();player.time=0;ed.sel=lay.id;
+ const avg=g.bones.reduce((a,b)=>a+b.len,0)/g.bones.length*s,keep={...ed.bind};ed.bind.radius=clampN(avg*1.3,20,500);
+ bindFlesh(lay);Object.assign(ed.bind,keep);
+ ed.anim=name;ed.time=0;ed.showBones=true;afterSend(lay);
+}
 // ---- reprodução ----
 let gLast=0,gAcc=0;
 function gLoop(t){
@@ -1824,7 +1953,7 @@ function gKey(e){
  if(typing)return true;
  if(e.key==='ArrowLeft'){$('gPrev').click();return true}if(e.key==='ArrowRight'){$('gNext').click();return true}
  if(e.key===' '){e.preventDefault();$('gPlay').click();return true}
- const m={b:'brush',e:'eraser',w:'wand',i:'pick',r:'rect',l:'lasso'}[e.key.toLowerCase()];
+ const m={b:'brush',e:'eraser',w:'wand',i:'pick',r:'rect',l:'lasso',k:'bone'}[e.key.toLowerCase()];
  if(m&&!ctrl){g.tool=m;gBuildTools();gSide();return true}
  if(e.key==='Escape'){g.sel=null;gRender();return true}
  return true;
