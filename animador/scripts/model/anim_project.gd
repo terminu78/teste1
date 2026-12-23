@@ -11,6 +11,7 @@ var pieces := {}                  # id -> Piece
 var piece_order: Array[String] = [] # ordem de criação (estável)
 var clips: Array[AnimClip] = []
 var physics := PhysicsSettings.new()
+var base: BaseShape = null        # silhueta guia (null = sem base)
 var _counter := 0
 
 
@@ -34,6 +35,7 @@ func assign(o: AnimProject) -> void:
 	piece_order = o.piece_order
 	clips = o.clips
 	physics = o.physics
+	base = o.base
 	_counter = maxi(_counter, o._counter)
 
 
@@ -184,12 +186,15 @@ func to_dict() -> Dictionary:
 	var ps := []
 	for id in piece_order:
 		ps.append((pieces[id] as Piece).to_dict())
-	return {
+	var d := {
 		"version": VERSION, "name": name, "canvas": [canvas.x, canvas.y], "counter": _counter,
 		"layers": layers.map(func(l): return l.to_dict()),
 		"pieces": ps, "physics": physics.to_dict(),
 		"clips": clips.map(func(c): return c.to_dict()),
 	}
+	if base != null:
+		d["base"] = base.to_dict()
+	return d
 
 
 ## Retorna {"project": AnimProject|null, "error": String}. Nunca lança nem
@@ -211,6 +216,10 @@ static func from_dict(d: Variant) -> Dictionary:
 	var cv := Limits.vec2(d.get("canvas"), Vector2(1280, 720))
 	pr.canvas = Vector2i(clampi(int(cv.x), 16, Limits.MAX_IMAGE_DIM), clampi(int(cv.y), 16, Limits.MAX_IMAGE_DIM))
 	pr.physics = PhysicsSettings.from_dict(d.get("physics"))
+	if d.has("base"):
+		pr.base = BaseShape.from_dict(d["base"])
+		if pr.base == null:
+			return {"project": null, "error": "Base inválida"}
 	pr._counter = int(Limits.num(d.get("counter"), 0, 0, 1000000))
 	for x in rl:
 		var l := Layer.from_dict(x)

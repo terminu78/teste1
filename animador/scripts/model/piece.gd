@@ -21,6 +21,8 @@ var inherit_rotation := true
 var physics := false       # física liga/desliga por peça
 var loose := false         # true = solta do master; false = presa a ele pela âncora
 var mesh: PieceMesh = null # malha de deformação (null = imagem rígida)
+var slot := ""             # parte do corpo na base (BaseShape.SLOTS); "" = pelo nome
+var auto := false          # criada da silhueta: é refeita quando a base muda
 var stiffness := 0.0       # 0 = mole (boneco de pano) ... 1 = dura (segue a animação)
 
 
@@ -32,6 +34,10 @@ func to_dict() -> Dictionary:
 		"inh_rot": inherit_rotation, "physics": physics,
 		"loose": loose, "stiff": stiffness,
 	}
+	if slot != "":
+		d["slot"] = slot
+	if auto:
+		d["auto"] = true
 	if mesh != null:
 		d["mesh"] = mesh.to_dict()
 	return d
@@ -60,6 +66,8 @@ static func from_dict(d: Variant) -> Piece:
 	p.visible = d.get("visible", true) == true
 	p.inherit_rotation = d.get("inh_rot", true) == true
 	p.physics = d.get("physics", false) == true
+	p.slot = d["slot"] if d.get("slot") is String and BaseShape.SLOTS.has(d["slot"]) else ""
+	p.auto = d.get("auto", false) == true
 	p.loose = d.get("loose", false) == true
 	if d.has("mesh"):
 		p.mesh = PieceMesh.from_dict(d["mesh"])

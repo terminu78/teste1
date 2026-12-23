@@ -67,3 +67,15 @@ GIF e MP4 são codificados no navegador por `web/video.js`: o Godot envia cada f
 - As imagens do app são importadas em WebP com perda (qualidade 0,9), definido em `[importer_defaults]`: o site baixa menos dados.
 - As aulas são dados em `Lessons`; o `Tutorial` as executa. A prática zera a rotação de uma peça em alguns frames e devolve os outros quando a pessoa acerta o principal.
 - Modelo com `"base"` é animação pronta: usa as peças e imagens do outro modelo e guarda só `keys` (`[frame, diferença do repouso, curva]`), `fps`, `length` e `z`.
+
+## Base (silhueta guia), montagem e rig automáticos
+
+Regra do projeto: peças, sprites e modelos novos ficam dentro da silhueta base.
+
+- `BaseShape` guarda contornos e 15 juntas. Contorno anti-horário é forma; horário é vão. A base é só guia: `Stage` não a desenha na exportação.
+- `BaseOps` lê a silhueta de uma imagem ou das peças da cena, estima as juntas e edita (puxar, somar, apagar).
+- `AutoRig.make` corta a silhueta nas travessias mais estreitas perto das juntas e cria ou atualiza 11 peças ligadas (`Piece.auto`). As chaves de animação são mantidas.
+- `AutoRig.split` separa uma folha de peças; `classify` só reconhece com as 11 partes; com outra quantidade a pessoa informa `Piece.slot`.
+- `AutoRig.assemble` procura posição, giro e tamanho que cobrem a base sem sair dela e apara sobras pequenas na linha. Imagens mudadas vão para arquivo novo, para o desfazer funcionar.
+- O campo de distância (`Field`) é uma grade aproximada, usada na busca. Os testes medem a distância exata até o contorno.
+- Silhuetas prontas: `models/bases.json`.

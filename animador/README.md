@@ -14,8 +14,8 @@ Editor: toque numa peça para selecionar, arraste para mover (grava chave). O bo
 com a Nica, a mascote, ensina o básico num projeto à parte e abre sozinho na primeira vez.
 Tem também seis aulas de animação: twerk, espacate, pulo, soco, queda e arremesso.
 
-Painel lateral: aba Peças (adicionar, nomear, camada, a quem está presa, física, opacidade, ordem,
-duplicar, excluir), Camadas (ordem, ver, travar, grupo de colisão), Física e Malha.
+Painel lateral: abas Peças (adicionar, nomear, camada, a quem está presa, física, opacidade, ordem,
+duplicar, excluir), Base, Camadas (ordem, ver, travar, grupo de colisão), Física e Malha.
 Formato: tamanho da folha (horizontal, vertical, quadrado ou livre), FPS e total de frames.
 Física: selecione a peça, escolha presa ou solta, ligue a física e aperte Play.
 "Gravar física em chaves" transforma o resultado em animação, do frame atual ao fim.
@@ -23,6 +23,10 @@ Física: selecione a peça, escolha presa ou solta, ligue a física e aperte Pla
 Modelos: abre os personagens prontos; os marcados "(peças)" vêm articulados.
 Aba Malha: Deformar puxa a imagem (grava chave no frame), Amolecer e Endurecer pintam
 a dureza. Laranja balança no Play, azul não deforma.
+
+Aba Base: a silhueta guia da personagem. Vem de uma imagem, das peças da cena ou de uma pronta, e a
+forma e as juntas são editáveis. A partir dela o app importa e monta uma folha de peças, encaixa as
+peças da cena ou cria 11 peças novas, já ligadas. A base nunca aparece na exportação.
 
 Exportar: GIF, MP4 (os dois só na versão web), PNGs em .zip, folha de sprites ou o frame atual, com fundo transparente ou cor.
 Inclui a física ligada e o balanço das partes moles.

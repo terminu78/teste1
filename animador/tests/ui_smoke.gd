@@ -198,7 +198,7 @@ func _desktop(ed: Control) -> void:
 	check(st.mode == Stage.Mode.ANCHOR, "tecla 2 = âncora")
 	await _key(KEY_1)
 	ed.panel.visible = true
-	ed.panel.current_tab = 1
+	ed.panel.current_tab = 2
 	await process_frame
 	ed.panel._name.grab_focus()
 	check(ed.panel._name.has_focus(), "campo de nome com foco")
@@ -306,6 +306,51 @@ func _format(ed: Control) -> void:
 	ed.open_format()
 	await _key(KEY_ESCAPE)
 	check(ed.format_box == null and _content(ed.project) == before, "Esc fecha o formato")
+
+
+func _base(ed: Control) -> void:
+	var before := _content(ed.project)
+	var count: int = ed.project.pieces.size()
+	check(ed.panel._base_make.disabled, "sem base os botões ficam desligados")
+	ed._base_command("library")
+	check(ed._menu_box != null, "lista de silhuetas")
+	ed._close_menu()
+	ed.use_library_base(0)
+	check(ed.project.base != null and not ed.panel._base_make.disabled, "silhueta pronta entra")
+	ed._base_command("make")
+	check(ed._busy(), "avisa e bloqueia enquanto trabalha")
+	for k in 6: await process_frame
+	check(ed.project.pieces.size() == count + 11 and ed.panel._base_make.text.begins_with("Atualizar"), "cria as peças")
+	ed._base_tool("joint")
+	check(ed.stage.mode == Stage.Mode.BASE, "modo de editar a base")
+	var from: Vector2 = ed.project.base.joints["el_e"]
+	ed.stage._input_base(1, from)
+	ed.stage._input_base(3, from + Vector2(10, 4))
+	ed.stage._input_base(2, from + Vector2(10, 4))
+	check((ed.project.base.joints["el_e"] as Vector2).distance_to(from + Vector2(10, 4)) < 0.01, "arrasta a junta")
+	ed._undo()
+	check((ed.project.base.joints["el_e"] as Vector2).distance_to(from) < 0.02, "desfaz a junta")
+	for tool in ["push", "add", "erase"]:
+		ed._base_tool(tool)
+		var was := JSON.stringify(ed.project.base.to_dict())
+		var edge: Vector2 = ed.project.base.polys[0][0]
+		ed.stage._input_base(1, edge)
+		ed.stage._input_base(3, edge + Vector2(25, 5))
+		ed.stage._input_base(2, edge + Vector2(25, 5))
+		check(JSON.stringify(ed.project.base.to_dict()) != was, tool + " muda a base")
+	ed._base_tool("erase")
+	check(ed.stage.mode == Stage.Mode.MOVE, "tocar de novo desliga")
+	ed._base_command("fit")
+	for k in 6: await process_frame
+	check(ed.panel.base_result.text.contains("% dentro"), "encaixar informa o resultado: " + ed.panel.base_result.text)
+	ed._base_command("pieces")
+	check(ed.project.base.polys.size() >= 1, "silhueta das peças")
+	ed._base_command("remove")
+	check(ed.project.base == null, "tira a base")
+	for i in 40:
+		if _content(ed.project) == before: break
+		ed._undo()
+	check(_content(ed.project) == before, "desfazer volta tudo")
 
 
 func _tutorial(ed: Control) -> void:
@@ -476,6 +521,7 @@ func _init() -> void:
 	await _desktop(ed)
 	await _pieces_tab(ed)
 	await _format(ed)
+	await _base(ed)
 	await _tutorial(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)

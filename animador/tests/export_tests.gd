@@ -62,6 +62,8 @@ func _init() -> void:
 	clip.length = 12
 	clip.set_key("a", "x", 0, 40.0)
 	clip.set_key("a", "x", 11, 260.0)
+	pr.base = BaseShape.from_dict(ModelLibrary.bases()[0]["base"]) # guia: não pode aparecer em nada exportado
+	pr.base.fit_to(Rect2(Vector2.ZERO, Vector2(pr.canvas)))
 	var st := Stage.new()
 	root.add_child(st)
 	st.setup(pr, clip, DIR)

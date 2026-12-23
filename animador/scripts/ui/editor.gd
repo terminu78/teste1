@@ -94,6 +94,8 @@ func _ready() -> void:
 	panel.shape_reset_requested.connect(_reset_shape)
 	panel.piece_requested.connect(_select_piece)
 	panel.piece_command.connect(_piece_command)
+	panel.base_command.connect(_base_command)
+	panel.base_tool_requested.connect(_base_tool)
 	panel.show_tool(Stage.Mode.MOVE)
 	stage.selection_changed.connect(func(id): timeline.selected_piece = id; timeline.queue_redraw(); _sync_panel(); _refresh_status())
 	stage.edited.connect(timeline.queue_redraw)
@@ -107,7 +109,7 @@ func _ready() -> void:
 	timeline.frame_requested.connect(func(f): _set_frame(f))
 	timeline.piece_requested.connect(_select_piece)
 	view.resized.connect(_fit_stage)
-	get_window().files_dropped.connect(import_paths) # arrastar e soltar (desktop)
+	get_window().files_dropped.connect(func(p): _import_as = "piece"; import_paths(p)) # arrastar e soltar (desktop)
 	get_window().size_changed.connect(_adapt_to_screen)
 	_adapt_to_screen()
 	panel.visible = not _small
@@ -126,7 +128,7 @@ func _build_bar(bar: Container) -> void:
 	_btn(bar, "Salvar", _save)
 	_btn(bar, "Arquivo", open_file_menu)
 	_btn(bar, "Formato", open_format)
-	_btn(bar, "Importar", _open_picker)
+	_btn(bar, "Importar", func(): _import_as = "piece"; _open_picker())
 	_btn(bar, "Exportar", open_export)
 	_btn(bar, "Modelos", open_models)
 	_btn(bar, "Tutorial", open_lessons)
@@ -529,7 +531,7 @@ func _save() -> void:
 
 ## Alguma tela por cima do editor.
 func _busy() -> bool:
-	return baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
+	return _working or baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
 
 
 # ---------- menu simples (texto + botões) ----------
@@ -663,7 +665,9 @@ func _after_pieces(select: String) -> void:
 
 func _piece_command(cmd: String) -> void:
 	match cmd:
-		"import": _open_picker()
+		"import":
+			_import_as = "piece"
+			_open_picker()
 		"model": open_models()
 		"block": _add_piece()
 		"duplicate": _duplicate_piece()
@@ -712,9 +716,10 @@ func _cycle_mode() -> void:
 
 func _set_mode(m: int) -> void:
 	stage.mode = m as Stage.Mode
-	mode_btn.text = ["Mover", "Âncora", "Cortar", "Deformar", "Amolecer", "Endurecer"][m]
+	mode_btn.text = ["Mover", "Âncora", "Cortar", "Deformar", "Amolecer", "Endurecer", "Base"][m]
 	panel.show_tool(m)
-	if m >= Stage.Mode.DEFORM and stage.selected == "":
+	panel.show_base_tool(stage.base_tool if m == Stage.Mode.BASE else "")
+	if m >= Stage.Mode.DEFORM and m < Stage.Mode.BASE and stage.selected == "":
 		status.text = "Toque numa peça para escolher"
 	stage.queue_redraw()
 
@@ -931,6 +936,185 @@ func add_model(id: String) -> void:
 	_select_piece(res["id"])
 
 
+# ---------- base, montagem e rig automáticos ----------
+var _import_as := "piece"  # o que a próxima imagem escolhida vira: piece, base ou sheet
+var _working := false
+
+
+func _base_tool(tool: String) -> void:
+	if project.base == null:
+		return
+	if playing:
+		_toggle_play()
+	if stage.mode == Stage.Mode.BASE and stage.base_tool == tool:
+		_set_mode(Stage.Mode.MOVE) # tocar de novo desliga
+		return
+	stage.base_tool = tool
+	stage._joint = ""
+	_set_mode(Stage.Mode.BASE)
+	compact_panel()
+	status.text = {"joint": "Arraste as juntas amarelas", "push": "Arraste perto do contorno para puxar a forma",
+		"add": "Pinte para aumentar a silhueta", "erase": "Pinte para diminuir a silhueta"}[tool]
+
+
+func _base_command(cmd: String) -> void:
+	if _busy():
+		return
+	if playing:
+		_toggle_play()
+	match cmd:
+		"image", "sheet":
+			_import_as = "base" if cmd == "image" else "sheet"
+			_open_picker()
+		"library":
+			var items := []
+			for i in ModelLibrary.bases().size():
+				items.append([ModelLibrary.bases()[i]["name"], func(): _close_menu(); use_library_base(i)])
+			items.append(["Fechar", _close_menu])
+			_menu("Escolha a silhueta. Depois você pode mudar a forma como quiser.", items)
+		"pieces":
+			var b := BaseOps.from_pieces(project, project_dir)
+			if b == null: _base_message("Não há peças com imagem para formar a silhueta")
+			else: _set_base(b)
+		"remove":
+			_edit("Tirar base", func(): project.base = null)
+			_set_mode(Stage.Mode.MOVE)
+			_sync_panel()
+		"fit": await _long_task("Encaixando as peças...", _fit_pieces)
+		"make": await _long_task("Criando as peças...", _make_pieces)
+
+
+func use_library_base(i: int) -> void:
+	var b := BaseShape.from_dict(ModelLibrary.bases()[i]["base"])
+	b.fit_to(Rect2(Vector2.ZERO, Vector2(project.canvas)).grow(-project.canvas.y * 0.03))
+	_set_base(b)
+
+
+func _set_base(b: BaseShape) -> void:
+	_edit("Base", func(): project.base = b)
+	stage.queue_redraw()
+	_sync_panel()
+	_base_message("Base pronta. Confira as juntas em Mover juntas.")
+
+
+func _base_message(t: String) -> void:
+	panel.base_result.text = t
+	status.text = t
+
+
+## Deixa o aviso aparecer antes de ocupar o processador.
+func _long_task(text: String, fn: Callable) -> void:
+	_working = true
+	_base_message(text)
+	for i in 2:
+		await get_tree().process_frame
+	_working = false
+	fn.call()
+
+
+func _make_pieces() -> void:
+	history.begin(project, "Criar peças da base")
+	var res := AutoRig.make(project, project_dir, project.base, panel.active_layer)
+	_finish_rig(res, "%d peças criadas dentro da base, já ligadas e com âncoras nas juntas." % res.get("count", 0))
+
+
+## Usa a última peça de cada parte do corpo.
+func _fit_pieces() -> void:
+	var parts := {}
+	for id in project.piece_order:
+		var p: Piece = project.pieces[id]
+		var s := AutoRig.slot_of(p)
+		if s != "" and not project.is_piece_locked(id):
+			var img := ProjectIO.load_image(project_dir, p.image)
+			if img != null:
+				parts[s] = {"id": id, "image": img}
+	history.begin(project, "Encaixar na base")
+	_finish_fit(AutoRig.assemble(project, project_dir, project.base, parts, false))
+
+
+func _finish_fit(res: Dictionary) -> void:
+	_finish_rig(res, "%d peças montadas: %d%% dentro da base, %d%% da base preenchida." % [res.get("count", 0),
+		roundi(res.get("inside", 0.0) * 100), roundi(res.get("filled", 0.0) * 100)])
+
+
+func _finish_rig(res: Dictionary, done: String) -> void:
+	if res.has("error"):
+		history.cancel()
+		_base_message(res["error"])
+		return
+	_commit()
+	_set_mode(Stage.Mode.MOVE)
+	_after_pieces(res["id"])
+	_base_message(done)
+
+
+## Imagem escolhida para virar silhueta ou folha de peças: não entra como peça.
+func _import_guide(items: Array) -> void:
+	var kind := _import_as
+	_import_as = "piece"
+	if items.is_empty():
+		return
+	var id := project.new_id("g")
+	var info: Dictionary = items[0][1].call(id)
+	if info.is_empty():
+		_base_message("Não foi possível abrir essa imagem")
+		return
+	var img := ProjectIO.load_image(project_dir, info["path"])
+	DirAccess.remove_absolute(ProjectIO.project_dir(project_dir) + "/" + info["path"])
+	if img == null:
+		_base_message("Não foi possível abrir essa imagem")
+	elif kind == "base":
+		await _long_task("Lendo a silhueta...", func():
+			var b := BaseOps.from_image(img)
+			if b == null:
+				_base_message("Não encontrei uma silhueta nessa imagem")
+				return
+			b.fit_to(Rect2(Vector2.ZERO, Vector2(project.canvas)).grow(-project.canvas.y * 0.03))
+			_set_base(b))
+	elif project.base != null:
+		await _long_task("Separando e montando as peças...", import_sheet.bind(img))
+
+
+## Folha com as peças separadas: recorta, reconhece e monta na base.
+func import_sheet(img: Image) -> void:
+	var found := AutoRig.split(img)
+	if found.size() < 2:
+		_base_message("Não achei peças separadas. Deixe um espaço vazio entre elas.")
+		return
+	if project.pieces.size() + found.size() > Limits.MAX_PIECES:
+		_base_message("Limite de peças atingido")
+		return
+	var slots := AutoRig.classify(found.map(func(q): return AutoRig.shape_of(q["image"])), AutoRig.measure(project.base))
+	history.begin(project, "Importar folha de peças")
+	var k := minf(1.0, minf(project.canvas.x / float(img.get_width()), project.canvas.y / float(img.get_height())))
+	var parts := {}
+	var last := ""
+	for i in found.size():
+		var p := Piece.new()
+		p.id = project.new_id("p")
+		p.slot = slots[i]
+		p.name = BaseShape.SLOTS[p.slot][0] if p.slot != "" else "Peça %d" % (i + 1)
+		p.image = "images/%s.png" % p.id
+		var one: Image = found[i]["image"]
+		p.size = Vector2(one.get_size())
+		p.pivot = p.size * 0.5
+		p.scl = Vector2(k, k)
+		p.pos = (Vector2(found[i]["rect"].position) + p.pivot) * k
+		p.layer_id = panel.active_layer
+		p.z = _front_z(p.layer_id)
+		if ProjectIO.save_image(project_dir, p.image, one) != OK or not project.add_piece(p):
+			continue
+		last = p.id
+		if p.slot != "":
+			parts[p.slot] = {"id": p.id, "image": one}
+	if parts.is_empty(): # sem as 11 partes não dá para adivinhar com segurança
+		_commit()
+		_after_pieces(last)
+		_base_message("%d peças separadas. Diga em \"Esta peça\" o que é cada uma e toque em Encaixar." % found.size())
+		return
+	_finish_fit(AutoRig.assemble(project, project_dir, project.base, parts, true))
+
+
 func _on_cut(id: String, rect: Rect2i) -> void:
 	var src := (project.pieces[id] as Piece).image
 	history.begin(project, "Cortar", [src])
@@ -1012,6 +1196,9 @@ func import_paths(paths: PackedStringArray) -> void:
 ## items = [[nome, Callable(id) -> Dictionary], ...]
 func _import(items: Array) -> void:
 	if _busy():
+		return
+	if _import_as != "piece":
+		_import_guide(items)
 		return
 	history.begin(project, "Importar imagem")
 	var added := 0

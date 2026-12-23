@@ -1,6 +1,6 @@
 class_name SidePanel
 extends TabContainer
-## Painel lateral com as abas "Peças", "Camadas", "Física" e "Malha". Não altera o projeto
+## Painel lateral com as abas "Peças", "Base", "Camadas", "Física" e "Malha". Não altera o projeto
 ## sozinho: toda mudança passa por `edit` (Callable(rótulo, função)), que o
 ## editor liga ao histórico.
 
@@ -9,6 +9,8 @@ signal bake_requested
 signal tool_requested(mode: int)
 signal brush_changed(value: float)
 signal piece_requested(id: String)
+signal base_command(command: String) # image, pieces, library, remove, sheet, fit, make
+signal base_tool_requested(tool: String)
 signal piece_command(command: String) # import, block, model, duplicate, delete
 
 const BOUND_NAMES := ["Limites: nenhum", "Limites: chão", "Limites: caixa"]
@@ -46,6 +48,7 @@ func setup(p: AnimProject, st: Stage, edit_fn: Callable, begin_fn: Callable, end
 	custom_minimum_size.x = 400
 	get_tab_bar().focus_mode = Control.FOCUS_NONE
 	_build_pieces()
+	_build_base()
 	_build_layers()
 	_build_physics()
 	_build_mesh()
@@ -281,6 +284,97 @@ func _fill_tree() -> void:
 			_items[k] = it
 
 
+# ---------- base ----------
+var base_result: Label
+var _base_tools := {}
+var _base_need: Array[Button] = [] # só funcionam com uma base
+var _base_show: CheckBox
+var _base_make: Button
+var _slot: OptionButton
+
+
+func _label(box: Node, text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(l)
+	return l
+
+
+func _build_base() -> void:
+	var box := _page("Base")
+	base_result = _label(box, "")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	box.add_child(grid)
+	for c in [["Silhueta de imagem", "image"], ["Silhuetas prontas", "library"], ["Silhueta das peças", "pieces"], ["Tirar base", "remove"]]:
+		var cmd: String = c[1]
+		var b := _button(grid, c[0], func(): base_command.emit(cmd))
+		if cmd == "remove":
+			_base_need.append(b)
+	_base_show = CheckBox.new()
+	_base_show.text = "Mostrar a base"
+	_base_show.custom_minimum_size.y = 44
+	_base_show.focus_mode = Control.FOCUS_NONE
+	_base_show.toggled.connect(func(on):
+		if not _loading and project.base != null:
+			_change("Mostrar base", func(): project.base.visible = on))
+	box.add_child(_base_show)
+	_label(box, "Editar a base")
+	grid = GridContainer.new()
+	grid.columns = 2
+	box.add_child(grid)
+	for c in [["Mover juntas", "joint"], ["Puxar forma", "push"], ["Somar forma", "add"], ["Apagar forma", "erase"]]:
+		var tool: String = c[1]
+		_base_tools[tool] = _button(grid, c[0], func(): base_tool_requested.emit(tool))
+		_base_need.append(_base_tools[tool])
+	_label(box, "Tamanho do pincel")
+	var s := HSlider.new()
+	s.focus_mode = Control.FOCUS_NONE
+	s.min_value = 8
+	s.max_value = 240
+	s.value = stage.base_radius
+	s.custom_minimum_size.y = 44
+	s.value_changed.connect(func(v): stage.base_radius = v)
+	box.add_child(s)
+	_label(box, "Montagem e rig automáticos")
+	_base_need.append(_button(box, "Importar folha de peças", func(): base_command.emit("sheet")))
+	_base_need.append(_button(box, "Encaixar as peças na base", func(): base_command.emit("fit")))
+	_base_make = _button(box, "", func(): base_command.emit("make"))
+	_base_need.append(_base_make)
+	_slot = _option(box, "Esta peça", func(v): _change("Parte do corpo", func(): (project.pieces[piece_id] as Piece).slot = v))
+
+
+func _refresh_base() -> void:
+	var b := project.base
+	for c in _base_need:
+		c.disabled = b == null
+	_base_show.disabled = b == null
+	_base_show.button_pressed = b != null and b.visible
+	if b == null:
+		base_result.text = "A base é a silhueta guia: as peças se encaixam dentro dela. Escolha uma para começar."
+	elif base_result.text.begins_with("A base é"):
+		base_result.text = "Ajuste a forma e as juntas; depois monte as peças."
+	_base_make.text = "Criar peças a partir da base"
+	for id in project.pieces:
+		if (project.pieces[id] as Piece).auto:
+			_base_make.text = "Atualizar as peças da base"
+	var p: Piece = project.pieces.get(piece_id)
+	_slot.disabled = p == null
+	var items := []
+	if p != null:
+		var g := AutoRig.guess_slot(p.name)
+		items.append(["Pelo nome: " + (BaseShape.SLOTS[g][0] if g != "" else "nenhuma"), ""])
+		for k in BaseShape.SLOTS:
+			items.append([BaseShape.SLOTS[k][0], k])
+	_fill(_slot, items, p.slot if p != null else "")
+
+
+func show_base_tool(tool: String) -> void:
+	for k in _base_tools:
+		(_base_tools[k] as Button).modulate = Color(1, 0.9, 0.4) if k == tool else Color.WHITE
+
+
 func _build_layers() -> void:
 	var box := _page("Camadas")
 	_rows = VBoxContainer.new()
@@ -396,6 +490,7 @@ func refresh() -> void:
 		active_layer = project.layers[-1].id
 	_loading = true
 	_refresh_pieces()
+	_refresh_base()
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()

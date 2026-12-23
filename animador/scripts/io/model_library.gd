@@ -6,6 +6,7 @@ extends RefCounted
 const ROOT := "res://models"
 
 static var _cache: Array = []
+static var _bases: Array = []
 
 
 static func list() -> Array:
@@ -18,6 +19,14 @@ static func list() -> Array:
 
 static func thumb(id: String) -> Texture2D:
 	return load("%s/%s/thumb.png" % [ROOT, id]) as Texture2D
+
+
+## Silhuetas prontas: [{name, base}].
+static func bases() -> Array:
+	if _bases.is_empty():
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "/bases.json"))
+		_bases = d if d is Array else []
+	return _bases
 
 
 static func find(id: String) -> Dictionary:

@@ -10,7 +10,7 @@ signal edit_end
 signal anchor_dragged(piece_id: String, new_pivot: Vector2)  # modo ÂNCORA
 signal cut_requested(piece_id: String, rect: Rect2i)          # modo CORTAR
 
-enum Mode { MOVE, ANCHOR, CUT, DEFORM, SOFTEN, HARDEN }
+enum Mode { MOVE, ANCHOR, CUT, DEFORM, SOFTEN, HARDEN, BASE }
 var mode := Mode.MOVE
 var input_rect := Rect2()  # área (coords. da tela) que aceita toques novos; vazio = tudo
 
@@ -40,6 +40,9 @@ var _cut_a := Vector2.ZERO  # coordenadas da imagem da peça selecionada
 var _cut_b := Vector2.ZERO
 var _cutting := false
 var brush := 0.25          # raio do pincel da malha, fração do lado maior da peça
+var base_tool := "joint"   # joint, push, add ou erase
+var base_radius := 60.0    # pincel da base, em unidades da folha
+var _joint := ""
 var sway := SwaySim.new()  # balanço das partes moles, só durante a reprodução
 var _brush_at := Vector2.ZERO  # coordenadas da imagem
 var _grab := PackedFloat32Array()
@@ -92,6 +95,7 @@ func _draw() -> void:
 			_draw_all(Color(g["tint"], g["alpha"]), g["frame"])
 	rig.solve(project, clip, frame, _xf)
 	_draw_all(Color.WHITE)
+	_draw_base()
 	if selected != "" and _xf.has(selected):
 		var p: Piece = project.pieces[selected]
 		draw_set_transform_matrix(_xf[selected])
@@ -101,9 +105,74 @@ func _draw() -> void:
 			var cr := Rect2(_cut_a - p.pivot, _cut_b - _cut_a).abs()
 			draw_rect(cr, Color(0.2, 0.7, 1, 0.25), true)
 			draw_rect(cr, Color(0.2, 0.7, 1), false, 2.0)
-		if mode >= Mode.DEFORM and p.mesh != null:
+		if mode >= Mode.DEFORM and mode < Mode.BASE and p.mesh != null:
 			_draw_mesh_overlay(p)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Silhueta guia: só o contorno, para não esconder as peças.
+func _draw_base() -> void:
+	var b := project.base
+	if b == null or not b.visible:
+		return
+	var px := 1.0 / maxf(scale.x, 0.0001)
+	var line := Color(0.55, 0.2, 0.95, 0.9)
+	for p in b.polys:
+		var closed := p.duplicate()
+		closed.append(p[0])
+		draw_polyline(closed, line, (3.0 if mode == Mode.BASE else 2.0) * px, true)
+	if mode != Mode.BASE:
+		return
+	for k in BaseShape.SLOTS:
+		var e := AutoRig.bone(b, k)
+		draw_line(e[0], e[1], Color(0.1, 0.55, 1, 0.8), 3.0 * px, true)
+	for n in BaseShape.JOINTS:
+		var on: bool = n == _joint
+		draw_circle(b.joints[n], (13.0 if on else 9.0) * px, Color(0.05, 0.05, 0.1))
+		draw_circle(b.joints[n], (10.0 if on else 6.5) * px, Color(1, 0.85, 0.2))
+	if _joint != "":
+		draw_string_outline(ThemeDB.fallback_font, b.joints[_joint] + Vector2(16, -16) * px, BaseShape.JOINT_NAMES[_joint], HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * px), int(6 * px), Color.BLACK)
+		draw_string(ThemeDB.fallback_font, b.joints[_joint] + Vector2(16, -16) * px, BaseShape.JOINT_NAMES[_joint], HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * px))
+	if base_tool != "joint" and _dragging:
+		draw_arc(_brush_at, base_radius, 0.0, TAU, 48, Color(1, 0.85, 0.2), 2.0 * px)
+
+
+func _input_base(kind: int, pt: Vector2) -> void:
+	var b := project.base
+	if b == null:
+		return
+	if kind == 1 and not _dragging:
+		if base_tool == "joint":
+			_joint = ""
+			var best := 34.0 / maxf(scale.x, 0.0001) # alvo do tamanho de um dedo
+			for n in BaseShape.JOINTS:
+				if pt.distance_to(b.joints[n]) < best:
+					best = pt.distance_to(b.joints[n])
+					_joint = n
+			queue_redraw()
+			if _joint == "":
+				return
+		b.visible = true
+		edit_begin.emit("Editar base")
+		_dragging = true
+		_brush_at = pt
+		if base_tool in ["add", "erase"]:
+			BaseOps.dab(b, pt, base_radius, base_tool == "add")
+	elif kind == 3 and _dragging:
+		match base_tool:
+			"joint": b.joints[_joint] = pt
+			"push": BaseOps.push(b, _brush_at, pt - _brush_at, base_radius)
+			_:
+				if pt.distance_to(_brush_at) < base_radius * 0.2:
+					return # menos cortes e contorno mais liso
+				BaseOps.dab(b, pt, base_radius, base_tool == "add")
+		_brush_at = pt
+	elif kind == 2 and _dragging:
+		_dragging = false
+		if base_tool != "joint":
+			BaseOps.simplify(b)
+		edit_end.emit()
+	queue_redraw()
 
 
 ## Grade e durezas: laranja = mole, cinza = normal, azul = duro.
@@ -199,6 +268,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Mode.MOVE: _input_move(kind, pt)
 		Mode.ANCHOR: _input_anchor(kind, pt)
 		Mode.CUT: _input_cut(kind, pt)
+		Mode.BASE: _input_base(kind, pt)
 		_: _input_mesh(kind, pt)
 
 

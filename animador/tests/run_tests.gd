@@ -26,6 +26,7 @@ func _init() -> void:
 	test_mesh()
 	test_sway()
 	test_models()
+	test_base()
 	test_doc_ops()
 	test_piece_attrs()
 	test_project_file()
@@ -440,7 +441,7 @@ func test_sway() -> void:
 
 func test_models() -> void:
 	var models := ModelLibrary.list()
-	check(models.size() == 53, "53 modelos")
+	check(models.size() == 54, "54 modelos")
 	for m in models:
 		check(ModelLibrary.thumb(m["id"]) != null, "miniatura " + m["id"])
 		var pr := AnimProject.create_default()
@@ -485,6 +486,139 @@ func test_models() -> void:
 	for i in Limits.MAX_PIECES - 5: full.add_piece(_mk("z%d" % i))
 	check(ModelLibrary.add(full, "teste_modelos", "azul_d", full.layers[0].id).has("error") and full.pieces.size() == Limits.MAX_PIECES - 5, "respeita o limite de peças")
 	check(ModelLibrary.add(full, "teste_modelos", "../x", full.layers[0].id).has("error"), "modelo inexistente")
+
+
+## Folha com todas as peças de um modelo separadas, na ordem dada.
+func _sheet(id: String, order: Array) -> Image:
+	var out := Image.create_empty(2000, 1200, false, Image.FORMAT_RGBA8)
+	var at := Vector2i(10, 10)
+	for k in order:
+		var im := (load("res://models/%s/%s.png" % [id, k]) as Texture2D).get_image()
+		im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		if at.x + im.get_width() > 1990: at = Vector2i(10, at.y + 390)
+		out.blit_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), at)
+		at.x += im.get_width() + 12
+	return out
+
+
+func _rest(pr: AnimProject) -> Dictionary:
+	var rig := Rig.new()
+	check(rig.rebuild(pr) == "", "hierarquia sem ciclo")
+	var pose := {}
+	rig.solve(pr, null, 0, pose)
+	return pose
+
+
+## Distância exata até a base (0 = dentro). A grade do AutoRig é só aproximada.
+func _dist_out(b: BaseShape, q: Vector2) -> float:
+	var d := INF
+	var inside := false
+	for p in b.polys:
+		if Geometry2D.is_point_in_polygon(q, p): inside = not inside
+		for i in p.size():
+			d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, p[i - 1], p[i])))
+	return 0.0 if inside else d
+
+
+## Fração do contorno das peças que passa da base por mais de 0,75.
+func _outside(pr: AnimProject, dir: String) -> float:
+	var pose := _rest(pr)
+	var n := 0
+	var bad := 0
+	var worst := 0.0
+	for id in pr.pieces:
+		var p: Piece = pr.pieces[id]
+		var s := AutoRig.shape_of(ProjectIO.load_image(dir, p.image))
+		for v in s.edge:
+			var d := _dist_out(pr.base, (pose[id] as Transform2D) * (v - p.pivot))
+			worst = maxf(worst, d)
+			n += 1
+			if d > 0.75: bad += 1
+	print("  %s: %d de %d pontos fora, pior %.2f" % [dir, bad, n, worst])
+	return float(bad) / n
+
+
+func test_base() -> void:
+	for q in [["Cabeça", "cabeca"], ["braco_e", "be"], ["Antebraço D", "ad"], ["coxa esquerda", "ce"], ["perna-dir", "pd"], ["left arm", "be"], ["Braço", ""], ["Chapéu", ""], ["Tronco", "tronco"]]:
+		check(AutoRig.guess_slot(q[0]) == q[1], "parte do corpo de " + q[0])
+	var pr := AnimProject.create_default()
+	var b := BaseShape.from_dict(ModelLibrary.bases()[0]["base"])
+	check(b != null and BaseShape.from_dict(ModelLibrary.bases()[1]["base"]) != null, "silhuetas prontas válidas")
+	b.fit_to(Rect2(20, 20, 1240, 680))
+	pr.base = b
+	check(Rect2(19, 19, 1242, 682).encloses(b.rect()), "base cabe na folha")
+	# folha de peças fora de ordem: braços e pernas em pares, como a pessoa desenha
+	var found := AutoRig.split(_sheet("forte_d", ["cabeca", "tronco", "be", "ae", "quadril", "bd", "ad", "ce", "pe", "cd", "pd"]))
+	check(found.size() == 11, "separa as 11 peças")
+	var slots := AutoRig.classify(found.map(func(q): return AutoRig.shape_of(q["image"])), AutoRig.measure(b))
+	check(slots.size() == 11 and not slots.has("") and BaseShape.SLOTS.keys().all(func(k): return slots.has(k)), "reconhece cada parte uma vez")
+	var parts := {}
+	for i in found.size():
+		var p := AutoRig._new_piece(pr, slots[i], pr.layers[0].id)
+		p.image = "images/%s.png" % p.id
+		p.size = Vector2(found[i]["image"].get_size())
+		ProjectIO.save_image("teste_base", p.image, found[i]["image"])
+		parts[slots[i]] = {"id": p.id, "image": found[i]["image"]}
+	var t0 := Time.get_ticks_msec()
+	var res := AutoRig.assemble(pr, "teste_base", b, parts, true)
+	print("  montagem automática: %d ms, %.1f%% dentro, %.1f%% preenchida" % [Time.get_ticks_msec() - t0, res["inside"] * 100, res["filled"] * 100])
+	check(res["inside"] > 0.98 and res["filled"] > 0.93, "montagem segue a silhueta")
+	check(_outside(pr, "teste_base") < 0.01, "peças montadas ficam dentro da base")
+	for k in parts:
+		var p: Piece = pr.pieces[parts[k]["id"]]
+		var up: String = BaseShape.SLOTS[k][1]
+		check(p.parent_id == (parts[up]["id"] if up != "" else ""), "rig: %s presa certo" % k)
+		check(Rect2(Vector2.ZERO, p.size).grow(0.01).has_point(p.pivot), "âncora dentro de %s: %s em %s" % [k, p.pivot, p.size])
+	check(AnimProject.from_dict(JSON.parse_string(JSON.stringify(pr.to_dict())))["project"].base.polys.size() == b.polys.size(), "base salva e abre")
+	# peças criadas da silhueta
+	var auto := AnimProject.create_default()
+	auto.base = b
+	check(AutoRig.make(auto, "teste_base2", b, "l1").get("count") == 11, "cria 11 peças da base")
+	check(_outside(auto, "teste_base2") < 0.01, "peças criadas ficam dentro da base")
+	var arm := ""
+	for id in auto.pieces:
+		if auto.pieces[id].slot == "be": arm = id
+	auto.clips[0].set_key(arm, "r", 5, 0.7)
+	auto.clips[0].set_key(arm, "x", 5, auto.pieces[arm].pos.x + 9.0)
+	var w0: float = b.rect().size.y
+	BaseOps.push(b, b.joints["head"], Vector2(0, -15), 90)
+	BaseOps.simplify(b)
+	check(b.rect().size.y > w0 + 8, "puxar muda a forma")
+	b.joints["sh_e"] += Vector2(6, 0)
+	AutoRig.make(auto, "teste_base2", b, "l1")
+	check(auto.pieces.size() == 11 and auto.pieces.has(arm), "atualizar reaproveita as peças")
+	check(is_equal_approx(auto.clips[0].track(arm, "r").sample(5, 0), 0.7) and absf(auto.clips[0].track(arm, "x").sample(5, 0) - auto.pieces[arm].pos.x - 9.0) < 0.01, "animação continua")
+	check(_outside(auto, "teste_base2") < 0.01, "peças seguem a base editada")
+	# pincéis
+	var sq := BaseShape.new()
+	sq.polys = [PackedVector2Array([Vector2(0, 0), Vector2(100, 0), Vector2(100, 100), Vector2(0, 100)])]
+	sq.polys[0] = BaseOps._turned(sq.polys[0], false)
+	var full := func(): return Array(BaseOps.raster(sq.polys, Rect2(-50, -50, 200, 200), Vector2i(100, 100))).count(255) * 4
+	check(absi(full.call() - 10000) < 50, "preenche o quadrado")
+	BaseOps.dab(sq, Vector2(50, 50), 20, false)
+	check(sq.polys.size() == 2 and absi(full.call() - 8750) < 90, "apagar no meio abre um vão")
+	BaseOps.dab(sq, Vector2(50, 50), 25, true)
+	check(sq.polys.size() == 1 and absi(full.call() - 10000) < 50, "somar fecha o vão")
+	BaseOps.dab(sq, Vector2(50, 50), 500, false)
+	check(not sq.polys.is_empty(), "não deixa apagar a base toda")
+	# formato e dados inválidos
+	var top := auto.base.rect().get_center() / Vector2(auto.canvas)
+	DocOps.resize_canvas(auto, Vector2i(1080, 1920))
+	check(_outside(auto, "teste_base2") < 0.01 and top != Vector2.ZERO, "mudar o formato leva a base junto")
+	var good := b.to_dict()
+	for bad in [null, 3, {}, {"polys": [], "joints": {}}, good.merged({"polys": [[1, 2, 3]]}, true), good.merged({"polys": [[1, 2, 3, 4, "x", 6]]}, true), good.merged({"joints": {"head": [0, 0]}}, true), good.merged({"polys": [range(9000)]}, true)]:
+		check(BaseShape.from_dict(bad) == null, "recusa base inválida")
+	var dd := auto.to_dict()
+	dd["base"] = {"polys": 1}
+	check(AnimProject.from_dict(dd)["project"] == null, "projeto com base inválida é recusado")
+	# imagem sem transparência: fundo liso sai
+	var white := Image.create_empty(200, 200, false, Image.FORMAT_RGB8)
+	white.fill(Color.WHITE)
+	white.fill_rect(Rect2i(60, 20, 80, 160), Color(0.3, 0.3, 0.3))
+	var fromw := BaseOps.from_image(white)
+	check(fromw != null and absf(fromw.rect().size.x - 80) < 3, "silhueta de imagem com fundo branco")
+	check(BaseOps.from_image(Image.create_empty(50, 50, false, Image.FORMAT_RGBA8)) == null, "imagem vazia é recusada")
 
 
 func test_project_file() -> void:

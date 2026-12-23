@@ -27,6 +27,8 @@ static func resize_canvas(project: AnimProject, size: Vector2i, fit := true) -> 
 			center = center.clamp(half, (b - half).max(half))
 		off = center - box.get_center() * k
 	project.canvas = size
+	if project.base != null:
+		project.base.transform(k, off)
 	for id in project.pieces:
 		var p: Piece = project.pieces[id]
 		if p.parent_id != "":
