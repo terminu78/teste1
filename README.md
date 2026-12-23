@@ -52,3 +52,6 @@ Com a carne vinculada, escolha o osso e pinte: **Somar**, **Subtrair**, **Defini
 
 ### Grade de pixel-art (Editor de GIF)
 Em qualquer ferramenta, marque **Mostrar grade** e ajuste **Pixels por célula** (1–64). Com **Pincel alinhado à grade** o pincel e a borracha pintam células inteiras (Tamanho ÷ célula = nº de células). **Pixelizar** converte o quadro (ou todos, com “Aplicar em TODOS”) em blocos do tamanho da célula, usando a cor média de cada bloco. Tudo com undo.
+
+### Paleta limitada (Editor de GIF)
+**Reduzir cores** (2–256) usa uma única paleta para todos os quadros afetados (respeita “Aplicar em TODOS”), evitando cintilação; o **pontilhado** ordenado dá textura de pixel-art. Em **Exportar GIF com** você limita a paleta na saída (256…4 cores) para arquivos menores. Tudo com undo.
