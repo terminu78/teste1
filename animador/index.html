@@ -686,7 +686,7 @@ const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Objec
 const opts=(list,val,fn)=>{const s=h('select',{on:{change:()=>fn(s.value)}},...list.map(([v,t])=>h('option',{value:v,textContent:t??v})));s.value=val;return s};
 const cv=$('stage'),player=new RT.Player(cv,sample());
 const ed={sel:null,anim:'',time:0,playing:false,preview:false,selKey:null,drag:null,tab:'obj',tool:'move',sim:false,showMap:true,showBones:true,boneSel:null,mouse:null,exporting:false,cancel:false,
- br:{type:'pin',radius:40,strength:.4,soft:1,value:.8,grp:1,wmode:'add',wview:'bone'},bind:{radius:120,sharp:2.5},ex:{fmt:'gif',fps:15,dur:2,scale:100,anim:'',warm:0,mbps:6,loop:true}};
+ br:{type:'pin',radius:40,strength:.4,soft:1,value:.8,grp:1,wmode:'add',wview:'bone',axis:0},bind:{radius:120,sharp:2.5},ex:{fmt:'gif',fps:15,dur:2,scale:100,anim:'',warm:0,mbps:6,loop:true}};
 let proj=player.p,dirty=true,seq=1,saveT=0,commitT=0;const hist={s:[],i:0};
 
 function sample(){
@@ -1143,6 +1143,27 @@ function weightSmooth(l,sb,x,y,R,b){
   for(let j=0;j<4;j++){sk.bi[k*4+j]=top[j]?top[j][1]:0;sk.w[k*4+j]=top[j]?top[j][0]/t:0}
  }
 }
+function mirrorWeights(l,dir){ // dir: 'lr' copia esquerda→direita, 'rl' o inverso
+ const sk=l.skin;if(!sk)return;player.update(0);player.layout();
+ const i=player.idx.get(l.id);if(i==null)return;const{lx,ly}=player.localNodes(i),lw=sk.lw,n=sk.w.length/4;
+ const X=new Float64Array(n),Y=new Float64Array(n);let mn=1e9,mxx=-1e9;
+ for(let k=0;k<n;k++){X[k]=lw[0]*lx[k]+lw[2]*ly[k]+lw[4];Y[k]=lw[1]*lx[k]+lw[3]*ly[k]+lw[5];mn=Math.min(mn,X[k]);mxx=Math.max(mxx,X[k])}
+ const ax=(mn+mxx)/2+ed.br.axis,M=player.M;
+ // osso → osso espelhado (pelo ponto médio do osso na pose atual)
+ const mids=sk.bones.map(id=>{const q=player.idx.get(id)*6,b=L().find(o=>o.id===id);return b?{x:M[q+4]+M[q]*b.w/2,y:M[q+5]+M[q+1]*b.w/2}:{x:0,y:0}});
+ const bmap=mids.map((m,a)=>{let best=a,bd=1e9;mids.forEach((o,c)=>{const d=Math.hypot(o.x-(2*ax-m.x),o.y-m.y);if(d<bd){bd=d;best=c}});return bd<60?best:a});
+ const src=dir==='lr'?(k=>X[k]<ax):(k=>X[k]>ax),out=sk.w.slice(),oi=sk.bi.slice();let c=0;
+ for(let k=0;k<n;k++){
+  if(src(k))continue; // k é destino: pega do ponto espelhado (que está na origem)
+  let m=-1,bd=1e9;const tx=2*ax-X[k];
+  for(let q=0;q<n;q++){if(!src(q))continue;const d=Math.hypot(X[q]-tx,Y[q]-Y[k]);if(d<bd){bd=d;m=q}}
+  if(m<0)continue;
+  const acc=new Map();for(let j=0;j<4;j++){const w=sk.w[m*4+j];if(w>0){const b=bmap[sk.bi[m*4+j]];acc.set(b,(acc.get(b)||0)+w)}}
+  const top=[...acc].sort((a,b)=>b[1]-a[1]).slice(0,4);let t=0;for(const e of top)t+=e[1];if(t<1e-6)continue;
+  for(let j=0;j<4;j++){oi[k*4+j]=top[j]?top[j][0]:0;out[k*4+j]=top[j]?top[j][1]/t:0}c++;
+ }
+ sk.w=Array.from(out);sk.bi=Array.from(oi);mark();dirty=true;return c;
+}
 function weightsCleanup(l){
  const sk=l.skin;if(!sk)return;const n=sk.w.length/4;
  for(let k=0;k<n;k++){const o=k*4;let mx=0;for(let j=0;j<4;j++)mx=Math.max(mx,sk.w[o+j]);
@@ -1297,6 +1318,8 @@ function buildRig(){
     rowOf(box,'Modo',opts([['add','Somar'],['sub','Subtrair'],['set','Definir valor'],['smooth','Suavizar']],ed.br.wmode,v=>{ed.br.wmode=v;buildRig()}));
     if(ed.br.wmode==='set')sld(box,'Valor do peso',ed.br,'value',0,1,.01);
     rowOf(box,'Ver',opts([['bone','Só o osso selecionado'],['dom','Osso dominante (cores)']],ed.br.wview,v=>{ed.br.wview=v;dirty=true}));
+    sld(box,'Eixo (ajuste px)',ed.br,'axis',-150,150,1);
+    box.append(h('div',{className:'row'},btn('Espelhar ◀ → ▶ (esq→dir)',()=>{mirrorWeights(l,'lr');buildRig()}),btn('Espelhar ▶ → ◀ (dir→esq)',()=>{mirrorWeights(l,'rl');buildRig()})));
     box.append(h('div',{className:'row'},btn('Limpar/normalizar pesos',()=>{weightsCleanup(l);buildRig()}),btn('Revincular (automático)',()=>bindFlesh(l))));
     box.append(h('p',{className:'muted',textContent:'Cada ponto aceita até 4 ossos; os pesos sempre somam 1. Somar/Definir puxam peso para o osso selecionado, Subtrair devolve aos vizinhos, Suavizar mistura com os pontos próximos (bom para dobras de cotovelo/joelho).'}));
    }
