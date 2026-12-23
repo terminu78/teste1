@@ -1533,7 +1533,7 @@ class Hist{
  undo(){const e=this.u.pop();if(!e)return;e.undo();this.r.push(e);this.onchange&&this.onchange()}
  redo(){const e=this.r.pop();if(!e)return;e.redo();this.u.push(e);this.onchange&&this.onchange()}
 }
-const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,scn:null,scnF:null,layer:'fg',mot:null,view:'all',mtol:24,mexp:1,still:.004,showScn:true,showFg:true,nb:4,pixel:false,ncols:16,dither:0,expCols:0,grid:false,cell:8,gsnap:true,gline:true,all:false,tol:32,contig:true,wand:'erase',
+const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,objs:null,objSel:0,objSolo:false,objLock:true,objColor:true,mjoin:6,mmin:30,scn:null,scnF:null,layer:'fg',mot:null,view:'all',mtol:24,mexp:1,still:.004,showScn:true,showFg:true,nb:4,pixel:false,ncols:16,dither:0,expCols:0,grid:false,cell:8,gsnap:true,gline:true,all:false,tol:32,contig:true,wand:'erase',
  onion:false,onionN:1,diff:false,playing:false,speed:1,sel:null,clip:null,drag:null,hover:null,hist:new Hist(),bg:'#ffffff',name:'quadros',
  bones:[],bseq:0,boneSel:null,boneMode:'create',showBones:true,refFrame:null};
 const gcv=$('gcv'),gov=$('gov'),gctx=gcv.getContext('2d');
@@ -1608,7 +1608,7 @@ function decodeGIF(buf){
 // ---- carregar / abrir ----
 function gLoad(w,h,list,name){
  g.w=w;g.h=h;g.frames=list.map(f=>{const c=mkCv(w,h);const fr=mkFrame(c,f.delay);if(f.data)fr.ctx.putImageData(new ImageData(f.data,w,h),0,0);else if(f.draw)f.draw(fr.ctx);return fr});
- g.cur=0;g.sel=null;g.hist=new Hist();g.hist.onchange=gUndoBtns;g.name=name||'quadros';g.bones=[];g.bseq=0;g.boneSel=null;g.refFrame=g.frames[0];g.scn=null;g.scnF=null;g.layer='fg';g.mot=null;g.view='all';
+ g.cur=0;g.sel=null;g.hist=new Hist();g.hist.onchange=gUndoBtns;g.name=name||'quadros';g.bones=[];g.bseq=0;g.boneSel=null;g.refFrame=g.frames[0];g.scn=null;g.scnF=null;g.layer='fg';g.mot=null;g.view='all';g.objs=null;g.objSel=0;
  g.zoom=[.25,.5,1,2,3,4,6,8].reduce((b,z)=>(z*w<=760&&z*h<=470&&z>b?z:b),.25);
  gUndoBtns();gBuildStrip();gSide();gRender();gPalette();
 }
@@ -1641,6 +1641,7 @@ const gCur=()=>g.layer==='scn'&&g.scn?g.scnF:g.frames[g.cur];
 const snapFrames=idxs=>idxs.map(i=>({i,d:g.frames[i].ctx.getImageData(0,0,g.w,g.h)}));
 const putFrame=(i,d)=>{g.frames[i].ctx.putImageData(d,0,0);if(i<0)g.frames.forEach((_,k)=>gThumb(k));else gThumb(i)};
 function pushPixels(before){
+ if(g.layer!=='scn'||!g.scn)for(const b of before)gObjFix(b.i,b.d);
  const after=snapFrames(before.map(b=>b.i));
  g.hist.push({undo(){before.forEach(b=>putFrame(b.i,b.d));gAfter()},redo(){after.forEach(b=>putFrame(b.i,b.d));gAfter()}});
  before.forEach(b=>b.i<0?g.frames.forEach((_,k)=>gThumb(k)):gThumb(b.i));gAfter();
@@ -1714,21 +1715,21 @@ function editSel(kind){
 
 // ---- operações estruturais (undo via troca de arrays) ----
 function structOp(fn){
- const oldF=g.frames.slice(),oldW=g.w,oldH=g.h,oldCur=g.cur,oldB=JSON.stringify(g.bones),oldS=[g.scn,g.scnF,g.mot];fn();
- const newF=g.frames.slice(),newW=g.w,newH=g.h,newCur=g.cur,newB=JSON.stringify(g.bones),newS=[g.scn,g.scnF,g.mot];
- const set=(f,w,h,c,b,S)=>{g.scn=S[0];g.scnF=S[1];g.mot=S[2];g.frames=f.slice();g.w=w;g.h=h;g.bones=JSON.parse(b);g.cur=Math.min(c,g.frames.length-1);g.sel=null;gBuildStrip();gSide();gRender();gPalette()};
+ const oldF=g.frames.slice(),oldW=g.w,oldH=g.h,oldCur=g.cur,oldB=JSON.stringify(g.bones),oldS=[g.scn,g.scnF,g.mot,g.objs];fn();
+ const newF=g.frames.slice(),newW=g.w,newH=g.h,newCur=g.cur,newB=JSON.stringify(g.bones),newS=[g.scn,g.scnF,g.mot,g.objs];
+ const set=(f,w,h,c,b,S)=>{g.scn=S[0];g.scnF=S[1];g.mot=S[2];g.objs=S[3];g.objSel=0;g.frames=f.slice();g.w=w;g.h=h;g.bones=JSON.parse(b);g.cur=Math.min(c,g.frames.length-1);g.sel=null;gBuildStrip();gSide();gRender();gPalette()};
  g.hist.push({undo(){set(oldF,oldW,oldH,oldCur,oldB,oldS)},redo(){set(newF,newW,newH,newCur,newB,newS)}});
  gBuildStrip();gRender();gPalette();
 }
 function cropAll(){
  const b=selBBox();if(!b){alert('Faça uma seleção para cortar a tela.');return}
- structOp(()=>{const fx=q=>({x:q.x-b.x,y:q.y-b.y});g.frames=g.frames.map(f=>{const c=mkCv(b.w,b.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,-b.x,-b.y);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,1);if(g.scn){const c2=mkCv(b.w,b.h);c2.getContext('2d').drawImage(g.scn,-b.x,-b.y);g.scn=c2;g.scnF=mkFrame(c2,0);if(g.mot)g.mot={...g.mot,bgc:c2}}else g.mot=null;g.w=b.w;g.h=b.h;g.sel=null});
+ structOp(()=>{const fx=q=>({x:q.x-b.x,y:q.y-b.y});g.frames=g.frames.map(f=>{const c=mkCv(b.w,b.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,-b.x,-b.y);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,1);if(g.scn){const c2=mkCv(b.w,b.h);c2.getContext('2d').drawImage(g.scn,-b.x,-b.y);g.scn=c2;g.scnF=mkFrame(c2,0);if(g.mot)g.mot={...g.mot,bgc:c2}}else g.mot=null;g.objs=null;g.objSel=0;g.w=b.w;g.h=b.h;g.sel=null});
 }
 function scaleAll(pct){
  const nw=clampN(Math.round(g.w*pct/100),1,4096),nh=clampN(Math.round(g.h*pct/100),1,4096);if(nw===g.w&&nh===g.h)return;
- structOp(()=>{const kx=nw/g.w,ky=nh/g.h,fx=q=>({x:q.x*kx,y:q.y*ky});g.frames=g.frames.map(f=>{const c=mkCv(nw,nh),n=mkFrame(c,f.delay);n.ctx.imageSmoothingEnabled=!g.pixel;n.ctx.drawImage(f.cv,0,0,nw,nh);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,(kx+ky)/2);if(g.scn){const c2=mkCv(nw,nh),x2=c2.getContext('2d');x2.imageSmoothingEnabled=!g.pixel;x2.drawImage(g.scn,0,0,nw,nh);g.scn=c2;g.scnF=mkFrame(c2,0);if(g.mot)g.mot={...g.mot,bgc:c2}}else g.mot=null;g.w=nw;g.h=nh;g.sel=null});
+ structOp(()=>{const kx=nw/g.w,ky=nh/g.h,fx=q=>({x:q.x*kx,y:q.y*ky});g.frames=g.frames.map(f=>{const c=mkCv(nw,nh),n=mkFrame(c,f.delay);n.ctx.imageSmoothingEnabled=!g.pixel;n.ctx.drawImage(f.cv,0,0,nw,nh);if(f.pose)n.pose=mapPose(f.pose,fx);return n});mapRest(fx,(kx+ky)/2);if(g.scn){const c2=mkCv(nw,nh),x2=c2.getContext('2d');x2.imageSmoothingEnabled=!g.pixel;x2.drawImage(g.scn,0,0,nw,nh);g.scn=c2;g.scnF=mkFrame(c2,0);if(g.mot)g.mot={...g.mot,bgc:c2}}else g.mot=null;g.objs=null;g.objSel=0;g.w=nw;g.h=nh;g.sel=null});
 }
-const cloneFrame=f=>{const c=mkCv(g.w,g.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,0,0);if(f.pose)n.pose=JSON.parse(JSON.stringify(f.pose));if(f.mask)n.mask=f.mask;n.act=f.act;return n};
+const cloneFrame=f=>{const c=mkCv(g.w,g.h),n=mkFrame(c,f.delay);n.ctx.drawImage(f.cv,0,0);if(f.pose)n.pose=JSON.parse(JSON.stringify(f.pose));if(f.mask)n.mask=f.mask;if(f.lab)n.lab=f.lab;n.act=f.act;return n};
 const frameOps={
  dup:()=>structOp(()=>{if(g.frames.length>=500)return;g.frames.splice(g.cur+1,0,cloneFrame(gCur()));g.cur++}),
  del:()=>{if(g.frames.length<2)return;structOp(()=>{g.frames.splice(g.cur,1);g.cur=Math.min(g.cur,g.frames.length-1)})},
@@ -1910,10 +1911,11 @@ function gGo(i){
 }
 function gDrawMain(){
  const f=g.frames[g.cur];
- if(g.scn){if(g.showScn)gctx.drawImage(g.scn,0,0);if(g.showFg)gctx.drawImage(f.cv,0,0)}
+ if(g.scn){if(g.showScn)gctx.drawImage(g.scn,0,0);if(g.showFg)gctx.drawImage(gFgCv(f),0,0)}
  else if(g.mot&&g.view==='scn')gctx.drawImage(g.mot.bgc,0,0);
  else if(g.mot&&g.view==='fg'&&f.mask){const d=f.ctx.getImageData(0,0,g.w,g.h);for(let p=0;p<f.mask.length;p++)if(!f.mask[p])d.data[p*4+3]=0;gctx.putImageData(d,0,0)}
  else gctx.drawImage(f.cv,0,0);
+ gObjTint(f);
  if(g.mot&&g.view==='mask'){const m=gMaskOf(g.cur);if(m){const o=gctx.getImageData(0,0,g.w,g.h);for(let p=0;p<m.length;p++)if(m[p]){o.data[p*4]=Math.min(255,o.data[p*4]*.4+160);o.data[p*4+1]*=.5;o.data[p*4+2]*=.5;o.data[p*4+3]=255}gctx.putImageData(o,0,0)}}
 }
 function gRender(){
@@ -1952,6 +1954,7 @@ function gOverlay(){
   c.stroke();
  }
  if(g.mot&&g.view==='mask'){const m=gMaskOf(g.cur);if(m){let x0=1e9,y0=1e9,x1=-1,y1=-1;for(let p=0;p<m.length;p++)if(m[p]){const x=p%g.w,y=(p/g.w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}if(x1>=0){c.strokeStyle='#ffe066';c.lineWidth=1.5/z;c.strokeRect(x0,y0,x1-x0+1,y1-y0+1)}}}
+ if(g.objs&&g.objColor){const f=g.frames[g.cur];if(f&&f.lab){const bx=gObjBoxes(f);c.lineWidth=1.5/z;c.font=(12/z)+'px sans-serif';for(const[l,b]of bx){c.strokeStyle=c.fillStyle=OCOL[(l-1)%12];c.strokeRect(b[0],b[1],b[2]-b[0]+1,b[3]-b[1]+1);c.fillText(String(l),b[0]+2/z,b[1]-3/z)}}}
  gDrawBones(c);
  if(g.hover&&(g.tool==='brush'||g.tool==='eraser')){
   c.strokeStyle='#fff';c.lineWidth=1/z;c.beginPath();
@@ -1985,7 +1988,7 @@ gov.addEventListener('pointermove',e=>{
  if(d&&d.mode==='stroke'){
   const last=d.pts[d.pts.length-1];if(Math.hypot(x-last[0],y-last[1])<.5)return;
   if(d.pts.length<20000)d.pts.push([x,y]);
-  gCur().ctx.putImageData(d.before[d.idxs.indexOf(gCI())].d,0,0);applyStroke(gCur().ctx,d.pts,g.tool==='eraser');gRender();
+  gCur().ctx.putImageData(d.before[d.idxs.indexOf(gCI())].d,0,0);applyStroke(gCur().ctx,d.pts,g.tool==='eraser');if(g.layer!=='scn'||!g.scn)gObjFix(g.cur,d.before[d.idxs.indexOf(gCI())].d);gRender();
  }else if(d&&d.mode==='rect'){g.sel=[[d.x0,d.y0],[x,d.y0],[x,y],[d.x0,y]];gOverlay()}
  else if(d&&d.mode==='lasso'){if(g.sel.length<5000)g.sel.push([x,y]);gOverlay()}
  else if(d&&d.mode.startsWith('b'))boneMove(d,x,y);
@@ -2084,8 +2087,8 @@ async function gAuto(){
  if(!g.scn)gSeparate();
  $('gstatus').textContent='Cenário separado ('+g.mot.scnPct+'% parado). Camadas: Cenário e Movimento.';
 }
-function gMaskOf(i){
- const f=g.frames[i];if(g.scn){const d=f.ctx.getImageData(0,0,g.w,g.h).data,m=new Uint8Array(g.w*g.h);for(let p=0;p<m.length;p++)m[p]=d[p*4+3]>0?1:0;return m}
+function gMaskOf(i,obj=g.objSel){
+ const f=g.frames[i];if(obj>0&&f.lab){const m=new Uint8Array(f.lab.length);for(let p=0;p<m.length;p++)m[p]=f.lab[p]===obj?1:0;return m}if(g.scn){const d=f.ctx.getImageData(0,0,g.w,g.h).data,m=new Uint8Array(g.w*g.h);for(let p=0;p<m.length;p++)m[p]=d[p*4+3]>0?1:0;return m}
  return f.mask||null;
 }
 function gDropStill(trimOnly){
@@ -2101,8 +2104,8 @@ function gCutCycle(){
  if(!g.mot?.cycle)return;const k=g.mot.cycle;
  structOp(()=>{g.frames=g.frames.slice(0,k);g.cur=Math.min(g.cur,k-1)});
 }
-function gFeat(i){
- const m=gMaskOf(i);if(!m)return null;const W=g.w;let cnt=0;for(let k=0;k<m.length;k++)cnt+=m[k];
+function gFeat(i,obj=g.objSel){
+ const m=gMaskOf(i,obj);if(!m)return null;const W=g.w;let cnt=0;for(let k=0;k<m.length;k++)cnt+=m[k];
  if(cnt<30)return null;const stride=Math.max(1,Math.floor(cnt/6000)),xs=[],ys=[];let c=0;
  for(let k=0;k<m.length;k++)if(m[k]){if((c++)%stride)continue;xs.push(k%W+.5);ys.push(((k/W)|0)+.5)}
  const n=xs.length;let sx=0,sy=0;for(let j=0;j<n;j++){sx+=xs[j];sy+=ys[j]}const mx=sx/n,my=sy/n;let a=0,b=0,d=0;
@@ -2116,6 +2119,7 @@ function gJoints(f,axis,NB){
  return J;
 }
 function gAutoBones(){
+ if(g.objs&&g.objSel>0){gAutoBonesObjs(g.objSel);return}
  if(!g.mot&&!g.scn){alert('Analise o movimento (ou separe as camadas) primeiro.');return}
  const NB=g.nb,n=g.frames.length,ref=gFeat(g.cur);
  if(!ref){alert('O quadro atual não tem movimento detectado suficiente para criar ossos. Escolha um quadro em que o objeto em movimento apareça.');return}
@@ -2146,7 +2150,7 @@ function gSendLayers(){
  const n=g.frames.length;if(n>60){alert('Máximo de 60 quadros por envio. Use "Remover quadros parados" ou "1 a cada N".');return}
  if(L().length+n+1>200){alert('Camadas demais no projeto.');return}
  let x0=1e9,y0=1e9,x1=-1,y1=-1;
- for(let i=0;i<n;i++){const m=gMaskOf(i);for(let p=0;p<m.length;p++)if(m[p]){const x=p%g.w,y=(p/g.w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+ for(let i=0;i<n;i++){const m=gMaskOf(i,0);for(let p=0;p<m.length;p++)if(m[p]){const x=p%g.w,y=(p/g.w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
  if(x1<0){alert('Não há movimento para enviar.');return}
  const bw=x1-x0+1,bh=y1-y0+1,bl=sendLayer(g.scn,g.name+' cenário');if(!bl)return;
  const s=bl.w/g.w,ls=[];
@@ -2160,6 +2164,146 @@ function gSendLayers(){
  const tracks=ls.map((l,i)=>{const K=(t,op)=>({t:Math.min(120,t),...pose(l),op,ease:'step'});
   const keys=[K(0,i===0?1:0)];if(i>0)keys.push(K(T[i]/1000,1));if(i<n-1)keys.push(K(T[i+1]/1000,0));else keys.push(K(dur,1));return{layer:l.id,keys}});
  proj.anims.push({name,dur,loop:true,tracks});ed.anim=name;ed.time=0;afterSend(bl);
+}
+// ---- vários objetos ----
+const OCOL=['#ff5a5a','#5ab0ff','#6be07a','#ffd24a','#c47bff','#ff9a3c','#3ce0d0','#ff6bd6','#a0a0a0','#8cff4a','#4a6bff','#ff4a8c'];
+function dilateM(m,W,H,r){
+ if(r<=0)return m;const t=new Uint8Array(W*H),o=new Uint8Array(W*H);
+ for(let y=0;y<H;y++){let last=-1e9;for(let x=0;x<W;x++){if(m[y*W+x])last=x;if(x-last<=r)t[y*W+x]=1}last=1e9;for(let x=W-1;x>=0;x--){if(m[y*W+x])last=x;if(last-x<=r)t[y*W+x]=1}}
+ for(let x=0;x<W;x++){let last=-1e9;for(let y=0;y<H;y++){if(t[y*W+x])last=y;if(y-last<=r)o[y*W+x]=1}last=1e9;for(let y=H-1;y>=0;y--){if(t[y*W+x])last=y;if(last-y<=r)o[y*W+x]=1}}
+ return o;
+}
+function gComps(m,W,H){
+ const dil=dilateM(m,W,H,g.mjoin),comp=new Int32Array(W*H),list=[];let id=0;const st=[];
+ for(let s0=0;s0<W*H;s0++){
+  if(!dil[s0]||comp[s0])continue;id++;comp[s0]=id;st.push(s0);let area=0,sx=0,sy=0,x0=1e9,y0=1e9,x1=-1,y1=-1;
+  while(st.length){const p=st.pop(),x=p%W,y=(p/W)|0;
+   if(m[p]){area++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+   if(x>0&&dil[p-1]&&!comp[p-1]){comp[p-1]=id;st.push(p-1)}if(x<W-1&&dil[p+1]&&!comp[p+1]){comp[p+1]=id;st.push(p+1)}
+   if(y>0&&dil[p-W]&&!comp[p-W]){comp[p-W]=id;st.push(p-W)}if(y<H-1&&dil[p+W]&&!comp[p+W]){comp[p+W]=id;st.push(p+W)}}
+  list.push({id,area,cx:area?sx/area:0,cy:area?sy/area:0,w:x1-x0+1,h:y1-y0+1});
+ }
+ return{comp,list:list.filter(c=>c.area>=g.mmin)};
+}
+async function gTrack(){
+ if(!g.mot&&!g.scn){if(!(await gAnalyze(true)))return}
+ const n=g.frames.length,W=g.w,H=g.h,MAX=12,st=$('gstatus');let tracks=[],nid=0;const per=[];
+ for(let i=0;i<n;i++){
+  const m=gMaskOf(i,0),{comp,list}=gComps(m,W,H);
+  list.sort((a,b)=>b.area-a.area);
+  const pairs=[];
+  tracks.forEach((t,ti)=>{if(i-t.last>8)return;list.forEach((c,ci)=>{const d=Math.hypot(c.cx-t.cx,c.cy-t.cy),thr=(Math.hypot(c.w,c.h)+Math.hypot(t.w,t.h))*.6+6;if(d<=thr)pairs.push([d,ti,ci])})});
+  pairs.sort((a,b)=>a[0]-b[0]);const usedT=new Set(),usedC=new Map();
+  for(const[,ti,ci]of pairs){if(usedT.has(ti)||usedC.has(ci))continue;usedT.add(ti);usedC.set(ci,tracks[ti].id)}
+  list.forEach((c,ci)=>{if(!usedC.has(ci)){if(tracks.length<MAX){const t={id:++nid,cx:c.cx,cy:c.cy,w:c.w,h:c.h,last:i,area:0,frames:0};tracks.push(t);usedC.set(ci,t.id)}}});
+  const map=new Map();list.forEach((c,ci)=>{const tid=usedC.get(ci);if(tid){map.set(c.id,tid);const t=tracks.find(q=>q.id===tid);t.cx=c.cx;t.cy=c.cy;t.w=c.w;t.h=c.h;t.last=i;t.area+=c.area;t.frames++}});
+  const lab=new Uint8Array(W*H);for(let p=0;p<lab.length;p++)if(m[p]){const t=map.get(comp[p]);if(t)lab[p]=t}
+  g.frames[i].lab=lab;per.push(lab);
+  if(i%6===0){st.textContent='Rastreando objetos… '+Math.round((i+1)/n*100)+'%';await sleep(0)}
+ }
+ const keep=tracks.filter(t=>t.frames>=Math.min(2,n)).sort((a,b)=>b.area-a.area),remap=new Map();keep.forEach((t,k)=>remap.set(t.id,k+1));
+ for(const lab of per)for(let p=0;p<lab.length;p++)if(lab[p])lab[p]=remap.get(lab[p])||0;
+ g.objs=keep.map((t,k)=>({id:k+1,name:'Objeto '+(k+1),area:t.area,frames:t.frames}));g.objSel=0;
+ st.textContent=g.objs.length?g.objs.length+' objeto(s) rastreado(s).':'Nenhum objeto em movimento encontrado.';
+ gBuildStrip();gSide();gRender();
+}
+function gFgCv(f){
+ if(!(g.objSolo&&g.objSel>0&&f.lab))return f.cv;
+ const c=gFgCv.c&&gFgCv.c.width===g.w&&gFgCv.c.height===g.h?gFgCv.c:(gFgCv.c=mkCv(g.w,g.h)),x=c.getContext('2d',{willReadFrequently:true}),d=f.ctx.getImageData(0,0,g.w,g.h);
+ for(let p=0;p<f.lab.length;p++)if(f.lab[p]!==g.objSel)d.data[p*4+3]=0;
+ x.putImageData(d,0,0);return c;
+}
+function gObjTint(f){
+ if(!g.objs||!g.objColor||!f.lab)return;const o=gctx.getImageData(0,0,g.w,g.h),cols=OCOL.map(hex2rgb);
+ for(let p=0;p<f.lab.length;p++){const l=f.lab[p];if(!l)continue;const c=cols[(l-1)%12],q=p*4;o.data[q]=o.data[q]*.55+c[0]*.45;o.data[q+1]=o.data[q+1]*.55+c[1]*.45;o.data[q+2]=o.data[q+2]*.55+c[2]*.45;o.data[q+3]=255}
+ gctx.putImageData(o,0,0);
+}
+function gObjBoxes(f){
+ const bx=new Map();if(!f.lab)return bx;
+ for(let p=0;p<f.lab.length;p++){const l=f.lab[p];if(!l)continue;const x=p%g.w,y=(p/g.w)|0;let b=bx.get(l);if(!b)bx.set(l,b=[x,y,x,y]);if(x<b[0])b[0]=x;if(x>b[2])b[2]=x;if(y<b[1])b[1]=y;if(y>b[3])b[3]=y}
+ return bx;
+}
+function gObjFix(i,before){
+ if(!(g.objs&&g.objSel>0&&g.objLock)||i<0)return;const f=g.frames[i];if(!f||!f.lab)return;
+ const d=f.ctx.getImageData(0,0,g.w,g.h),b=before.data;
+ for(let p=0;p<f.lab.length;p++)if(f.lab[p]!==g.objSel){const q=p*4;d.data[q]=b[q];d.data[q+1]=b[q+1];d.data[q+2]=b[q+2];d.data[q+3]=b[q+3]}
+ f.ctx.putImageData(d,0,0);
+}
+function gBuildBones(obj){
+ const NB=g.nb,n=g.frames.length;let bi=-1,best=0;
+ if(obj>0){const cnt=i=>{const m=gMaskOf(i,obj);let c=0;for(let k=0;k<m.length;k++)c+=m[k];return c};
+  const cc=cnt(g.cur);if(cc>=30)bi=g.cur;else for(let i=0;i<n;i++){const c=cnt(i);if(c>best){best=c;bi=i}}}
+ else bi=g.cur;
+ const ref=bi>=0?gFeat(bi,obj):null;if(!ref)return -1;
+ let axis=[ref.ax,ref.ay];if(Math.abs(axis[1])>=Math.abs(axis[0])?axis[1]>0:axis[0]<0)axis=[-axis[0],-axis[1]];
+ const RJ=gJoints(ref,axis,NB),ang=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,wrap=v=>{while(v>180)v-=360;while(v<-180)v+=360;return v};
+ const old=g.bones.filter(b=>obj>0?b.obj===obj:true).map(b=>b.id);g.bones=g.bones.filter(b=>!old.includes(b.id));
+ for(const f of g.frames)if(f.pose)for(const id of old)delete f.pose[id];
+ const ids=[];
+ for(let b=0;b<NB;b++){
+  const id='k'+(++g.bseq),a=ang(RJ[b],RJ[b+1]),pa=b?ang(RJ[b-1],RJ[b]):0;ids.push(id);
+  g.bones.push({id,obj:obj||0,name:(obj?'Obj'+obj+' ':'Auto ')+(b+1),parent:b?ids[b-1]:null,len:Math.max(3,Math.hypot(RJ[b+1][0]-RJ[b][0],RJ[b+1][1]-RJ[b][1])),rest:b?{x:0,y:0,rot:wrap(a-pa)}:{x:RJ[0][0],y:RJ[0][1],rot:a}});
+ }
+ let ok=0;
+ for(let i=0;i<n;i++){
+  const f=g.frames[i],ft=gFeat(i,obj);if(!ft)continue;
+  const J=gJoints(ft,axis,NB),P=f.pose||(f.pose={});
+  for(let b=0;b<NB;b++){const a=ang(J[b],J[b+1]);P[ids[b]]=b?{x:0,y:0,rot:wrap(a-ang(J[b-1],J[b]))}:{x:J[0][0],y:J[0][1],rot:a}}
+  ok++;
+ }
+ for(const f of g.frames)if(f.pose&&!Object.keys(f.pose).length)delete f.pose;
+ return ok;
+}
+function gAutoBonesObjs(which){
+ if(!g.objs)return;const list=which>0?[which]:g.objs.map(o=>o.id);
+ if(g.bones.some(b=>list.includes(b.obj))&&!confirm('Substituir os ossos atuais destes objetos?'))return;
+ const beforeB=JSON.stringify(g.bones),beforeP=g.frames.map(f=>JSON.stringify(f.pose||null));let msg=[];
+ for(const o of list){const r=gBuildBones(o);msg.push('Obj'+o+': '+(r<0?'sem movimento suficiente':r+' poses'))}
+ const afterB=JSON.stringify(g.bones),afterP=g.frames.map(f=>JSON.stringify(f.pose||null));
+ const set=(b,ps)=>{g.bones=JSON.parse(b);g.frames.forEach((f,i)=>{const v=JSON.parse(ps[i]);v?f.pose=v:delete f.pose});g.boneSel=null;gBuildStrip();gRender();gSide()};
+ g.hist.push({undo(){set(beforeB,beforeP)},redo(){set(afterB,afterP)}});
+ g.tool='bone';g.boneMode='pose';gBuildTools();gBuildStrip();gRender();gSide();$('gstatus').textContent='Ossos automáticos — '+msg.join(' · ');
+}
+function gSendObjects(){
+ if(!g.objs?.length){alert('Rastreie os objetos primeiro.');return}
+ if(!g.scn){alert('Separe as camadas primeiro (✨ Automático).');return}
+ const n=g.frames.length;if(n>60){alert('Máximo de 60 quadros por envio. Use "Remover quadros parados".');return}
+ const plan=[];let total=0;
+ for(const o of g.objs){
+  let x0=1e9,y0=1e9,x1=-1,y1=-1;const has=[];
+  for(let i=0;i<n;i++){const l=g.frames[i].lab;let any=false;if(l)for(let p=0;p<l.length;p++)if(l[p]===o.id){any=true;const x=p%g.w,y=(p/g.w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}has.push(any)}
+  if(x1>=0){plan.push({o,x0,y0,bw:x1-x0+1,bh:y1-y0+1,has});total+=has.filter(Boolean).length}
+ }
+ if(L().length+total+1+g.bones.length>200){alert('Camadas demais ('+total+' quadros de objetos). Remova quadros parados ou rastreie menos objetos.');return}
+ const bl=sendLayer(g.scn,g.name+' cenário');if(!bl)return;const s=bl.w/g.w;
+ const T=gTimes(),dur=Math.min(120,Math.max(.1,T[n]/1000)),tracks=[];let first=bl;
+ for(const pl of plan){
+  const {o,x0,y0,bw,bh,has}=pl;
+  for(let i=0;i<n;i++){
+   if(!has[i])continue;
+   const c=mkCv(bw,bh),x=c.getContext('2d'),d=g.frames[i].ctx.getImageData(0,0,g.w,g.h),lab=g.frames[i].lab;
+   for(let p=0;p<lab.length;p++)if(lab[p]!==o.id)d.data[p*4+3]=0;
+   const tmp=mkCv(g.w,g.h);tmp.getContext('2d').putImageData(d,0,0);x.drawImage(tmp,-x0,-y0);
+   const l=sendLayer(c,g.name+' '+o.name+' q'+(i+1));if(!l)return;
+   l.w=Math.max(1,Math.round(bw*s));l.h=Math.max(1,Math.round(bh*s));l.x=bl.x+((x0+bw/2)-g.w/2)*s;l.y=bl.y+((y0+bh/2)-g.h/2)*s;
+   const K=(t,op)=>({t:Math.min(120,t),x:l.x,y:l.y,rot:0,sx:1,sy:1,op,ease:'step'});
+   tracks.push({layer:l.id,keys:[K(0,i===0?1:0),...(i>0?[K(T[i]/1000,1)]:[]),i<n-1?K(T[i+1]/1000,0):K(dur,1)]});
+  }
+ }
+ // ossos dos objetos
+ const mx=v=>bl.x+(v-g.w/2)*s,my=v=>bl.y+(v-g.h/2)*s,ids=new Map(),bls=[];
+ for(const b of g.bones){
+  const par=b.parent?ids.get(b.parent):null,v=poseVal(gPoseAt(0),b)||b.rest;
+  const B=addBone(par?.id,par?par.w:mx(v.x),par?0:my(v.y),v.rot,Math.max(5,b.len*s),b.name);if(!B)break;ids.set(b.id,B);bls.push([b,B]);
+ }
+ const keyIdx=[];g.frames.forEach((f,i)=>{if(f.pose)keyIdx.push(i)});
+ for(const[b,B]of bls){
+  const pa=b.parent?ids.get(b.parent):null,mk=(t,v)=>({t:Math.min(120,t),x:pa?pa.w:mx(v.x),y:pa?0:my(v.y),rot:v.rot,sx:1,sy:1,op:1,ease:'linear'});
+  const keys=keyIdx.filter(i=>g.frames[i].pose[b.id]).map(i=>mk(T[i]/1000,g.frames[i].pose[b.id]));
+  if(!keys.length)continue;if(keys[0].t>0)keys.unshift({...keys[0],t:0});keys.push({...keys[0],t:dur});tracks.push({layer:B.id,keys});
+ }
+ let name=(g.name.slice(0,22)||'gif')+'-objs',k=1;const base=name;while(animOf(name))name=base+(++k);
+ proj.anims.push({name,dur,loop:true,tracks});ed.anim=name;ed.time=0;ed.showBones=true;afterSend(first);
 }
 function gMotionBox(box){
  box.append(h('h4',{textContent:'Movimento e cenário'}));
@@ -2178,6 +2322,18 @@ function gMotionBox(box){
   }
   box.append(h('div',{className:'row'},btn('Remover quadros parados',()=>gDropStill(false)),btn('Cortar pontas paradas',()=>gDropStill(true))));
   if(g.mot.cycle)box.append(h('div',{className:'row'},btn('Cortar ao ciclo ('+g.mot.cycle+' q.)',gCutCycle)));
+  box.append(h('p',{className:'muted',textContent:'Vários objetos: separa cada coisa que se move (por proximidade) e a segue pelos quadros.'}));
+  gsld(box,'Juntar partes a (px)',g,'mjoin',0,30,1);gsld(box,'Área mínima (px)',g,'mmin',1,2000,1);
+  box.append(h('div',{className:'row'},btn('👥 Rastrear objetos',gTrack)));
+  if(g.objs){
+   box.append(h('p',{className:'muted',textContent:g.objs.length?g.objs.map(o=>`${o.name} (${o.frames} q.)`).join(' · '):'Nenhum objeto encontrado.'}));
+   if(g.objs.length){
+    rowOf(box,'Objeto ativo',opts([[0,'Todos'],...g.objs.map(o=>[o.id,o.name])],g.objSel,v=>{g.objSel=+v;gSide();gRender()}));
+    gchk(box,'Colorir objetos',g,'objColor',gRender);gchk(box,'Isolar objeto ativo',g,'objSolo',gRender);gchk(box,'Travar edição ao objeto ativo',g,'objLock');
+    box.append(h('div',{className:'row'},btn('🦴 Ossos do objeto ativo',()=>{if(g.objSel>0)gAutoBonesObjs(g.objSel);else alert('Escolha um objeto ativo.')}),btn('🦴 Ossos de todos',()=>gAutoBonesObjs(0))));
+    box.append(h('div',{className:'row'},btn('Enviar objetos → Animador',gSendObjects)));
+   }
+  }
   gsld(box,'Ossos automáticos',g,'nb',2,10,1);
   box.append(h('div',{className:'row'},btn('🦴 Criar ossos e poses (do movimento)',gAutoBones)));
   box.append(h('div',{className:'row'},btn('Enviar cenário + movimento → Animador',gSendLayers)));

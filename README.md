@@ -63,3 +63,10 @@ Seção **Movimento e cenário**: **Analisar movimento** compara todos os quadro
 - **Sequência:** mostra trechos parados ■ e em movimento ▶; **Remover quadros parados** (soma o tempo ao anterior), **Cortar pontas paradas** e **Cortar ao ciclo** (detecta quando o movimento volta ao início).
 - **🦴 Criar ossos e poses (do movimento):** cria uma cadeia de 2–10 ossos ao longo do eixo principal do objeto em movimento no quadro atual e gera a pose de todos os quadros automaticamente.
 - **Enviar cenário + movimento → Animador:** cenário como imagem de fundo e os quadros de movimento recortados à área ativa, com a animação em loop.
+
+### Vários objetos (Editor de GIF)
+**👥 Rastrear objetos** separa o movimento em objetos (componentes conectados, juntando partes a até *N px*, ignorando áreas pequenas) e os segue de quadro a quadro (até 12). Cada objeto ganha cor, caixa e número.
+- **Objeto ativo:** *Isolar* mostra só ele; *Travar edição* restringe pincel, borracha, varinha etc. aos pixels dele.
+- **🦴 Ossos do objeto ativo / de todos:** uma cadeia de ossos por objeto, com a pose de cada quadro.
+- **Enviar objetos → Animador:** cenário de fundo, uma sequência de camadas recortadas para cada objeto (aparecendo só nos quadros em que ele existe) e os ossos de cada objeto animados.
+Limitação: objetos que se tocam ou se cruzam podem ser fundidos num só por alguns quadros.
