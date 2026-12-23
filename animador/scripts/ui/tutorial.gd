@@ -1,12 +1,13 @@
 class_name Tutorial
 extends PanelContainer
-## Tutorial com a mascote: uma faixa entre o palco e a linha do tempo (não
+## Tutorial com a Nica, a mascote: uma faixa entre o palco e a linha do tempo (não
 ## cobre nada). Cada passo avança sozinho quando a pessoa faz a ação de verdade.
 ## Roda num projeto à parte: o editor guarda e devolve o projeto da pessoa.
 
 signal finished(keep: bool)
 
 var ed: Control            # editor
+var lesson: Dictionary     # aula de Lessons; vazio = primeiros passos
 var step := -1
 var _steps: Array = []
 var _pic: TextureRect
@@ -18,8 +19,9 @@ var _glow: Control
 var _rect := Rect2()
 
 
-func _init(editor: Control) -> void:
+func _init(editor: Control, lesson_id := "") -> void:
 	ed = editor
+	lesson = Lessons.find(lesson_id)
 
 
 func _ready() -> void:
@@ -55,7 +57,8 @@ func _ready() -> void:
 		if _rect.size != Vector2.ZERO:
 			_glow.draw_rect(_rect.grow(3), Color(1, 0.85, 0.2), false, 5.0))
 	ed.add_child(_glow)
-	_build()
+	if lesson.is_empty(): _build()
+	else: _build_lesson()
 	go(0)
 
 
@@ -79,8 +82,8 @@ func _button(box: Node, text: String, cb: Callable) -> Button:
 ## done (condição para avançar) e help (faz a ação pela pessoa).
 func _build() -> void:
 	_steps = [
-		{"img": "oi", "text": "Oi! Eu sou a mascote do Animador. Em dois minutos você vai me fazer acenar. Seu projeto está guardado: aqui é só treino."},
-		{"img": "paz", "text": "Primeiro, me coloque no palco: toque em Modelos e escolha \"Mascote (peças)\", a primeira da lista.",
+		{"img": "oi", "text": "Oi! Eu sou a Nica, a mascote do Animador. Em dois minutos você vai me fazer acenar. Seu projeto está guardado: aqui é só treino."},
+		{"img": "paz", "text": "Primeiro, me coloque no palco: toque em Modelos e escolha \"Nica (peças)\", a primeira da lista.",
 			"at": func(): return ed.bar_buttons["Modelos"], "done": func(): return arm() != "", "help": func(): ed.add_model("masc_d")},
 		{"img": "olha", "text": "Eu sou feita de peças! Elas ficam na aba Peças: dá para trocar o nome, a camada, a física e a opacidade de cada uma. Escolha \"Braço E\" na lista.",
 			"enter": func(): ed.show_panel_tab(0), "at": func(): return ed.panel.piece_tree,
@@ -103,8 +106,93 @@ func _build() -> void:
 			"at": func(): return ed.bar_buttons["Importar"]},
 		{"img": "paz", "text": "Em Exportar você baixa GIF, MP4 ou os frames em PNG. Em Arquivo você guarda o projeto para continuar depois.",
 			"at": func(): return ed.bar_buttons["Exportar"]},
-		{"img": "dorme", "text": "É isso! O tutorial fica no botão Tutorial. Agora é com você, vou descansar...", "last": true},
+		{"img": "dorme", "text": "É isso! No botão Tutorial tem mais aulas: twerk, espacate, pulo, soco, queda e arremesso. Agora vou descansar...", "last": true},
 	]
+
+
+## Aula: ver tocando, estudar as poses, refazer um pedaço e ver de novo.
+func _build_lesson() -> void:
+	var pr: Dictionary = lesson["practice"]
+	_steps = [{"img": lesson["img"], "text": lesson["intro"], "enter": func():
+		ed.compact_panel()
+		ed.add_model(lesson["id"])
+		_play(true)}]
+	for q in lesson["poses"]:
+		_steps.append({"img": "olha", "text": q[1], "enter": func(): _play(false); ed._select_piece(""); _show(q[0])})
+	_steps.append({"img": "anda", "text": "Sua vez! " + pr["text"], "enter": _start_practice,
+		"at": func(): return ed.bar_buttons["Girar+" if pr["dir"] > 0 else "Girar-"], "done": practiced, "help": _solve_practice})
+	_steps.append({"img": "pula", "text": "Isso! Completei o resto do movimento. Toque em Play para ver.",
+		"enter": _end_practice, "at": func(): return ed.play_btn, "done": func(): return ed.playing, "help": func(): _play(true)})
+	_steps.append({"img": "dorme", "text": "Aula concluída! Esta animação também está em Modelos, para usar e mudar nos seus projetos.", "last": true})
+
+
+func _play(on: bool) -> void:
+	if ed.playing != on:
+		ed._toggle_play()
+
+
+func _show(f: int) -> void:
+	ed._set_frame(f)
+	ed.timeline.ensure_visible(f)
+
+
+# ---------- prática ----------
+var _full := {} # frame -> [valor certo, curva]
+
+
+func _practice_track() -> Track:
+	var id := piece_named(lesson["practice"]["part"])
+	return ed.stage.clip.track(id, "r") if id != "" else null
+
+
+func _rest() -> float:
+	return (ed.project.pieces[piece_named(lesson["practice"]["part"])] as Piece).rot
+
+
+func _start_practice() -> void:
+	_play(false)
+	var t := _practice_track()
+	if t == null:
+		return
+	var pr: Dictionary = lesson["practice"]
+	ed._edit("Aula", func():
+		for i in t.times.size():
+			if t.times[i] in pr["flat"]:
+				_full[t.times[i]] = [t.values[i], t.modes[i]]
+				t.values[i] = _rest())
+	_aim()
+
+
+func _aim() -> void:
+	ed._select_piece(piece_named(lesson["practice"]["part"]))
+	_show(lesson["practice"]["frame"])
+
+
+func practiced() -> bool:
+	var t := _practice_track()
+	var pr: Dictionary = lesson["practice"]
+	return t != null and t.has_key(pr["frame"]) and (t.sample(pr["frame"], 0.0) - _rest()) * pr["dir"] >= pr["min"]
+
+
+func _solve_practice() -> void:
+	var t := _practice_track()
+	if t == null:
+		return
+	_aim()
+	var f: int = lesson["practice"]["frame"]
+	ed._rotate(_full[f][0] - t.sample(f, 0.0))
+
+
+## O frame da pessoa fica como ela fez; os outros voltam ao original.
+func _end_practice() -> void:
+	var t := _practice_track()
+	if t == null:
+		return
+	ed._edit("Aula", func():
+		for f in _full:
+			if f != lesson["practice"]["frame"]:
+				t.set_key(f, _full[f][0], _full[f][1]))
+	ed._set_frame(ed.stage.frame)
 
 
 func go(i: int) -> void:
@@ -157,8 +245,12 @@ func _process(_d: float) -> void:
 
 # ---------- o que os passos conferem ----------
 func arm() -> String:
+	return piece_named("Braço E")
+
+
+func piece_named(n: String) -> String:
 	for id in ed.project.piece_order:
-		if (ed.project.pieces[id] as Piece).name == "Braço E":
+		if (ed.project.pieces[id] as Piece).name == n:
 			return id
 	return ""
 

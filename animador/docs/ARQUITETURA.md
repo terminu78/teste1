@@ -65,3 +65,5 @@ GIF e MP4 são codificados no navegador por `web/video.js`: o Godot envia cada f
 - `PieceOps.reparent` troca o master recalculando repouso e chaves, para a peça não sair do lugar.
 - `Tutorial` roda na pasta `tutorial`; o projeto da pessoa e o histórico ficam na memória e voltam no fim. Cada passo avança pela ação real.
 - As imagens do app são importadas em WebP com perda (qualidade 0,9), definido em `[importer_defaults]`: o site baixa menos dados.
+- As aulas são dados em `Lessons`; o `Tutorial` as executa. A prática zera a rotação de uma peça em alguns frames e devolve os outros quando a pessoa acerta o principal.
+- Modelo com `"base"` é animação pronta: usa as peças e imagens do outro modelo e guarda só `keys` (`[frame, diferença do repouso, curva]`), `fps`, `length` e `z`.

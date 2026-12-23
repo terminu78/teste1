@@ -129,7 +129,7 @@ func _build_bar(bar: Container) -> void:
 	_btn(bar, "Importar", _open_picker)
 	_btn(bar, "Exportar", open_export)
 	_btn(bar, "Modelos", open_models)
-	_btn(bar, "Tutorial", start_tutorial)
+	_btn(bar, "Tutorial", open_lessons)
 	_btn(bar, "Painel", func(): panel.visible = not panel.visible)
 	_btn(bar, "Tempo", func(): timeline.visible = not timeline.visible)
 	mode_btn = _btn(bar, "Mover", _cycle_mode)
@@ -556,8 +556,11 @@ func _menu(text: String, items: Array) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(560, 60)
 	box.add_child(l)
+	var grid := GridContainer.new()
+	grid.columns = 2 if items.size() > 4 else 1 # cabe no celular deitado
+	box.add_child(grid)
 	for it in items:
-		_btn(box, it[0], it[1])
+		_btn(grid, it[0], it[1]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _close_menu() -> void:
@@ -776,9 +779,19 @@ func _in_tutorial() -> bool:
 	return tutorial != null
 
 
+func open_lessons() -> void:
+	if _in_tutorial() or _busy():
+		return
+	var items := [["Primeiros passos", func(): _close_menu(); start_tutorial()]]
+	for l in Lessons.LIST:
+		items.append(["Aula: " + l["title"], func(): _close_menu(); start_tutorial(l["id"])])
+	items.append(["Fechar", _close_menu])
+	_menu("O que a Nica vai ensinar? Seu projeto fica guardado e volta igual no fim.", items)
+
+
 ## O tutorial usa um projeto e uma pasta próprios. O da pessoa fica na memória,
 ## com o histórico, e volta igual no fim.
-func start_tutorial() -> void:
+func start_tutorial(lesson := "") -> void:
 	if tutorial != null or _busy():
 		return
 	if playing:
@@ -788,7 +801,7 @@ func start_tutorial() -> void:
 	_use_project(TUTORIAL_DIR, History.new(TUTORIAL_DIR), AnimProject.create_default())
 	timeline.visible = true
 	_set_mode(Stage.Mode.MOVE)
-	tutorial = Tutorial.new(self)
+	tutorial = Tutorial.new(self, lesson)
 	tutorial.finished.connect(end_tutorial)
 	top.get_parent().add_child(tutorial)
 	top.get_parent().move_child(tutorial, 1)

@@ -330,6 +330,29 @@ func _tutorial(ed: Control) -> void:
 	await process_frame
 	check(ed.tutorial == null and _content(ed.project) == before and ed.history._undo.size() == hist, "projeto e histórico voltam iguais")
 	check(ed.project_dir == "demo" and ProjectIO.read_bytes("demo", ed.project.pieces[ed.project.piece_order[0]].image) == saved, "imagens intactas")
+	before = _content(ed.project)
+	ed.open_lessons()
+	check(ed._menu_box != null, "botão Tutorial lista as aulas")
+	ed._close_menu()
+	for l in Lessons.LIST:
+		ed.start_tutorial(l["id"])
+		for k in 3: await process_frame
+		check(ed.playing and ed.project.pieces.size() == 11, l["id"] + ": abre tocando")
+		var ref := JSON.stringify(ed.stage.clip.to_dict())
+		for i in 20:
+			if ed.tutorial.step == ed.tutorial._steps.size() - 1: break
+			var at: int = ed.tutorial.step
+			var s: Dictionary = ed.tutorial._steps[at]
+			if s.has("help"):
+				check(not s["done"].call(), l["id"] + ": passo não começa pronto")
+				ed.tutorial.do_it()
+			else: ed.tutorial._next.pressed.emit()
+			for k in 6: await process_frame
+			check(ed.tutorial.step == at + 1, "%s passo %d avança" % [l["id"], at + 1])
+		check(ed.playing and JSON.stringify(ed.stage.clip.to_dict()).length() > ref.length() * 0.9, l["id"] + ": termina com a animação inteira")
+		ed.tutorial._next.pressed.emit()
+		await process_frame
+		check(ed.tutorial == null and _content(ed.project) == before, l["id"] + ": projeto volta igual")
 	ed.project.assign(AnimProject.create_default())
 	ed._after_restore()
 	ed.start_tutorial()

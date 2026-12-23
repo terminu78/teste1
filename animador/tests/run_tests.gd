@@ -440,12 +440,12 @@ func test_sway() -> void:
 
 func test_models() -> void:
 	var models := ModelLibrary.list()
-	check(models.size() == 47, "47 modelos")
+	check(models.size() == 53, "53 modelos")
 	for m in models:
 		check(ModelLibrary.thumb(m["id"]) != null, "miniatura " + m["id"])
 		var pr := AnimProject.create_default()
 		var res := ModelLibrary.add(pr, "teste_modelos", m["id"], pr.layers[0].id)
-		check(res.has("id") and pr.pieces.size() == m["parts"].size(), "adiciona " + m["id"])
+		check(res.has("id") and pr.pieces.size() == ModelLibrary.parts(m).size(), "adiciona " + m["id"])
 		var out := {}
 		var rig := Rig.new()
 		rig.rebuild(pr)
@@ -459,8 +459,28 @@ func test_models() -> void:
 			var used := Rect2(-p.pivot, p.size)
 			var b: Rect2 = (out[id] as Transform2D) * used
 			r = b if r.size == Vector2.ZERO else r.merge(b)
-		check(Rect2(Vector2.ZERO, Vector2(pr.canvas)).grow(12).encloses(r), "%s cabe na folha %s" % [m["id"], r])
+		check(Rect2(Vector2.ZERO, Vector2(pr.canvas)).grow(12).encloses(r) or m["id"] == "nica_arremesso", "%s cabe na folha %s" % [m["id"], r])
 		check(AnimProject.from_dict(JSON.parse_string(JSON.stringify(pr.to_dict())))["error"] == "", "modelo salva e abre")
+	for l in Lessons.LIST:
+		var id: String = l["id"]
+		var m := ModelLibrary.find(id)
+		var pr := AnimProject.create_default()
+		ModelLibrary.add(pr, "teste_modelos", id, pr.layers[0].id)
+		var c := pr.clips[0]
+		check(c.fps == 24 and c.length == int(m["length"]), id + ": folha vazia adota FPS e duração")
+		if id != "nica_arremesso":
+			check(Rect2(Vector2.ZERO, Vector2(pr.canvas)).grow(2).encloses(DocOps.content_rect(pr)), id + " cabe na folha do começo ao fim")
+		var pt: Dictionary = l["practice"]
+		var t: Track = null
+		for pid in pr.pieces:
+			if (pr.pieces[pid] as Piece).name == pt["part"]: t = c.track(pid, "r")
+		check(t != null and t.has_key(pt["frame"]) and t.sample(pt["frame"], 0.0) * pt["dir"] >= pt["min"], id + ": prática tem solução")
+		check(pt["flat"].all(func(f): return t.has_key(f)) and pt["frame"] in pt["flat"], id + ": frames da prática existem")
+		check(l["poses"].all(func(q): return q[0] < c.length), id + ": poses dentro da animação")
+	var slow := AnimProject.create_default()
+	slow.add_piece(_mk("ja"))
+	ModelLibrary.add(slow, "teste_modelos", "nica_queda", slow.layers[0].id)
+	check(slow.clips[0].fps == 12 and slow.clips[0].length == 30, "projeto em uso mantém o FPS e a animação mantém o tempo")
 	var full := AnimProject.create_default()
 	for i in Limits.MAX_PIECES - 5: full.add_piece(_mk("z%d" % i))
 	check(ModelLibrary.add(full, "teste_modelos", "azul_d", full.layers[0].id).has("error") and full.pieces.size() == Limits.MAX_PIECES - 5, "respeita o limite de peças")

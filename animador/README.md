@@ -11,7 +11,8 @@ Animação por peças estilo Flash, offline. Projeto Godot independente (esta pa
     # abrir project.godot no Godot e F5 para o editor
 
 Editor: toque numa peça para selecionar, arraste para mover (grava chave). O botão Tutorial,
-com a mascote, ensina o básico num projeto à parte e abre sozinho na primeira vez.
+com a Nica, a mascote, ensina o básico num projeto à parte e abre sozinho na primeira vez.
+Tem também seis aulas de animação: twerk, espacate, pulo, soco, queda e arremesso.
 
 Painel lateral: aba Peças (adicionar, nomear, camada, a quem está presa, física, opacidade, ordem,
 duplicar, excluir), Camadas (ordem, ver, travar, grupo de colisão), Física e Malha.
