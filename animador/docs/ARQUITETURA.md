@@ -52,3 +52,8 @@
 
 `FrameExporter` desenha num viewport próprio com o mesmo `Stage`, e a física e o balanço avançam em passos fixos: o resultado não depende da velocidade do aparelho.
 Um shader desfaz a pré-multiplicação do alfa (senão as bordas transparentes escurecem). O .zip é montado na pasta temporária, até `MAX_EXPORT_BYTES`, e apagado no fim.
+GIF e MP4 são codificados no navegador por `web/video.js`: o Godot envia cada frame em RGBA; o GIF usa codificador próprio e o MP4 usa `VideoEncoder` (H.264) com montagem própria do arquivo. Nas versões nativas faltaria um codificador para cada sistema.
+
+## Arquivo do projeto
+
+`.animador` é um .zip com `project.json` e `images/`. `ProjectFile.unpack` lê os tamanhos no índice antes de descompactar, só extrai imagens citadas pelo projeto, decodifica e regrava cada uma, e só troca o projeto atual se tudo estiver válido.

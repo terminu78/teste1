@@ -5,7 +5,7 @@ extends ColorRect
 signal closed
 
 const SCALES := [0.25, 0.5, 1.0, 2.0]
-const FORMATS := ["Frames em PNG (.zip)", "Folha de sprites (um PNG)", "Só o frame atual (PNG)"]
+const FORMATS := ["GIF animado", "Vídeo MP4", "Frames em PNG (.zip)", "Folha de sprites (um PNG)", "Só o frame atual (PNG)"]
 const BACKGROUNDS := [["Transparente", Color(0, 0, 0, 0)], ["Branco", Color.WHITE], ["Verde (chroma key)", Color(0, 1, 0)]]
 
 var stage: Stage
@@ -53,6 +53,10 @@ func _ready() -> void:
 	scale_box = _option("Tamanho", names)
 	scale_box.select(_scales.find(1.0))
 	back = _option("Fundo", BACKGROUNDS.map(func(b): return b[0]))
+	if not FrameExporter.has_video():
+		format.set_item_disabled(FrameExporter.Format.GIF, true)
+		format.set_item_disabled(FrameExporter.Format.MP4, true)
+		format.select(FrameExporter.Format.ZIP)
 	loop_sway = CheckBox.new()
 	loop_sway.text = "Emendar o balanço (animação em loop)"
 	loop_sway.custom_minimum_size.y = 56
@@ -99,7 +103,11 @@ func _refresh() -> void:
 	var c := stage.clip
 	loop_sway.visible = format.selected != FrameExporter.Format.CURRENT and _has_soft() and not stage.project.physics.enabled
 	_go.disabled = false
-	_info.text = "%d frames a %d FPS" % [c.length, int(c.fps)]
+	var mp4 := format.selected == FrameExporter.Format.MP4
+	back.set_item_disabled(0, mp4) # vídeo não tem transparência
+	if mp4 and back.selected == 0:
+		back.select(1)
+	_info.text = "%d frames a %d FPS (%.1f s)" % [c.length, c.fps, float(c.length) / c.fps]
 	if format.selected == FrameExporter.Format.CURRENT:
 		_info.text = "Frame %d, como está no editor (sem física nem balanço)" % int(stage.frame)
 	elif format.selected == FrameExporter.Format.SHEET:
@@ -135,7 +143,7 @@ func start() -> void:
 		return
 	result = res
 	_go.text = "Baixar de novo"
-	_info.text = "%s (%s)" % [FrameExporter.deliver(res), String.humanize_size(res["bytes"].size())]
+	_info.text = "%s (%s)" % [FrameExporter.deliver(res), String.humanize_size(res["size"] if res.has("js") else res["bytes"].size())]
 
 
 ## Durante a exportação cancela e volta às opções; parado, fecha.

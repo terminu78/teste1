@@ -3,7 +3,6 @@ extends Control
 ## Toda edição passa por `history` (desfazer/refazer).
 
 const PROJECT_DIR := "demo"
-const IMAGE_FILTER := "*.png,*.jpg,*.jpeg,*.webp;Imagens"
 
 var project: AnimProject
 var history := History.new(PROJECT_DIR)
@@ -31,6 +30,7 @@ var interp_btn: Button
 var multi_btn: Button
 var undo_btn: Button
 var redo_btn: Button
+var help_btn: Button
 var _fallback_dialog: FileDialog
 
 
@@ -114,7 +114,8 @@ func _build_bar(bar: Container) -> void:
 	play_btn = _btn(bar, "Play", _toggle_play)
 	undo_btn = _btn(bar, "Desfazer", _undo)
 	redo_btn = _btn(bar, "Refazer", _redo)
-	_btn(bar, "Salvar", func(): status.text = "Salvo" if ProjectIO.save(project, PROJECT_DIR) == OK else "Erro ao salvar")
+	_btn(bar, "Salvar", _save)
+	_btn(bar, "Arquivo", open_file_menu)
 	_btn(bar, "Importar", _open_picker)
 	_btn(bar, "Exportar", open_export)
 	_btn(bar, "Modelos", open_models)
@@ -144,7 +145,8 @@ func _build_bar(bar: Container) -> void:
 		multi_btn.text = "Multi: sim" if timeline.toggle_multi() else "Multi: não")
 	_btn(bar, "Zoom+", func(): timeline.zoom(1.25))
 	_btn(bar, "Zoom-", func(): timeline.zoom(0.8))
-	_btn(bar, "Onion", func(): stage.onion_on = not stage.onion_on; stage.queue_redraw())
+	_btn(bar, "Onion", _toggle_onion)
+	help_btn = _btn(bar, "Atalhos", open_help)
 
 
 func _btn(parent: Node, text: String, cb: Callable) -> Button:
@@ -152,6 +154,7 @@ func _btn(parent: Node, text: String, cb: Callable) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(84, 72)
 	b.mouse_filter = Control.MOUSE_FILTER_PASS # permite rolar a barra arrastando
+	b.focus_mode = Control.FOCUS_NONE # setas e espaço são atalhos
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
@@ -181,17 +184,61 @@ func apply_layout(pt: Vector2) -> void:
 	var portrait := pt.y > pt.x
 	top.vertical = portrait
 	panel.custom_minimum_size = Vector2(0, 330) if portrait else Vector2(400, 0)
+	help_btn.visible = not _small
 	timeline.custom_minimum_size.y = 170 if _small and not portrait else 260
 
 
 # ---------- palco / quadro atual ----------
+var _zoom := 1.0
+var _pan := Vector2.ZERO
+var _panning := false
+
+
+## Zoom em torno de um ponto do palco (coordenadas da tela).
+func zoom_stage(k: float, at: Vector2) -> void:
+	var z := clampf(_zoom * k, 0.25, 16.0)
+	k = z / _zoom
+	var p := at - view.global_position
+	var center := view.size * 0.5
+	_pan = p + (center + _pan - p) * k - center
+	_zoom = z
+	_fit_stage()
+	status.text = "Zoom %d%%" % roundi(_zoom * 100)
+
+
+func reset_zoom() -> void:
+	_zoom = 1.0
+	_pan = Vector2.ZERO
+	_fit_stage()
+	status.text = "Zoom 100%"
+
+
+## Mouse no palco: roda = zoom, botão do meio = arrastar a vista.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		var inside := view.get_global_rect().has_point(mb.position) and not _busy()
+		match mb.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				if mb.pressed and inside: zoom_stage(1.15, mb.position)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				if mb.pressed and inside: zoom_stage(1.0 / 1.15, mb.position)
+			MOUSE_BUTTON_MIDDLE:
+				_panning = mb.pressed and inside
+	elif event is InputEventMouseMotion and _panning:
+		_pan += (event as InputEventMouseMotion).relative
+		_fit_stage()
+
+
 func _fit_stage() -> void:
 	var avail := view.size
 	if avail.x < 1 or avail.y < 1:
 		return
-	var s := minf(avail.x / project.canvas.x, avail.y / project.canvas.y)
+	var s := minf(avail.x / project.canvas.x, avail.y / project.canvas.y) * _zoom
+	var room := (avail + Vector2(project.canvas) * s) * 0.5 - Vector2(60, 60) # a folha nunca some da vista
+	_pan = _pan.clamp(-room.max(Vector2.ZERO), room.max(Vector2.ZERO))
 	stage.scale = Vector2(s, s)
-	stage.position = (avail - Vector2(project.canvas) * s) * 0.5
+	stage.position = (avail - Vector2(project.canvas) * s) * 0.5 + _pan
 	stage.input_rect = view.get_global_rect()
 
 
@@ -389,7 +436,16 @@ func _after_restore() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo or baker != null or export_box != null:
+	if k == null or not k.pressed or get_viewport().gui_get_focus_owner() is LineEdit: # digitando
+		return
+	if _busy():
+		if k.keycode == KEY_ESCAPE and _menu_box != null:
+			_close_menu()
+		return
+	if not k.is_command_or_control_pressed() and k.keycode in [KEY_LEFT, KEY_RIGHT]: # segurar repete
+		_step(-1 if k.keycode == KEY_LEFT else 1)
+		return
+	if k.echo:
 		return
 	if k.is_command_or_control_pressed():
 		match k.keycode:
@@ -399,8 +455,158 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_Y: _redo()
 			KEY_C: timeline.copy_keys()
 			KEY_V: timeline.paste_keys()
-	elif k.keycode == KEY_DELETE or k.keycode == KEY_BACKSPACE:
-		timeline.delete_keys()
+			KEY_S: _save()
+	else:
+		match k.keycode:
+			KEY_DELETE, KEY_BACKSPACE: timeline.delete_keys()
+			KEY_SPACE: _toggle_play()
+			KEY_HOME: _step(-Limits.MAX_FRAMES)
+			KEY_END: _step(Limits.MAX_FRAMES)
+			KEY_K: timeline.add_key_pose()
+			KEY_O: _toggle_onion()
+			KEY_F: reset_zoom()
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
+				var m: int = k.keycode - KEY_1
+				if m >= Stage.Mode.DEFORM:
+					panel.pick_tool(m) # liga a malha se precisar
+				else:
+					_set_mode(m)
+
+
+const SHORTCUTS := """Espaço: Play / Parar
+Setas esquerda e direita: trocar de frame
+Home / End: primeiro e último frame
+K: criar chave        Delete: apagar chaves
+Ctrl+C / Ctrl+V: copiar e colar chaves
+Ctrl+Z / Ctrl+Y: desfazer e refazer
+Ctrl+S: salvar no navegador
+1 Mover   2 Âncora   3 Cortar
+4 Deformar   5 Amolecer   6 Endurecer
+O: onion skin
+Roda do mouse no palco: zoom
+Botão do meio: arrastar a vista        F: ajustar à tela
+Roda na linha do tempo: rolar (Ctrl: zoom, Shift: lados)
+Arraste imagens ou um .animador para a janela para abrir"""
+
+
+func open_help() -> void:
+	_menu(SHORTCUTS, [["Fechar", _close_menu]])
+
+
+func _step(delta: int) -> void:
+	if playing:
+		_toggle_play()
+	_set_frame(clampi(int(stage.frame) + delta, 0, stage.clip.length - 1))
+	timeline.ensure_visible(timeline.frame)
+
+
+func _toggle_onion() -> void:
+	stage.onion_on = not stage.onion_on
+	stage.queue_redraw()
+
+
+func _save() -> void:
+	status.text = "Salvo" if ProjectIO.save(project, PROJECT_DIR) == OK else "Erro ao salvar"
+
+
+## Alguma tela por cima do editor.
+func _busy() -> bool:
+	return baker != null or export_box != null or _models_box != null or _menu_box != null
+
+
+# ---------- menu simples (texto + botões) ----------
+var _menu_box: Control
+
+
+func _menu(text: String, items: Array) -> void:
+	_close_menu()
+	if playing:
+		_toggle_play()
+	var bg := ColorRect.new()
+	bg.color = Color(0.1, 0.1, 0.13, 0.97)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	_menu_box = bg
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.add_child(center)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = 560
+	center.add_child(box)
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(560, 60)
+	box.add_child(l)
+	for it in items:
+		_btn(box, it[0], it[1])
+
+
+func _close_menu() -> void:
+	if _menu_box != null:
+		_menu_box.queue_free()
+		_menu_box = null
+
+
+# ---------- arquivo do projeto ----------
+func open_file_menu() -> void:
+	if not _busy():
+		_menu("O projeto fica guardado neste navegador. Baixe uma cópia para ter um backup ou continuar em outro aparelho.",
+			[["Baixar projeto (.animador)", func(): _close_menu(); download_project()],
+			["Abrir projeto", func(): _close_menu(); _pick_project()],
+			["Fechar", _close_menu]])
+
+
+func download_project() -> bool:
+	var res := ProjectFile.pack(project, PROJECT_DIR)
+	status.text = res["error"] if res.has("error") else FrameExporter.deliver(res)
+	return not res.has("error")
+
+
+func _pick_project() -> void:
+	if OS.has_feature("web"):
+		var win := JavaScriptBridge.get_interface("window")
+		if win == null or win.animadorOpen == null:
+			status.text = "Seletor de arquivos indisponível"
+			return
+		_web_cb = JavaScriptBridge.create_callback(func(args):
+			var ok: bool = args.size() > 0 and args[0] is JavaScriptObject and JavaScriptBridge.is_js_buffer(args[0])
+			ask_open(JavaScriptBridge.js_buffer_to_packed_byte_array(args[0]) if ok else PackedByteArray()))
+		win.animadorOpen(_web_cb)
+		return
+	_pick_files("Abrir projeto", "*." + ProjectFile.EXT, "Projeto", func(paths): _open_project_path(paths[0]))
+
+
+func _open_project_path(path: String) -> void:
+	ask_open(ProjectIO._read_limited(path, Limits.MAX_PROJECT_FILE))
+
+
+## Abrir troca o projeto inteiro e não tem desfazer: pergunta antes.
+func ask_open(bytes: PackedByteArray) -> void:
+	if ProjectFile.entries(bytes).is_empty():
+		status.text = "Este arquivo não é um projeto do animador"
+	elif project.pieces.is_empty():
+		load_project_file(bytes)
+	else:
+		_menu("Abrir este arquivo substitui o projeto atual, e não dá para desfazer.",
+			[["Baixar cópia do atual e abrir", func(): _close_menu(); if download_project(): load_project_file(bytes)],
+			["Abrir sem guardar o atual", func(): _close_menu(); load_project_file(bytes)],
+			["Cancelar", _close_menu]])
+
+
+func load_project_file(bytes: PackedByteArray) -> void:
+	var res := ProjectFile.unpack(bytes, PROJECT_DIR)
+	if res["project"] == null:
+		status.text = res["error"]
+		return
+	project.assign(res["project"])
+	history.clear() # as imagens do projeto anterior não existem mais
+	stage.selected = ""
+	timeline.selected_piece = ""
+	_after_restore()
+	_set_frame(0)
+	reset_zoom()
+	status.text = "Projeto aberto: %d peças" % project.pieces.size()
 
 
 # ---------- edições ----------
@@ -466,7 +672,7 @@ var export_box: ExportDialog
 
 
 func open_export() -> void:
-	if export_box != null or baker != null:
+	if _busy():
 		return
 	if playing:
 		_toggle_play()
@@ -480,7 +686,7 @@ var _models_box: Control
 
 
 func open_models() -> void:
-	if _models_box != null or baker != null:
+	if _busy():
 		return
 	if playing:
 		_toggle_play()
@@ -561,24 +767,25 @@ func _open_picker() -> void:
 	if OS.has_feature("web"):
 		_open_web_picker()
 		return
+	_pick_files("Importar imagem", "*.png,*.jpg,*.jpeg,*.webp", "Imagens", import_paths)
+
+
+func _pick_files(title: String, filter: String, kind: String, cb: Callable) -> void:
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
-		DisplayServer.file_dialog_show("Importar imagem", "", "", false,
-			DisplayServer.FILE_DIALOG_MODE_OPEN_FILES, [IMAGE_FILTER], _on_native_picked)
+		DisplayServer.file_dialog_show(title, "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILES, ["%s;%s" % [filter, kind]],
+			func(ok: bool, paths: PackedStringArray, _f: int): if ok and not paths.is_empty(): cb.call(paths))
 		return
-	if _fallback_dialog == null:
-		_fallback_dialog = FileDialog.new()
-		_fallback_dialog.access = FileDialog.ACCESS_FILESYSTEM
-		_fallback_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
-		_fallback_dialog.filters = PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Imagens"])
-		_fallback_dialog.files_selected.connect(import_paths)
-		_fallback_dialog.size = Vector2i(900, 500)
-		add_child(_fallback_dialog)
+	if _fallback_dialog != null:
+		_fallback_dialog.queue_free()
+	_fallback_dialog = FileDialog.new()
+	_fallback_dialog.title = title
+	_fallback_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_fallback_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+	_fallback_dialog.filters = PackedStringArray(["%s ; %s" % [filter, kind]])
+	_fallback_dialog.files_selected.connect(cb)
+	_fallback_dialog.size = Vector2i(900, 500)
+	add_child(_fallback_dialog)
 	_fallback_dialog.popup_centered()
-
-
-func _on_native_picked(ok: bool, paths: PackedStringArray, _filter: int) -> void:
-	if ok:
-		import_paths(paths)
 
 
 ## Web: web/import.js abre as fotos do aparelho e devolve PNGs já reduzidos.
@@ -605,6 +812,12 @@ func _on_web_picked(args: Array) -> void:
 
 
 func import_paths(paths: PackedStringArray) -> void:
+	if _busy():
+		return
+	for path in paths:
+		if path.get_extension().to_lower() == ProjectFile.EXT:
+			_open_project_path(path)
+			return
 	var items := []
 	for path in paths:
 		items.append([path, func(id): return ProjectIO.import_image(PROJECT_DIR, path, id)])
@@ -614,7 +827,7 @@ func import_paths(paths: PackedStringArray) -> void:
 ## Cria uma peça por imagem válida (uma única entrada no histórico).
 ## items = [[nome, Callable(id) -> Dictionary], ...]
 func _import(items: Array) -> void:
-	if baker != null or export_box != null:
+	if _busy():
 		return
 	history.begin(project, "Importar imagem")
 	var added := 0

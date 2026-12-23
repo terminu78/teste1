@@ -39,6 +39,7 @@ func setup(p: AnimProject, edit_fn: Callable, begin_fn: Callable, end_fn: Callab
 	gesture_begin = begin_fn
 	gesture_end = end_fn
 	custom_minimum_size.x = 400
+	get_tab_bar().focus_mode = Control.FOCUS_NONE
 	_build_layers()
 	_build_physics()
 	_build_mesh()
@@ -64,6 +65,7 @@ func _button(parent: Node, text: String, cb: Callable, width := 0.0) -> Button:
 	if width == 0.0:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_text = true
+	b.focus_mode = Control.FOCUS_NONE # setas e espaço são atalhos do editor
 	b.mouse_filter = Control.MOUSE_FILTER_PASS # permite rolar o painel arrastando
 	b.pressed.connect(cb)
 	parent.add_child(b)
@@ -120,6 +122,7 @@ func _build_mesh() -> void:
 	l.text = "Tamanho do pincel"
 	box.add_child(l)
 	var s := HSlider.new()
+	s.focus_mode = Control.FOCUS_NONE
 	s.min_value = 0.05
 	s.max_value = 0.7
 	s.step = 0.01
@@ -139,6 +142,7 @@ func _slider(box: Node, key: String, title: String, lo: float, hi: float, step: 
 	var l := Label.new()
 	box.add_child(l)
 	var s := HSlider.new()
+	s.focus_mode = Control.FOCUS_NONE
 	s.min_value = lo
 	s.max_value = hi
 	s.step = step

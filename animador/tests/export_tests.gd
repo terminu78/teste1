@@ -132,9 +132,9 @@ func _init() -> void:
 	var ex := FrameExporter.new()
 	root.add_child(ex)
 	ex.progress.connect(func(d, _t): ex.cancelled = d >= 3)
-	var r := await ex.run(st, {"format": 0, "scale": 1.0, "background": Color.WHITE, "loop_sway": false})
+	var r := await ex.run(st, {"format": FrameExporter.Format.ZIP, "scale": 1.0, "background": Color.WHITE, "loop_sway": false})
 	check(r.get("error", "") == "Exportação cancelada" and _temps() == n0, "cancelar limpa o temporário")
-	check((await _export(st, 0, 100.0)).has("error"), "recusa tamanho absurdo")
+	check((await _export(st, FrameExporter.Format.ZIP, 100.0)).has("error"), "recusa tamanho absurdo")
 	check(st.selected == "a" and st.sim_pose.is_empty() and st.frame == 5.0, "palco do editor intacto")
 
 	# velocidade num caso real
@@ -144,7 +144,7 @@ func _init() -> void:
 	root.add_child(s2)
 	s2.setup(big, big.clips[0], DIR)
 	var t0 := Time.get_ticks_msec()
-	var rb := await _export(s2, 0)
+	var rb := await _export(s2, FrameExporter.Format.ZIP)
 	print("  %d frames %s: %d ms, %s (neste computador)" % [big.clips[0].length, big.canvas, Time.get_ticks_msec() - t0, String.humanize_size(rb["bytes"].size())])
 	print("EXPORTAR RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)

@@ -249,7 +249,9 @@ func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			var dir := -1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0
-			if mb.shift_pressed or view == View.CURVES:
+			if mb.is_command_or_control_pressed():
+				zoom(1.0 / 1.15 if dir > 0.0 else 1.15)
+			elif mb.shift_pressed or view == View.CURVES:
 				scroll_x = clampf(scroll_x + dir * cell_w * 3.0, 0.0, maxf(clip.length * cell_w - (size.x - NAME_W - BAR_W), 0.0))
 			else:
 				scroll_y = clampf(scroll_y + dir * ROW_H, 0.0, maxf(project.piece_order.size() * ROW_H - (size.y - RULER_H - BAR_W), 0.0))

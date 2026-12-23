@@ -1327,6 +1327,978 @@
 ]
 },
 {
+"id": "p3_d",
+"name": "Morena de frente (peças)",
+"box": [
+-236.0,
+-408.0,
+478,
+1048
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Corpo",
+"parent": "",
+"pivot": [
+236,
+408
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "blusa",
+"name": "Blusa",
+"parent": "corpo",
+"pivot": [
+175,
+210
+],
+"pos": [
+0,
+-6
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 6
+},
+{
+"key": "saia",
+"name": "Saia",
+"parent": "corpo",
+"pivot": [
+163,
+16
+],
+"pos": [
+0,
+4
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 8
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "corpo",
+"pivot": [
+58,
+37
+],
+"pos": [
+-100,
+-172
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "me",
+"name": "Manga E",
+"parent": "be",
+"pivot": [
+34,
+24
+],
+"pos": [
+-34,
+148
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "he",
+"name": "Mão E",
+"parent": "me",
+"pivot": [
+36,
+28
+],
+"pos": [
+-22,
+122
+],
+"rot": 0.1047,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "corpo",
+"pivot": [
+42,
+37
+],
+"pos": [
+100,
+-172
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "md",
+"name": "Manga D",
+"parent": "bd",
+"pivot": [
+28,
+24
+],
+"pos": [
+34,
+148
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "hd",
+"name": "Mão D",
+"parent": "md",
+"pivot": [
+31,
+28
+],
+"pos": [
+23,
+122
+],
+"rot": -0.1047,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "corpo",
+"pivot": [
+74,
+17
+],
+"pos": [
+-95,
+320
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": -2
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "corpo",
+"pivot": [
+55,
+14
+],
+"pos": [
+89,
+320
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": -2
+}
+]
+},
+{
+"id": "p2_d",
+"name": "Gata bruxa (peças)",
+"box": [
+-283.5,
+-571.5,
+501,
+1125
+],
+"parts": [
+{
+"key": "quadril",
+"name": "Quadril",
+"parent": "",
+"pivot": [
+195,
+119
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+0.85,
+0.85
+],
+"z": 4
+},
+{
+"key": "tronco",
+"name": "Tronco",
+"parent": "quadril",
+"pivot": [
+107,
+219
+],
+"pos": [
+10,
+-92
+],
+"rot": 0.0,
+"scl": [
+1.17,
+1.17
+],
+"z": 6
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "tronco",
+"pivot": [
+250,
+303
+],
+"pos": [
+-32,
+-193
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 10
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "tronco",
+"pivot": [
+54,
+38
+],
+"pos": [
+-86,
+-160
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 12
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+82,
+30
+],
+"pos": [
+-22,
+122
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 12
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "tronco",
+"pivot": [
+35,
+38
+],
+"pos": [
+110,
+-143
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+34,
+30
+],
+"pos": [
+18,
+123
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "rabo",
+"name": "Rabo",
+"parent": "quadril",
+"pivot": [
+177,
+219
+],
+"pos": [
+-130,
+30
+],
+"rot": 0.0,
+"scl": [
+1.15,
+1.15
+],
+"z": -10
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "quadril",
+"pivot": [
+87,
+51
+],
+"pos": [
+-68,
+52
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "ce",
+"pivot": [
+108,
+14
+],
+"pos": [
+15,
+250
+],
+"rot": 0.0,
+"scl": [
+1.12,
+1.12
+],
+"z": 0
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "quadril",
+"pivot": [
+97,
+51
+],
+"pos": [
+78,
+56
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "cd",
+"pivot": [
+48,
+14
+],
+"pos": [
+14,
+238
+],
+"rot": 0.0,
+"scl": [
+1.12,
+1.12
+],
+"z": -2
+}
+]
+},
+{
+"id": "p1_d",
+"name": "Rabo de cavalo cinza (peças)",
+"box": [
+-250.6,
+-641.0,
+502,
+1224
+],
+"parts": [
+{
+"key": "quadril",
+"name": "Quadril",
+"parent": "",
+"pivot": [
+233,
+162
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "tronco",
+"name": "Tronco",
+"parent": "quadril",
+"pivot": [
+113,
+244
+],
+"pos": [
+0,
+-132
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 8
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "tronco",
+"pivot": [
+205,
+295
+],
+"pos": [
+-1,
+-214
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 10
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "tronco",
+"pivot": [
+51,
+39
+],
+"pos": [
+-81,
+-160
+],
+"rot": 0.1745,
+"scl": [
+1,
+1
+],
+"z": 6
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+53,
+36
+],
+"pos": [
+-6,
+137
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 7
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "tronco",
+"pivot": [
+47,
+39
+],
+"pos": [
+79,
+-160
+],
+"rot": -0.1745,
+"scl": [
+1,
+1
+],
+"z": 6
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+31,
+36
+],
+"pos": [
+6,
+137
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 7
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "quadril",
+"pivot": [
+135,
+89
+],
+"pos": [
+-116,
+41
+],
+"rot": 0.0,
+"scl": [
+0.85,
+0.85
+],
+"z": 2
+},
+{
+"key": "pe",
+"name": "Perna E",
+"parent": "ce",
+"pivot": [
+131,
+23
+],
+"pos": [
+12,
+228
+],
+"rot": 0.0,
+"scl": [
+1.3,
+1.3
+],
+"z": 0
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "quadril",
+"pivot": [
+136,
+89
+],
+"pos": [
+116,
+41
+],
+"rot": 0.0,
+"scl": [
+0.85,
+0.85
+],
+"z": 2
+},
+{
+"key": "pd",
+"name": "Perna D",
+"parent": "cd",
+"pivot": [
+70,
+23
+],
+"pos": [
+-12,
+228
+],
+"rot": 0.0,
+"scl": [
+1.3,
+1.3
+],
+"z": 0
+}
+]
+},
+{
+"id": "stick_d",
+"name": "Palito com acessórios (peças)",
+"box": [
+-326.0,
+-487.0,
+667,
+1024
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Corpo",
+"parent": "",
+"pivot": [
+39,
+214
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "cabeca",
+"name": "Cabeça",
+"parent": "corpo",
+"pivot": [
+160,
+285
+],
+"pos": [
+-20,
+-202
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 4
+},
+{
+"key": "be",
+"name": "Braço E",
+"parent": "corpo",
+"pivot": [
+125,
+19
+],
+"pos": [
+-42,
+-142
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "ae",
+"name": "Antebraço E",
+"parent": "be",
+"pivot": [
+177,
+17
+],
+"pos": [
+-107,
+162
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "corpo",
+"pivot": [
+21,
+18
+],
+"pos": [
+19,
+-142
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "ad",
+"name": "Antebraço D",
+"parent": "bd",
+"pivot": [
+18,
+17
+],
+"pos": [
+144,
+152
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 2
+},
+{
+"key": "busto",
+"name": "Busto",
+"parent": "corpo",
+"pivot": [
+216,
+152
+],
+"pos": [
+-15,
+-71
+],
+"rot": 0.0,
+"scl": [
+0.87,
+0.87
+],
+"z": 12
+},
+{
+"key": "saia",
+"name": "Saia",
+"parent": "corpo",
+"pivot": [
+173,
+16
+],
+"pos": [
+9,
+66
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 10
+},
+{
+"key": "ce",
+"name": "Coxa E",
+"parent": "corpo",
+"pivot": [
+19,
+16
+],
+"pos": [
+-5,
+130
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 8
+},
+{
+"key": "me2",
+"name": "Meia E",
+"parent": "ce",
+"pivot": [
+52,
+15
+],
+"pos": [
+16,
+268
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 6
+},
+{
+"key": "cd",
+"name": "Coxa D",
+"parent": "corpo",
+"pivot": [
+18,
+18
+],
+"pos": [
+35,
+130
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 8
+},
+{
+"key": "md2",
+"name": "Meia D",
+"parent": "cd",
+"pivot": [
+38,
+15
+],
+"pos": [
+37,
+264
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 6
+}
+]
+},
+{
+"id": "p2_extra",
+"name": "Gata bruxa: braços sem mão",
+"box": [
+-121.0,
+-38.0,
+500,
+279
+],
+"parts": [
+{
+"key": "be",
+"name": "Braço E",
+"parent": "",
+"pivot": [
+121,
+38
+],
+"pos": [
+0,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 0
+},
+{
+"key": "bd",
+"name": "Braço D",
+"parent": "",
+"pivot": [
+32,
+37
+],
+"pos": [
+260,
+0
+],
+"rot": 0.0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
 "id": "preta_lado",
 "name": "Preta de lado",
 "box": [
@@ -1626,6 +2598,192 @@
 "pos": [
 497.0,
 792.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "p3_frente",
+"name": "Morena de frente",
+"box": [
+0,
+0,
+757,
+1754
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Morena de frente",
+"parent": "",
+"pivot": [
+378.5,
+877.0
+],
+"pos": [
+378.5,
+877.0
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "p3_costas",
+"name": "Morena de costas",
+"box": [
+0,
+0,
+756,
+1711
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Morena de costas",
+"parent": "",
+"pivot": [
+378.0,
+855.5
+],
+"pos": [
+378.0,
+855.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "p2_frente",
+"name": "Gata bruxa de frente",
+"box": [
+0,
+0,
+738,
+1747
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Gata bruxa de frente",
+"parent": "",
+"pivot": [
+369.0,
+873.5
+],
+"pos": [
+369.0,
+873.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "p2_costas",
+"name": "Gata bruxa de costas",
+"box": [
+0,
+0,
+722,
+1707
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Gata bruxa de costas",
+"parent": "",
+"pivot": [
+361.0,
+853.5
+],
+"pos": [
+361.0,
+853.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "p1_frente",
+"name": "Rabo de cavalo cinza",
+"box": [
+0,
+0,
+592,
+1505
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Rabo de cavalo cinza",
+"parent": "",
+"pivot": [
+296.0,
+752.5
+],
+"pos": [
+296.0,
+752.5
+],
+"rot": 0,
+"scl": [
+1,
+1
+],
+"z": 0
+}
+]
+},
+{
+"id": "stick_t",
+"name": "Palito, braços abertos",
+"box": [
+0,
+0,
+1287,
+1447
+],
+"parts": [
+{
+"key": "corpo",
+"name": "Palito, braços abertos",
+"parent": "",
+"pivot": [
+643.5,
+723.5
+],
+"pos": [
+643.5,
+723.5
 ],
 "rot": 0,
 "scl": [

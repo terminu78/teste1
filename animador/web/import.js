@@ -1,4 +1,4 @@
-// Seletor de fotos da versão web. Nada é enviado para a internet: as imagens
+// Seletor de fotos e de projetos da versão web. Nada é enviado para a internet: as imagens
 // são lidas, giradas conforme a foto (EXIF), reduzidas e convertidas em PNG
 // dentro do próprio navegador.
 (() => {
@@ -6,6 +6,7 @@
   const MAX_SIDE = 2048;
   const MAX_BYTES = 60 * 1024 * 1024;
   const MAX_FILES = 20;
+  const MAX_PROJECT = 256 * 1024 * 1024;
 
   async function toPng(file) {
     if (file.size > MAX_BYTES) return null;
@@ -29,44 +30,57 @@
     }
   }
 
-  // O Safari só abre as fotos num toque direto em um elemento da página, e o
+  // O Safari só abre arquivos num toque direto em um elemento da página, e o
   // botão do Godot é desenhado no canvas; por isso esta caixa.
-  window.animadorPick = (callback) => {
+  function ask(label, accept, multiple, onFiles) {
     if (document.getElementById('pick')) return;
     const box = document.createElement('div');
     box.id = 'pick';
     box.style.cssText = 'position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;gap:16px;' +
       'align-items:center;justify-content:center;background:rgba(0,0,0,.75);font:600 18px -apple-system,sans-serif';
     const style = 'min-width:220px;min-height:52px;border:0;border-radius:12px;font:inherit;color:#fff;' +
-      'display:flex;align-items:center;justify-content:center;touch-action:manipulation;';
+      'display:flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer;';
     const input = document.createElement('input');
     input.type = 'file';
-    input.multiple = true;
-    input.accept = 'image/png,image/jpeg,image/webp'; // o iPhone converte HEIC em JPEG
+    input.multiple = multiple;
+    input.accept = accept;
     input.id = 'pick-input';
     input.style.cssText = 'position:absolute;opacity:0;width:1px;height:1px';
     const choose = document.createElement('label');
     choose.htmlFor = input.id;
-    choose.textContent = 'Escolher fotos';
+    choose.textContent = label;
     choose.style.cssText = style + 'background:#3b6cf6';
     const cancel = document.createElement('button');
     cancel.textContent = 'Cancelar';
     cancel.style.cssText = style + 'background:#444';
     cancel.onclick = () => box.remove();
     input.onchange = async () => {
-      const files = Array.from(input.files).slice(0, MAX_FILES);
+      const files = Array.from(input.files);
       if (!files.length) return;
       input.disabled = true;
       cancel.remove();
-      const out = [];
-      for (let i = 0; i < files.length; i++) { // uma por vez: menos memória
-        choose.textContent = `Lendo ${i + 1} de ${files.length}...`;
-        out.push(files[i].name, await toPng(files[i]));
-      }
+      const done = await onFiles(files, (t) => { choose.textContent = t; });
       box.remove();
-      callback(...out);
+      done();
     };
     box.append(input, choose, cancel);
     document.body.append(box);
-  };
+  }
+
+  window.animadorPick = (callback) => ask('Escolher fotos', 'image/png,image/jpeg,image/webp', true, // o iPhone converte HEIC em JPEG
+    async (all, show) => {
+      const files = all.slice(0, MAX_FILES), out = [];
+      for (let i = 0; i < files.length; i++) { // uma por vez: menos memória
+        show(`Lendo ${i + 1} de ${files.length}...`);
+        out.push(files[i].name, await toPng(files[i]));
+      }
+      return () => callback(...out);
+    });
+
+  // Projeto (.animador). Sem filtro de tipo: o iPhone esconderia o arquivo.
+  window.animadorOpen = (callback) => ask('Escolher projeto (.animador)', '', false, async ([file], show) => {
+    show('Lendo...');
+    const data = file.size <= MAX_PROJECT ? await file.arrayBuffer().catch(() => null) : null;
+    return () => callback(data);
+  });
 })();

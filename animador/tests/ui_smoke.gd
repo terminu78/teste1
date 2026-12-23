@@ -164,7 +164,90 @@ func _models_and_mesh(ed: Control) -> void:
 	check(_content(proj) == before, "desfaz tudo da malha")
 
 
+func _key(code: Key, ctrl := false) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.pressed = down
+		e.ctrl_pressed = ctrl
+		Input.parse_input_event(e)
+		await process_frame
+		await process_frame
+
+
+## Atalhos e mouse de PC, com eventos reais, e abrir/baixar projeto.
+func _desktop(ed: Control) -> void:
+	var st: Stage = ed.stage
+	ed._set_frame(3)
+	await _key(KEY_RIGHT)
+	check(int(st.frame) == 4 and ed.timeline.frame == 4, "seta avança um frame")
+	await _key(KEY_LEFT)
+	await _key(KEY_LEFT)
+	check(int(st.frame) == 2, "seta volta")
+	await _key(KEY_END)
+	check(int(st.frame) == st.clip.length - 1, "End vai ao fim")
+	await _key(KEY_RIGHT)
+	check(int(st.frame) == st.clip.length - 1, "não passa do fim")
+	await _key(KEY_HOME)
+	check(int(st.frame) == 0, "Home volta ao início")
+	await _key(KEY_SPACE)
+	check(ed.playing, "espaço toca")
+	await _key(KEY_SPACE)
+	check(not ed.playing, "espaço para")
+	await _key(KEY_2)
+	check(st.mode == Stage.Mode.ANCHOR, "tecla 2 = âncora")
+	await _key(KEY_1)
+	ed.panel.visible = true
+	ed.panel.current_tab = 0
+	await process_frame
+	ed.panel._name.grab_focus()
+	check(ed.panel._name.has_focus(), "campo de nome com foco")
+	await _key(KEY_SPACE)
+	check(not ed.playing, "digitar um nome não aciona atalho")
+	ed.panel._name.release_focus()
+	# zoom mantém o ponto sob o cursor
+	ed.reset_zoom()
+	var at: Vector2 = ed.view.global_position + ed.view.size * Vector2(0.3, 0.4)
+	var before: Vector2 = st.get_global_transform().affine_inverse() * at
+	var s0 := st.scale.x
+	for i in 4:
+		var w := InputEventMouseButton.new()
+		w.button_index = MOUSE_BUTTON_WHEEL_UP
+		w.pressed = true
+		w.position = root.get_final_transform() * at
+		w.global_position = w.position
+		Input.parse_input_event(w)
+		await process_frame
+	check(st.scale.x > s0 * 1.7 and (st.get_global_transform().affine_inverse() * at).distance_to(before) < 0.5, "roda dá zoom no cursor")
+	await _key(KEY_F)
+	check(is_equal_approx(st.scale.x, s0), "F ajusta à tela")
+	await _key(KEY_S, true)
+	check(ed.status.text == "Salvo", "Ctrl+S salva")
+	# abrir projeto
+	var other := AnimProject.create_default()
+	ModelLibrary.add(other, "teste_ui_pf", "stick_d", other.layers[0].id)
+	other.clips[0].length = 7
+	var file := ProjectFile.pack(other, "teste_ui_pf")
+	var n: int = ed.project.pieces.size()
+	ed.ask_open(file["bytes"])
+	check(ed._menu_box != null and ed.project.pieces.size() == n, "pergunta antes de substituir")
+	await _key(KEY_ESCAPE)
+	check(ed._menu_box == null and ed.project.pieces.size() == n, "Esc cancela")
+	ed.load_project_file(file["bytes"])
+	await process_frame
+	check(ed.project.pieces.size() == 12 and st.clip.length == 7 and not ed.history.can_undo(), "projeto aberto")
+	check(st._tex.size() >= 12 and st._tex.values().all(func(t): return t != null), "imagens carregadas")
+	var sel: String = ed.project.piece_order[0]
+	ed._select_piece(sel)
+	ed._rotate(0.2)
+	check(ed.history.can_undo(), "projeto aberto é editável")
+	ed.open_file_menu()
+	check(ed._menu_box != null, "menu Arquivo abre")
+	ed._close_menu()
+
+
 func _init() -> void:
+	ProjectFile._wipe("demo") # começa sempre do zero (dados de teste deste usuário do sistema)
 	var ed: Control = load("res://scripts/ui/editor.gd").new()
 	ed.size = Vector2(1000, 700)
 	root.add_child(ed)
@@ -273,5 +356,6 @@ func _init() -> void:
 	await _real_input(ed)
 	await _panels_and_physics(ed)
 	await _models_and_mesh(ed)
+	await _desktop(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)

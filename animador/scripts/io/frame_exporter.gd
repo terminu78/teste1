@@ -1,13 +1,14 @@
 class_name FrameExporter
 extends Node
-## Exporta a animação: PNGs num .zip, folha de sprites ou só o frame atual.
+## Exporta a animação: GIF, MP4, PNGs num .zip, folha de sprites ou o frame
+## atual. GIF e MP4 são codificados pelo navegador (web/video.js).
 ## Desenha com o mesmo Stage do editor, sem fundo, guias nem seleção, e com a
 ## física e o balanço calculados em passos fixos: o resultado é sempre igual,
 ## qualquer que seja a velocidade do aparelho.
 
 signal progress(done: int, total: int)
 
-enum Format { ZIP, SHEET, CURRENT }
+enum Format { GIF, MP4, ZIP, SHEET, CURRENT }
 
 const SIM_FPS := 60.0 # passos por segundo da simulação entre frames
 const UNPREMULTIPLY := "shader_type canvas_item;
@@ -25,10 +26,19 @@ var _stage: Stage
 var _out: SubViewport
 var _world: PhysicsWorld
 var _pose := {}
+var _js_cb: JavaScriptObject # precisa ficar referenciado enquanto o JS puder chamar
 
 
 static func output_size(canvas: Vector2i, scale: float) -> Vector2i:
 	return Vector2i((Vector2(canvas) * scale).round()).max(Vector2i.ONE)
+
+
+## GIF e MP4 dependem de web/video.js.
+static func has_video() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	var win := JavaScriptBridge.get_interface("window")
+	return win != null and win.animadorVideo != null
 
 
 ## Colunas e linhas da folha, o mais quadrada possível. Vector2i.ZERO = não cabe.
@@ -54,7 +64,12 @@ func run(source: Stage, opts: Dictionary) -> Dictionary:
 	var size := output_size(_project.canvas, opts["scale"])
 	if size.x > Limits.MAX_IMAGE_DIM or size.y > Limits.MAX_IMAGE_DIM:
 		return {"error": "Tamanho grande demais"}
-	_build(source, size, opts["background"])
+	var bg: Color = opts["background"]
+	if opts["format"] == Format.MP4: # vídeo não tem transparência e exige medidas pares
+		size = (size - size % 2).max(Vector2i(16, 16))
+		if bg.a < 1.0:
+			bg = Color.WHITE
+	_build(source, size, bg)
 	# no modo econômico a tela só desenha quando algo muda, e a espera travaria
 	var saver := OS.low_processor_usage_mode
 	OS.low_processor_usage_mode = false
@@ -62,7 +77,8 @@ func run(source: Stage, opts: Dictionary) -> Dictionary:
 	match opts["format"]:
 		Format.CURRENT: res = await _current(int(source.frame))
 		Format.SHEET: res = await _sheet(size, opts["loop_sway"])
-		_: res = await _zip(opts["loop_sway"])
+		Format.ZIP: res = await _zip(opts["loop_sway"])
+		_: res = await _video(opts["format"] == Format.MP4, size, bg.a < 1.0, opts["loop_sway"])
 	OS.low_processor_usage_mode = saver
 	return {"error": "Exportação cancelada"} if cancelled else res
 
@@ -217,9 +233,56 @@ func _zip(loop_sway: bool) -> Dictionary:
 	return res
 
 
+func _video(mp4: bool, size: Vector2i, transparent: bool, loop_sway: bool) -> Dictionary:
+	if not has_video():
+		return {"error": "GIF e MP4 só na versão web"}
+	var err := _start(loop_sway)
+	if err != "":
+		return {"error": err}
+	var js: JavaScriptObject = JavaScriptBridge.get_interface("window").animadorVideo
+	var kind := "mp4" if mp4 else "gif"
+	var r: Array = await _js_wait(func(cb): js.start(kind, size.x, size.y, _clip.fps, _clip.length, transparent, cb))
+	err = str(r[0])
+	for f in _clip.length:
+		if err != "" or cancelled:
+			break
+		if f > 0:
+			_advance(f)
+		var img := await _render(f)
+		if img == null:
+			err = "Falha ao desenhar o frame %d" % f
+			break
+		js.frame(Marshalls.raw_to_base64(img.get_data()))
+		while int(js.pending()) > 3 and not cancelled: # não acumula frames na memória
+			await get_tree().process_frame
+		err = str(js.error())
+		progress.emit(f + 1, _clip.length)
+	if err != "" or cancelled:
+		js.cancel()
+		return {"error": err}
+	r = await _js_wait(func(cb): js.finish(cb))
+	if str(r[0]) != "":
+		js.cancel()
+		return {"error": str(r[0])}
+	return {"name": "%s.%s" % [_base_name(), kind], "js": true, "size": int(r[1])}
+
+
+## Chama `fn(callback)` e espera o JavaScript responder.
+func _js_wait(fn: Callable) -> Array:
+	var got := []
+	_js_cb = JavaScriptBridge.create_callback(func(args): got.append(args))
+	fn.call(_js_cb)
+	while got.is_empty():
+		await get_tree().process_frame
+	return got[0]
+
+
 # ---------- entrega ----------
 ## Entrega o arquivo ao usuário. Retorna a mensagem de resultado.
 static func deliver(res: Dictionary) -> String:
+	if res.has("js"): # o arquivo está no navegador
+		JavaScriptBridge.get_interface("window").animadorVideo.save(res["name"])
+		return "Baixado: %s" % res["name"]
 	if OS.has_feature("web"):
 		JavaScriptBridge.download_buffer(res["bytes"], res["name"], res["mime"])
 		return "Baixado: %s" % res["name"]

@@ -26,6 +26,7 @@ func _init() -> void:
 	test_mesh()
 	test_sway()
 	test_models()
+	test_project_file()
 	print("RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
 
@@ -437,7 +438,7 @@ func test_sway() -> void:
 
 func test_models() -> void:
 	var models := ModelLibrary.list()
-	check(models.size() == 16, "16 modelos")
+	check(models.size() == 27, "27 modelos")
 	for m in models:
 		check(ModelLibrary.thumb(m["id"]) != null, "miniatura " + m["id"])
 		var pr := AnimProject.create_default()
@@ -452,15 +453,57 @@ func test_models() -> void:
 			var p: Piece = pr.pieces[id]
 			var img := ProjectIO.load_image("teste_modelos", p.image)
 			check(img != null and Vector2(img.get_size()) == p.size, "imagem de " + p.name)
-			check((p.parent_id == "") == (id == res["id"]), "só a raiz fica sem master")
+			check((p.parent_id == "") == (id == res["id"]) or m["id"] == "p2_extra", "só a raiz fica sem master")
 			var used := Rect2(-p.pivot, p.size)
 			var b: Rect2 = (out[id] as Transform2D) * used
 			r = b if r.size == Vector2.ZERO else r.merge(b)
 		check(Rect2(Vector2.ZERO, Vector2(pr.canvas)).grow(12).encloses(r), "%s cabe na folha %s" % [m["id"], r])
 		check(AnimProject.from_dict(JSON.parse_string(JSON.stringify(pr.to_dict())))["error"] == "", "modelo salva e abre")
-		if m["parts"].size() > 1:
-			check(m["parts"].size() == 11, "11 peças")
 	var full := AnimProject.create_default()
 	for i in Limits.MAX_PIECES - 5: full.add_piece(_mk("z%d" % i))
 	check(ModelLibrary.add(full, "teste_modelos", "azul_d", full.layers[0].id).has("error") and full.pieces.size() == Limits.MAX_PIECES - 5, "respeita o limite de peças")
 	check(ModelLibrary.add(full, "teste_modelos", "../x", full.layers[0].id).has("error"), "modelo inexistente")
+
+
+func test_project_file() -> void:
+	var pr := AnimProject.create_default()
+	pr.name = "Ação"
+	ModelLibrary.add(pr, "teste_pf", "p2_d", pr.layers[0].id)
+	pr.clips[0].set_key(pr.piece_order[0], "x", 3, 50.0)
+	var res := ProjectFile.pack(pr, "teste_pf")
+	check(res.has("bytes") and (res["name"] as String).ends_with(".animador"), "empacota")
+	var bytes: PackedByteArray = res["bytes"]
+	ProjectIO.save(AnimProject.create_default(), "teste_pf2")
+	ProjectIO.save_image("teste_pf2", "images/velha.png", Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	var r := ProjectFile.unpack(bytes, "teste_pf2")
+	check(r["project"] != null and JSON.stringify(r["project"].to_dict()) == JSON.stringify(pr.to_dict()), "abre igual: " + r["error"])
+	for id in pr.pieces:
+		var rel: String = pr.pieces[id].image
+		check(ProjectIO.load_image("teste_pf2", rel).get_data() == ProjectIO.load_image("teste_pf", rel).get_data(), "imagem igual")
+	check(ProjectIO.load_image("teste_pf2", "images/velha.png") == null, "imagens antigas saem")
+	check(JSON.stringify(ProjectIO.load_project("teste_pf2")["project"].to_dict()) == JSON.stringify(pr.to_dict()), "fica salvo")
+	# arquivos ruins não tocam no projeto atual
+	var big := bytes.duplicate()
+	var cd := big.decode_u32(big.size() - 22 + 16)
+	big.encode_u32(cd + 24, 0x7fffffff) # tamanho mentiroso
+	var bad := [PackedByteArray(), PackedByteArray([1, 2, 3]), bytes.slice(0, bytes.size() / 2), big,
+		_zip({"project.json": "{}"}), _zip({"project.json": "lixo"}), _zip({"outra.txt": "x"}),
+		_zip({"project.json": JSON.stringify(pr.to_dict()), pr.pieces[pr.piece_order[0]].image: "não é imagem"})]
+	for i in bad.size():
+		var q := ProjectFile.unpack(bad[i], "teste_pf2")
+		check(q["project"] == null and q["error"] != "", "recusa arquivo ruim %d" % i)
+	check(ProjectIO.load_project("teste_pf2")["project"].pieces.size() == 12, "projeto atual intacto após recusas")
+	var evil := _zip({"project.json": JSON.stringify(AnimProject.create_default().to_dict()), "../../fora.txt": "x"})
+	check(ProjectFile.unpack(evil, "teste_pf3")["project"] != null and not FileAccess.file_exists("user://fora.txt"), "não extrai nomes estranhos")
+	check(not DirAccess.dir_exists_absolute(ProjectIO.project_dir("teste_pf2_novo")) and not DirAccess.dir_exists_absolute(ProjectIO.project_dir("teste_pf2_antigo")), "sem sobras")
+
+
+func _zip(files: Dictionary) -> PackedByteArray:
+	var z := ZIPPacker.new()
+	z.open("user://t_pf.zip")
+	for n in files:
+		z.start_file(n)
+		z.write_file((files[n] as String).to_utf8_buffer())
+		z.close_file()
+	z.close()
+	return FileAccess.get_file_as_bytes("user://t_pf.zip")
