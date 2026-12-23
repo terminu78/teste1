@@ -11,7 +11,7 @@
 | `scripts/core/limits.gd` | Limites e validadores (ids, nomes, caminhos, números finitos) |
 | `scripts/model/` | `AnimProject`, `Piece` (master via `parent_id`, pivô/âncora), `Layer` (grupo de colisão) |
 | `scripts/anim/` | `Track` (keyframes em arrays empacotados + busca binária), `AnimClip`, `Rig` (hierarquia master/slave), `OnionSkin` |
-| `scripts/io/` | `ProjectIO` (salvar atômico, importar imagem reencodada), `FrameExporter` (PNG seq., spritesheet) |
+| `scripts/io/` | `ProjectIO` (salvar atômico, importar imagem reencodada), `FrameExporter` (PNGs em .zip, folha de sprites, frame atual) |
 | `scripts/core/history.gd` | Desfazer/refazer por instantâneos (100 entradas / 64 MB), guarda imagens sobrescritas |
 | `scripts/anim/key_ops.gd`, `piece_ops.gd` | Edição de chaves, âncora e corte (sem UI, testadas) |
 | `scripts/physics/` | `PhysicsWorld` (corpos rígidos XPBD, 240 Hz), `PhysicsBaker` (grava em chaves), `PhysicsSettings` |
@@ -37,7 +37,7 @@
 2. **Peças** (importar imagem, editar âncora e cortar: feito): desfazer/refazer e linha do tempo (folha + curvas, mover/copiar/colar/apagar chaves, tipos de curva, inserir/remover frames): feito. Falta: copiar/colar peça, curvas Bézier.
 3. **(feito) Camadas e física**: painel de camadas; física por peça (presa/solta/firmeza), colisão por `collision_group`, prévia ao vivo e gravação em chaves. Limites: colisor é o retângulo da peça; escala animada não muda o colisor de peça com física. Falta: colisor pelo contorno da imagem, massa por peça.
 4. **Malha** (feito): grade por peça (`PieceMesh`), dureza por vértice, formas animadas (`DeformTrack`, prop `m`) e balanço das partes moles na reprodução (`SwaySim`).
-   O balanço é só visual: não vira chave e ainda não entra na exportação de frames nem em "Gravar física". Cortar uma peça cria a nova peça sem malha.
+   O balanço é só visual: não vira chave nem entra em "Gravar física", mas entra na exportação. Cortar uma peça cria a nova peça sem malha.
 5. **Esqueleto**: ossos 2D, IK, vincular malha aos ossos.
 6. **Pintura**: pincel, lápis, borracha, conta-gotas, preenchimento, recorte, copiar/colar, grade, modo pixel art (zoom inteiro, paleta, espelho).
 7. **Exportação**: GIF, MP4 (plugin), spritesheet+JSON, vários tamanhos.
@@ -47,3 +47,8 @@
 
 `models/models.json` descreve cada modelo (peças, master, âncora, posição, ordem) e `models/<id>/*.png` guarda as imagens.
 `ModelLibrary.add` copia as imagens para o projeto, então apagar ou atualizar um modelo do app não altera projetos salvos.
+
+## Exportação
+
+`FrameExporter` desenha num viewport próprio com o mesmo `Stage`, e a física e o balanço avançam em passos fixos: o resultado não depende da velocidade do aparelho.
+Um shader desfaz a pré-multiplicação do alfa (senão as bordas transparentes escurecem). O .zip é montado na pasta temporária, até `MAX_EXPORT_BYTES`, e apagado no fim.

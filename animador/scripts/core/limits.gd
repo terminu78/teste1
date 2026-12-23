@@ -18,6 +18,8 @@ const MAX_COLLISION_GROUP := 8
 const MAX_COORD := 100000.0
 const MAX_NAME := 64
 const MAX_EXPORT_SHEET_PIXELS := 8192 * 8192
+const MAX_EXPORT_SHEET_SIDE := 16384
+const MAX_EXPORT_BYTES := 256 * 1024 * 1024 # o navegador guarda o arquivo na memória
 const IMAGE_EXTENSIONS := ["png", "webp", "jpg", "jpeg"]
 
 

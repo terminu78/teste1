@@ -165,6 +165,12 @@ func step_frame() -> void:
 		_tick()
 
 
+## Avança a parte `i` de `n` de um frame; as n partes somam exatamente step_frame().
+func step_part(i: int, n: int) -> void:
+	for t in range(_per_frame * i / n, _per_frame * (i + 1) / n):
+		_tick()
+
+
 ## Escreve em `out` a Transform2D global de cada peça.
 func pose(out: Dictionary) -> void:
 	out.clear()

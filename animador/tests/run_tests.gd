@@ -105,11 +105,15 @@ func test_onion() -> void:
 
 
 func test_spritesheet() -> void:
-	var fr: Array[Image] = []
-	for i in 5:
-		fr.append(Image.create(8, 8, false, Image.FORMAT_RGBA8))
-	var s := FrameExporter.build_spritesheet(fr, 3)
-	check(s != null and s.get_width() == 24 and s.get_height() == 16, "spritesheet 3x2")
+	check(FrameExporter.sheet_grid(5, Vector2i(8, 8)) == Vector2i(3, 2), "folha 3x2")
+	check(FrameExporter.sheet_grid(1, Vector2i(1280, 720)) == Vector2i(1, 1), "folha de um frame")
+	check(FrameExporter.sheet_grid(3600, Vector2i(1280, 720)) == Vector2i.ZERO, "recusa folha gigante")
+	for n in range(1, 60):
+		var g := FrameExporter.sheet_grid(n, Vector2i(320, 180))
+		check(g.x * g.y >= n and g.x * (g.y - 1) < n, "cabem %d frames sem linha vazia" % n)
+	check(FrameExporter.free_path("user://", "nao_existe.zip") == "user://nao_existe.zip", "nome livre")
+	_tmp("dup.zip", PackedByteArray([1]))
+	check(FrameExporter.free_path("user://", "tmp_dup.zip") == "user://tmp_dup (2).zip", "não sobrescreve")
 
 
 func test_io() -> void:

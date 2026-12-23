@@ -116,6 +116,7 @@ func _build_bar(bar: Container) -> void:
 	redo_btn = _btn(bar, "Refazer", _redo)
 	_btn(bar, "Salvar", func(): status.text = "Salvo" if ProjectIO.save(project, PROJECT_DIR) == OK else "Erro ao salvar")
 	_btn(bar, "Importar", _open_picker)
+	_btn(bar, "Exportar", open_export)
 	_btn(bar, "Modelos", open_models)
 	_btn(bar, "+Peça", _add_piece)
 	_btn(bar, "Painel", func(): panel.visible = not panel.visible)
@@ -388,7 +389,7 @@ func _after_restore() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo or baker != null:
+	if k == null or not k.pressed or k.echo or baker != null or export_box != null:
 		return
 	if k.is_command_or_control_pressed():
 		match k.keycode:
@@ -458,6 +459,20 @@ func _reset_shape() -> void:
 		zero.resize(project.pieces[id].mesh.count())
 		stage.clip.set_key(id, "m", int(stage.frame), zero))
 	timeline.queue_redraw()
+
+
+# ---------- exportar ----------
+var export_box: ExportDialog
+
+
+func open_export() -> void:
+	if export_box != null or baker != null:
+		return
+	if playing:
+		_toggle_play()
+	export_box = ExportDialog.new(stage)
+	export_box.closed.connect(func(): export_box = null)
+	add_child(export_box)
 
 
 # ---------- modelos prontos ----------
@@ -599,7 +614,7 @@ func import_paths(paths: PackedStringArray) -> void:
 ## Cria uma peça por imagem válida (uma única entrada no histórico).
 ## items = [[nome, Callable(id) -> Dictionary], ...]
 func _import(items: Array) -> void:
-	if baker != null:
+	if baker != null or export_box != null:
 		return
 	history.begin(project, "Importar imagem")
 	var added := 0

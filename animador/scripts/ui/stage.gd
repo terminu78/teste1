@@ -28,6 +28,9 @@ var onion_on := true
 ## mostra esta pose e não aceita edição.
 var sim_pose := {}
 
+var _export := false       # desenha só as peças (exportação)
+var _background := Color(0.86, 0.87, 0.9)
+
 var _xf := {}
 var _order: Array[String] = []
 var _tex := {}  # rel -> Texture2D
@@ -51,6 +54,14 @@ func setup(p: AnimProject, c: AnimClip, dname: String) -> String:
 	return refresh_structure()
 
 
+## Palco de exportação: mesmas peças e texturas do editor, sem guias.
+func setup_export(source: Stage, background: Color) -> void:
+	_export = true
+	_background = background
+	_tex = source._tex
+	setup(source.project, source.clip, source.dir_name)
+
+
 func refresh_structure() -> String:
 	var err := rig.rebuild(project)
 	_order = project.draw_order()
@@ -70,8 +81,8 @@ func set_frame(f: float) -> void:
 func _draw() -> void:
 	if project == null:
 		return
-	draw_rect(Rect2(Vector2.ZERO, Vector2(project.canvas)), Color(0.86, 0.87, 0.9), true)
-	if not sim_pose.is_empty():
+	draw_rect(Rect2(Vector2.ZERO, Vector2(project.canvas)), _background, true)
+	if _export or not sim_pose.is_empty():
 		_xf = sim_pose.duplicate()
 		_draw_all(Color.WHITE)
 		return

@@ -6,6 +6,7 @@ Animação por peças estilo Flash, offline. Projeto Godot independente (esta pa
     godot --headless --path . --script res://tests/run_tests.gd   # testes de lógica
     godot --headless --path . --script res://tests/ui_smoke.gd    # toques simulados na interface
     godot --headless --path . --script res://tests/physics_tests.gd   # física e camadas
+    xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tests/export_tests.gd   # exportação (precisa de tela)
     # abrir project.godot no Godot e F5 para o editor
 
 Editor atual: toque numa peça para selecionar, arraste para mover (grava keyframe),
@@ -18,6 +19,9 @@ Física: selecione a peça, escolha presa ou solta, ligue a física e aperte Pla
 Modelos: abre os personagens prontos; os marcados "(peças)" vêm articulados.
 Aba Malha: Deformar puxa a imagem (grava chave no frame), Amolecer e Endurecer pintam
 a dureza. Laranja balança no Play, azul não deforma.
+
+Exportar: PNGs em .zip, folha de sprites ou o frame atual, com fundo transparente ou cor.
+Inclui a física ligada e o balanço das partes moles.
 
 Detalhes e roadmap: `docs/ARQUITETURA.md`.
 
