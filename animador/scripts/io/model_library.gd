@@ -29,6 +29,11 @@ static func bases() -> Array:
 	return _bases
 
 
+## Animações feitas para esta vista. De costas valem as de frente.
+static func animations(view: String) -> Array:
+	return list().filter(func(m): return m.has("keys") and ViewGuess.is_side(m["view"]) == ViewGuess.is_side(view))
+
+
 static func find(id: String) -> Dictionary:
 	for m in list():
 		if m["id"] == id:
@@ -75,6 +80,7 @@ static func add(project: AnimProject, dir_name: String, model_id: String, layer_
 		p.z = int((model.get("z", {}) as Dictionary).get(d["key"], d["z"]))
 		p.parent_id = ids.get(d["parent"], "")
 		if p.parent_id == "":
+			p.view = ViewGuess.valid(model.get("view"))
 			p.pos = cv * 0.5 + (p.pos - box.get_center()) * k
 			p.scl *= k
 		project.add_piece(p)

@@ -441,7 +441,7 @@ func test_sway() -> void:
 
 func test_models() -> void:
 	var models := ModelLibrary.list()
-	check(models.size() == 54, "54 modelos")
+	check(models.size() == 60, "60 modelos")
 	for m in models:
 		check(ModelLibrary.thumb(m["id"]) != null, "miniatura " + m["id"])
 		var pr := AnimProject.create_default()
@@ -460,7 +460,7 @@ func test_models() -> void:
 			var used := Rect2(-p.pivot, p.size)
 			var b: Rect2 = (out[id] as Transform2D) * used
 			r = b if r.size == Vector2.ZERO else r.merge(b)
-		check(Rect2(Vector2.ZERO, Vector2(pr.canvas)).grow(12).encloses(r) or m["id"] == "nica_arremesso", "%s cabe na folha %s" % [m["id"], r])
+		check(Rect2(Vector2.ZERO, Vector2(pr.canvas)).grow(12).encloses(r) or (m["id"] as String).ends_with("_arremesso"), "%s cabe na folha %s" % [m["id"], r])
 		check(AnimProject.from_dict(JSON.parse_string(JSON.stringify(pr.to_dict())))["error"] == "", "modelo salva e abre")
 	for l in Lessons.LIST:
 		var id: String = l["id"]

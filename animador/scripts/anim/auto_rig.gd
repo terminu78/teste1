@@ -510,6 +510,8 @@ static func _link(project: AnimProject, placed: Dictionary) -> void:
 		p.rot = l["r"]
 		p.scl = l["scl"]
 		_shift_keys(project, p, before[k][0], before[k][1])
+		if up == "" and project.base != null and project.base.view != "":
+			p.view = project.base.view
 
 
 ## As chaves acompanham o novo repouso; os giros ficam como estavam.

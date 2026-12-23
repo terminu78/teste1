@@ -30,7 +30,9 @@ forma e as juntas são editáveis. A partir dela o app importa e monta uma folha
 peças da cena ou cria 11 peças novas, já ligadas. A base nunca aparece na exportação.
 
 Animar personagem (aba Peças): aplica twerk, pulo, espacate, soco, queda ou arremesso em qualquer
-personagem ligada, com qualquer quantidade de peças, a partir do frame atual.
+personagem ligada, com qualquer quantidade de peças, a partir do frame atual. O app identifica se ela
+está de frente, de costas ou de lado (e para onde olha) e mostra as animações feitas para essa vista;
+a opção Vista corrige.
 
 Exportar: GIF, MP4 (os dois só na versão web), PNGs em .zip, folha de sprites ou o frame atual, com fundo transparente ou cor.
 Inclui a física ligada e o balanço das partes moles.

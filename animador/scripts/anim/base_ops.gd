@@ -19,6 +19,7 @@ static func from_image(src: Image) -> BaseShape:
 	b.polys = _biggest(polys)
 	b.color = _average(img)
 	b.joints = detect_joints(polys)
+	b.view = ViewGuess.from_shape(b.polys)
 	return b
 
 
@@ -48,6 +49,7 @@ static func from_pieces(project: AnimProject, dir_name: String) -> BaseShape:
 	b.polys = all
 	b.joints = detect_joints(all)
 	var parts := AutoRig.parts_of(project, project.piece_order)
+	b.view = ViewGuess.from_shape(all) if parts.is_empty() else ViewGuess.of_character(project, parts.values()[0])
 	var at := func(k): return (pose[parts[k]] as Transform2D).origin
 	var end := func(k):
 		var p: Piece = project.pieces[parts[k]]

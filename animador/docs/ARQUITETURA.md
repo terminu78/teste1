@@ -81,6 +81,12 @@ Regra do projeto: peças, sprites e modelos novos ficam dentro da silhueta base.
 - O campo de distância (`Field`) é uma grade aproximada, usada na busca. Os testes medem a distância exata até o contorno.
 - Silhuetas prontas: `models/bases.json`.
 
+## Vista: frente, costas ou lado
+
+- `ViewGuess` identifica pela posição das coxas (`from_pieces`) ou só pelo contorno (`from_shape`: vão entre as pernas e semelhança com o espelho). Contorno não distingue frente de costas e só serve para personagem em pé.
+- A escolha da pessoa fica em `Piece.view` (na raiz) e `BaseShape.view`. Os modelos trazem `"view"` no `models.json`: todo modelo novo deve ter.
+- Cada animação pronta tem a sua vista: `nica_*` (frente e costas) e `lado_*` (perfil, feitas olhando para a direita e espelhadas por `AnimApply.Guide`).
+
 ## Animações prontas em outras personagens
 
-`AnimApply` converte a animação da Nica chave por chave: tronco e cabeça giram o mesmo tanto, braços copiam a direção, pés vão ao ponto equivalente por cinemática inversa e o corpo é ajustado ao chão. Peças fora do corpo seguem o master. Não há cópias das animações por personagem: um modelo novo já funciona com todas. Se o movimento sair da folha, a personagem diminui.
+`AnimApply` converte a animação original chave por chave: tronco e cabeça giram o mesmo tanto, braços copiam a direção, pés vão ao ponto equivalente por cinemática inversa e o corpo é ajustado ao chão. Peças fora do corpo seguem o master. Não há cópias das animações por personagem: um modelo novo já funciona com todas. Se o movimento sair da folha, a personagem diminui.

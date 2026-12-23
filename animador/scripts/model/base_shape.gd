@@ -55,6 +55,7 @@ var polys: Array[PackedVector2Array] = []
 var joints := {}
 var color := Color(0.38, 0.38, 0.38)
 var visible := true
+var view := "" # ViewGuess; "" = não identificada
 
 
 func joint(n: String) -> Vector2:
@@ -93,7 +94,7 @@ func to_dict() -> Dictionary:
 	var js := {}
 	for n in JOINTS:
 		js[n] = [snappedf(joints[n].x, 0.01), snappedf(joints[n].y, 0.01)]
-	return {"polys": ps, "joints": js, "color": color.to_html(false), "visible": visible}
+	return {"polys": ps, "joints": js, "color": color.to_html(false), "visible": visible, "view": view}
 
 
 ## null se algo não for válido (o dado pode vir de um arquivo de outra pessoa).
@@ -126,4 +127,5 @@ static func from_dict(d: Variant) -> BaseShape:
 	b.color = Color.from_string(c, b.color) if c is String else b.color
 	b.color.a = 1.0
 	b.visible = d.get("visible", true) == true
+	b.view = ViewGuess.valid(d.get("view"))
 	return b

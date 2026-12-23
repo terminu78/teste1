@@ -1,11 +1,13 @@
 class_name AnimApply
 extends RefCounted
-## Aplica uma animação pronta (feita com a Nica) a qualquer personagem ligada,
+## Aplica uma animação pronta a qualquer personagem ligada da mesma vista,
 ## com qualquer quantidade de peças. A cada chave da original:
 ##  tronco e cabeça giram o mesmo tanto;
 ##  braços apontam para a mesma direção;
 ##  pés vão para o ponto equivalente e as pernas dobram para alcançar;
 ##  o corpo sobe ou desce até tocar o chão quando a original toca.
+## As de frente foram feitas com a Nica; as de lado, com a personagem de perfil,
+## e são espelhadas para quem olha para a esquerda.
 ## Peças que não são parte do corpo (cabelo, saia, rabo) acompanham o master.
 
 const SAME := 0.35   # rad: diferença de pose que é estilo da personagem e fica como está
@@ -40,7 +42,26 @@ class Body:
 		return (pose[parts[k]] as Transform2D) * (tip[k] as Vector2)
 
 
-static var _nica: Body
+## A animação original vista pela personagem que vai recebê-la.
+class Guide:
+	var body: Body
+	var clip := AnimClip.new()
+	var flip := 1.0    # -1 = espelhada
+	var swap := false  # o membro mais próximo da câmera é o do outro lado
+	var side := false  # de perfil: os dois joelhos dobram para a frente
+
+	func part(k: String) -> String:
+		return k if not swap else k[0] + ("d" if k[1] == "e" else "e")
+
+	func to(v: Vector2) -> Vector2:
+		return Vector2(v.x * flip, v.y)
+
+	func spin(k: String, f: int) -> float:
+		var t := clip.track(k, "r")
+		return 0.0 if t == null else (t.sample(f, 0.0) - (body.project.pieces[k] as Piece).rot) * flip
+
+
+static var _sources := {}
 
 
 ## Aplica a partir do frame `from`. Retorna {"start", "length", "parts"} ou {"error"}.
@@ -58,7 +79,13 @@ static func apply(project: AnimProject, clip: AnimClip, dir_name: String, piece_
 	for id in moved:
 		if project.is_piece_locked(id):
 			return {"error": "Há peças em camada travada"}
-	var src := _source()
+	var src := _source(model["base"])
+	var view := ViewGuess.of_character(project, piece_id)
+	var g := Guide.new()
+	g.body = src
+	g.side = ViewGuess.is_side(model["view"])
+	g.flip = -1.0 if g.side and view == "lado_e" else 1.0
+	g.swap = g.side and _depth(body, "bd", "cd") > _depth(body, "be", "ce")
 	var n := int(model["length"])
 	var fresh: bool = ids.all(func(id): return clip.key_frames(id).is_empty())
 	if fresh:
@@ -72,7 +99,7 @@ static func apply(project: AnimProject, clip: AnimClip, dir_name: String, piece_
 		return {"error": "Não cabe: o limite é de %d frames" % Limits.MAX_FRAMES}
 	clip.length = maxi(clip.length, from + size)
 	_clear(project, clip, moved, body.root, from, size)
-	var orig := AnimClip.new()
+	var orig := g.clip
 	orig.length = n
 	var frames := {}
 	for key in model["keys"]:
@@ -97,8 +124,8 @@ static func apply(project: AnimProject, clip: AnimClip, dir_name: String, piece_
 		if used.has(to): # FPS baixo: duas chaves no mesmo frame, vale a primeira
 			continue
 		used[to] = true
-		_pose(src, orig, f, body, clip, to, frames[f], last)
-	if model.has("z"):
+		_pose(g, f, body, clip, to, frames[f], last)
+	if model.has("z") and view != "costas":
 		_arms_in_front(body)
 	var kept := _fit(body, clip) if fresh else 1.0
 	return {"start": from, "length": size, "parts": moved.size(), "scale": kept}
@@ -168,10 +195,10 @@ static func family(project: AnimProject, id: String) -> Array:
 
 
 # ---------- medir ----------
-static func _source() -> Body:
-	if _nica == null:
+static func _source(id: String) -> Body:
+	if not _sources.has(id):
 		var pr := AnimProject.create_default()
-		for d in ModelLibrary.find("masc_d")["parts"]:
+		for d in ModelLibrary.find(id)["parts"]:
 			var p := Piece.new()
 			p.id = d["key"]
 			p.slot = d["key"]
@@ -181,8 +208,16 @@ static func _source() -> Body:
 			p.rot = d["rot"]
 			p.scl = Vector2(d["scl"][0], d["scl"][1])
 			pr.add_piece(p)
-		_nica = _measure(pr, pr.piece_order, func(p: Piece): return (load("%s/masc_d/%s.png" % [ModelLibrary.ROOT, p.id]) as Texture2D).get_image())
-	return _nica
+		_sources[id] = _measure(pr, pr.piece_order, func(p: Piece): return (load("%s/%s/%s.png" % [ModelLibrary.ROOT, id, p.id]) as Texture2D).get_image())
+	return _sources[id]
+
+
+## Ordem de desenho do braço ou, sem ele, da perna.
+static func _depth(b: Body, arm: String, leg: String) -> float:
+	for k in [arm, leg]:
+		if b.parts.has(k):
+			return (b.project.pieces[b.parts[k]] as Piece).z
+	return 0.0
 
 
 static func _measure(project: AnimProject, ids: Array, image: Callable) -> Body:
@@ -247,13 +282,15 @@ static func _drop_short(b: Body) -> void:
 
 
 # ---------- pose de uma chave ----------
-static func _pose(src: Body, orig: AnimClip, f: int, b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary) -> void:
+static func _pose(g: Guide, f: int, b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary) -> void:
+	var src := g.body
+	var orig := g.clip
 	var a := {}
 	src.rig.solve(src.project, orig, f, a)
 	var size := _scale(src, b)
 	var root: Piece = b.project.pieces[b.root]
 	var hips: Transform2D = a["quadril"]
-	var move: Vector2 = (hips.origin - (src.rest["quadril"] as Transform2D).origin) * size
+	var move := g.to(hips.origin - (src.rest["quadril"] as Transform2D).origin) * size
 	clip.set_key(b.root, "x", to, root.pos.x + move.x, mode)
 	clip.set_key(b.root, "y", to, root.pos.y + move.y, mode)
 	for q in [["sx", root.scl.x], ["sy", root.scl.y]]:
@@ -261,9 +298,9 @@ static func _pose(src: Body, orig: AnimClip, f: int, b: Body, clip: AnimClip, to
 			clip.set_key(b.root, q[0], to, q[1] * orig.track("quadril", q[0]).sample(f, 1.0) / (src.project.pieces["quadril"] as Piece).scl[0 if q[0] == "sx" else 1], mode)
 	var pose := {}
 	# corpo: o mesmo giro da original
-	var hip := _spin(src, orig, "quadril", f)
-	var chest := hip + _spin(src, orig, "tronco", f)
-	var head := chest + _spin(src, orig, "cabeca", f)
+	var hip := g.spin("quadril", f)
+	var chest := hip + g.spin("tronco", f)
+	var head := chest + g.spin("cabeca", f)
 	var turn := {"corpo": (hip + chest) * 0.5, "quadril": hip, "tronco": chest, "cabeca": head}
 	if not b.parts.has("quadril") or not b.parts.has("tronco"):
 		turn["quadril"] = turn["corpo"]
@@ -279,33 +316,34 @@ static func _pose(src: Body, orig: AnimClip, f: int, b: Body, clip: AnimClip, to
 				done[id] = turn[k]
 	# braços: a mesma direção
 	for q in [["be", "ae"], ["bd", "ad"]]:
-		var sh := src.at(a, q[0])
-		var el := src.at(a, q[1])
-		var hand := src.end(a, q[0], q[1])
-		var sh0 := src.at(src.rest, q[0])
-		var el0 := src.at(src.rest, q[1])
-		var hand0 := src.end(src.rest, q[0], q[1])
+		var u := g.part(q[0])
+		var d := g.part(q[1])
+		var up0 := g.to(src.at(src.rest, d) - src.at(src.rest, u))
+		var up1 := g.to(src.at(a, d) - src.at(a, u))
+		var low0 := g.to(src.end(src.rest, u, d) - src.at(src.rest, d))
+		var low1 := g.to(src.end(a, u, d) - src.at(a, d))
 		if b.parts.has(q[0]) and b.parts.has(q[1]):
 			var mid := b.at(b.rest, q[1])
-			_aim(b, clip, to, mode, last, q[0], mid - b.at(b.rest, q[0]), el0 - sh0, el - sh)
-			_aim(b, clip, to, mode, last, q[1], b.end(b.rest, q[0], q[1]) - mid, hand0 - el0, hand - el)
+			_aim(b, clip, to, mode, last, q[0], mid - b.at(b.rest, q[0]), up0, up1, g.spin(u, f))
+			_aim(b, clip, to, mode, last, q[1], b.end(b.rest, q[0], q[1]) - mid, low0, low1, g.spin(d, f))
 		else:
 			for k in q:
 				if b.parts.has(k):
-					_aim(b, clip, to, mode, last, k, b.end(b.rest, k, k) - b.at(b.rest, k), hand0 - sh0, hand - sh)
+					_aim(b, clip, to, mode, last, k, b.end(b.rest, k, k) - b.at(b.rest, k), up0 + low0, up1 + low1, g.spin(u, f))
 	# pernas: o pé no ponto equivalente
 	for q in [["ce", "pe"], ["cd", "pd"]]:
-		var foot0 := src.end(src.rest, q[0], q[1])
-		var foot := src.end(a, q[0], q[1])
+		var u := g.part(q[0])
+		var d := g.part(q[1])
+		var leg0 := g.to(src.end(src.rest, u, d) - src.at(src.rest, u))
+		var leg1 := g.to(src.end(a, u, d) - src.at(a, u))
 		if b.parts.has(q[0]) and b.parts.has(q[1]):
-			var knee := src.at(a, q[1])
-			var top := src.at(a, q[0])
-			var bend := (foot - top).normalized().cross((knee - top).normalized())
-			_reach(b, clip, to, mode, last, q, b.end(b.rest, q[0], q[1]) + (foot - foot0) * size, bend)
+			var foot := g.to(src.end(a, u, d) - src.end(src.rest, u, d)) * size
+			var bend := leg1.normalized().cross(g.to(src.at(a, d) - src.at(a, u)).normalized())
+			_reach(b, clip, to, mode, last, q, b.end(b.rest, q[0], q[1]) + foot, bend, -g.flip if g.side else 0.0, g.spin(u, f), g.spin(d, f))
 		else:
 			for k in q:
 				if b.parts.has(k):
-					_aim(b, clip, to, mode, last, k, b.end(b.rest, k, k) - b.at(b.rest, k), foot0 - src.at(src.rest, q[0]), foot - src.at(a, q[0]))
+					_aim(b, clip, to, mode, last, k, b.end(b.rest, k, k) - b.at(b.rest, k), leg0, leg1, g.spin(u, f))
 	# chão: se a original toca, esta também toca
 	var gap := src.lowest(a) - src.low # negativo = no ar
 	b.rig.solve(b.project, clip, to, pose)
@@ -324,11 +362,6 @@ static func _scale(src: Body, b: Body) -> float:
 			sum += b.at(b.rest, k).distance_to(b.end(b.rest, q[0], q[1])) / src.at(src.rest, q[0]).distance_to(src.end(src.rest, q[0], q[1]))
 			n += 1
 	return sum / n if n > 0 else (b.low - b.high) / maxf(src.low - src.high, 1.0)
-
-
-static func _spin(src: Body, orig: AnimClip, k: String, f: int) -> float:
-	var t := orig.track(k, "r")
-	return 0.0 if t == null else t.sample(f, 0.0) - (src.project.pieces[k] as Piece).rot
 
 
 static func _rest_rot(b: Body, id: String) -> float:
@@ -354,7 +387,7 @@ static func _mirror(b: Body, id: String) -> float:
 
 
 ## Vira a peça para que o osso dela, `bone` no repouso, siga a original, que foi de `from` para `now`.
-static func _aim(b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary, k: String, bone: Vector2, from: Vector2, now: Vector2) -> void:
+static func _aim(b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary, k: String, bone: Vector2, from: Vector2, now: Vector2, like: float) -> void:
 	var id: String = b.parts[k]
 	var want := now.angle()
 	if absf(bone.angle_to(from)) < SAME:
@@ -363,19 +396,23 @@ static func _aim(b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary, 
 	b.rig.solve(b.project, clip, to, pose)
 	var a := (_master(b, id, b.rest).affine_inverse().basis_xform(bone)).angle()
 	var c := (_master(b, id, pose).affine_inverse().basis_xform(Vector2.from_angle(want))).angle()
-	_turn(b, clip, to, mode, last, id, c - a)
+	_turn(b, clip, to, mode, last, id, c - a, like)
 
 
-## Grava o giro pelo caminho mais curto a partir da chave anterior.
-static func _turn(b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary, id: String, by: float) -> void:
-	var before: float = last.get(id, 0.0)
-	by = before + wrapf(by - before, -PI, PI)
+## Grava o giro no mesmo sentido da original: `like` é o giro dela nesta chave.
+## Só pelo caminho mais curto, um braço que gira quase meia-volta poderia passar por trás.
+static func _turn(b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary, id: String, by: float, like: float) -> void:
+	var near: float = last.get(id, 0.0)
+	if last.has(id):
+		near += (like - last[id + "~"]) * _mirror(b, id)
+	by = near + wrapf(by - near, -PI, PI)
 	last[id] = by
+	last[id + "~"] = like
 	clip.set_key(id, "r", to, _rest_rot(b, id) + by, mode)
 
 
 ## Coxa e perna dobram para a ponta do pé chegar em `foot` (na folha).
-static func _reach(b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary, q: Array, foot: Vector2, bend: float) -> void:
+static func _reach(b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary, q: Array, foot: Vector2, bend: float, usual: float, like1: float, like2: float) -> void:
 	var up: String = b.parts[q[0]]
 	var down: String = b.parts[q[1]]
 	var pose := {}
@@ -390,15 +427,16 @@ static func _reach(b: Body, clip: AnimClip, to: int, mode: int, last: Dictionary
 	var l2 := maxf(knee.distance_to(end), 0.01)
 	var far := clampf(d.length(), absf(l1 - l2) + 0.01, (l1 + l2) * 0.9995)
 	var open := acos(clampf((l1 * l1 + far * far - l2 * l2) / (2.0 * l1 * far), -1.0, 1.0))
-	var side := signf(bend) * (-1.0 if m.determinant() < 0.0 else 1.0)
+	var mirror := -1.0 if m.determinant() < 0.0 else 1.0
+	var side := signf(bend) * mirror
 	if absf(bend) < 0.02: # quase reta: o joelho continua do lado em que estava
-		side = last.get(up + "/", signf((end - hip).cross(knee - hip)))
+		side = last.get(up + "/", usual * mirror if usual != 0.0 else signf((end - hip).cross(knee - hip)))
 	last[up + "/"] = side
 	var a1 := d.angle() + open * side
 	var e := d.normalized() * far - Vector2.from_angle(a1) * l1
 	var t1 := a1 - (knee - hip).angle()
-	_turn(b, clip, to, mode, last, up, t1)
-	_turn(b, clip, to, mode, last, down, e.angle() - (end - knee).angle() - t1)
+	_turn(b, clip, to, mode, last, up, t1, like1)
+	_turn(b, clip, to, mode, last, down, e.angle() - (end - knee).angle() - t1, like2)
 
 
 # ---------- chaves e ordem ----------

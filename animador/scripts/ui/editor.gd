@@ -675,7 +675,7 @@ func _piece_command(cmd: String) -> void:
 		"delete": _delete_piece()
 
 
-## Animações da Nica em qualquer personagem ligada, com qualquer número de peças.
+## Animações prontas para a vista da personagem, com qualquer número de peças.
 func _choose_animation() -> void:
 	if _busy():
 		return
@@ -685,17 +685,28 @@ func _choose_animation() -> void:
 	if id == "":
 		_menu("Adicione uma personagem primeiro: Modelos, ou a aba Base.", [["Abrir Modelos", func(): _close_menu(); open_models()], ["Fechar", _close_menu]])
 		return
+	var view := ViewGuess.of_character(project, id)
 	var items := []
-	for m in ModelLibrary.list():
-		if m.has("keys"):
-			var anim: String = m["id"]
-			var n: String = (m["name"] as String).trim_prefix("Nica: ").trim_suffix(" (animação)")
-			items.append([n.left(1).to_upper() + n.substr(1), func(): _close_menu(); apply_animation(id, anim)])
+	for m in ModelLibrary.animations(view):
+		var anim: String = m["id"]
+		var n: String = (m["name"] as String).get_slice(": ", 1).trim_suffix(" (animação)")
+		items.append([n.left(1).to_upper() + n.substr(1), func(): _close_menu(); apply_animation(id, anim)])
+	items.append(["Mudar vista", _choose_view.bind(id)])
 	items.append(["Fechar", _close_menu])
 	var start := "Começa no frame %d e substitui os movimentos do corpo nesse trecho." % int(stage.frame)
 	if AnimApply.family(project, id).all(func(k): return stage.clip.key_frames(k).is_empty()):
 		start = "Começa no frame 0."
-	_menu("Animar a personagem de \"%s\". %s" % [project.pieces[id].name, start], items)
+	_menu("Identifiquei: personagem %s. Estas são as animações para essa vista. %s" % [ViewGuess.NAMES[view], start], items)
+
+
+func _choose_view(id: String) -> void:
+	var items := []
+	for v in ViewGuess.SHORT:
+		items.append([ViewGuess.SHORT[v], func():
+			_edit("Vista da personagem", func(): (project.pieces[AnimApply.family(project, id)[0]] as Piece).view = v)
+			_sync_panel()
+			_choose_animation()])
+	_menu("Como a personagem está desenhada?", items)
 
 
 func apply_animation(id: String, anim: String) -> void:
@@ -927,6 +938,8 @@ func open_models() -> void:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.add_child(box)
 	_btn(box, "Fechar", close_models)
+	var filter := HBoxContainer.new()
+	box.add_child(filter)
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -935,9 +948,17 @@ func open_models() -> void:
 	grid.columns = maxi(2, int(size.x / 230.0))
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(grid)
+	var cards := []
+	for f in [["Todas", ""], ["Frente", "frente"], ["Lado", "lado"], ["Costas", "costas"]]:
+		var want: String = f[1]
+		_btn(filter, f[0], func():
+			for c in cards:
+				(c[0] as Button).visible = want == "" or (c[1] as String).begins_with(want)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for m in ModelLibrary.list():
 		var id: String = m["id"]
-		var b := _btn(grid, m["name"], func(): add_model(id))
+		var view: String = m.get("view", "")
+		var b := _btn(grid, m["name"] + ("\n" + ViewGuess.SHORT[view] if view != "" else ""), func(): add_model(id))
+		cards.append([b, view])
 		b.icon = ModelLibrary.thumb(id)
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1033,7 +1054,7 @@ func _set_base(b: BaseShape) -> void:
 	_edit("Base", func(): project.base = b)
 	stage.queue_redraw()
 	_sync_panel()
-	_base_message("Base pronta. Confira as juntas em Mover juntas.")
+	_base_message("Base pronta. Identifiquei: personagem %s. Se não for, mude em Vista. Confira as juntas em Mover juntas." % ViewGuess.NAMES.get(b.view, "em vista desconhecida"))
 
 
 func _base_message(t: String) -> void:

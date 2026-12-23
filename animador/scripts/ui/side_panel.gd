@@ -153,6 +153,7 @@ func _build_pieces() -> void:
 	attrs.add_child(_piece_name)
 	_piece_layer = _option(attrs, "Camada", func(v): _change("Mudar de camada", func(): project.set_piece_layer(piece_id, v)))
 	_piece_parent = _option(attrs, "Presa a", func(v): _change("Mudar master", func(): PieceOps.reparent(project, piece_id, v, stage.frame)))
+	_piece_view = _option(attrs, "Vista", func(v): _change("Vista da personagem", func(): _root().view = v))
 	_piece_kind = _option(attrs, "Física", set_piece_kind)
 	_slider(attrs, "opacity", "Opacidade", 0, 1, 0.05)
 	_opacity_key = _button(attrs, "", func(): _change("Chave de opacidade", func():
@@ -232,6 +233,8 @@ func _refresh_pieces() -> void:
 		if id != piece_id and not _is_under(id, piece_id):
 			parents.append([(project.pieces[id] as Piece).name, id])
 	_fill(_piece_parent, parents, p.parent_id)
+	var auto := ViewGuess.from_pieces(project, piece_id)
+	_fill(_piece_view, [["Automática: " + ViewGuess.SHORT[auto].to_lower(), ""]] + _views(), _root().view)
 	_fill(_piece_kind, [["Sem física", 0], ["Balança, presa", 1], ["Cai, solta", 2]], _kind_of(p))
 	var locked := project.is_piece_locked(piece_id)
 	_piece_parent.disabled = locked
@@ -291,6 +294,8 @@ var _base_tools := {}
 var _base_need: Array[Button] = [] # só funcionam com uma base
 var _base_show: CheckBox
 var _base_make: Button
+var _base_view: OptionButton
+var _piece_view: OptionButton
 var _slot: OptionButton
 
 
@@ -321,6 +326,7 @@ func _build_base() -> void:
 		if not _loading and project.base != null:
 			_change("Mostrar base", func(): project.base.visible = on))
 	box.add_child(_base_show)
+	_base_view = _option(box, "Vista", func(v): _change("Vista da base", func(): _set_base_view(v)))
 	_label(box, "Editar a base")
 	grid = GridContainer.new()
 	grid.columns = 2
@@ -360,6 +366,8 @@ func _refresh_base() -> void:
 	for id in project.pieces:
 		if (project.pieces[id] as Piece).auto:
 			_base_make.text = "Atualizar as peças da base"
+	_base_view.disabled = b == null
+	_fill(_base_view, ([["Não identificada", ""]] if b == null or b.view == "" else []) + _views(), b.view if b != null else "")
 	var p: Piece = project.pieces.get(piece_id)
 	_slot.disabled = p == null
 	var items := []
@@ -369,6 +377,23 @@ func _refresh_base() -> void:
 		for k in BaseShape.all_parts():
 			items.append([BaseShape.part(k)[0], k])
 	_fill(_slot, items, p.slot if p != null else "")
+
+
+static func _views() -> Array:
+	return ViewGuess.SHORT.keys().map(func(v): return [ViewGuess.SHORT[v], v])
+
+
+func _root() -> Piece:
+	return project.pieces[AnimApply.family(project, piece_id)[0]]
+
+
+## A personagem montada nesta base muda junto.
+func _set_base_view(v: String) -> void:
+	project.base.view = v
+	for id in project.pieces:
+		var p: Piece = project.pieces[id]
+		if p.parent_id == "" and p.slot != "":
+			p.view = v
 
 
 func show_base_tool(tool: String) -> void:

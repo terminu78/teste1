@@ -21,6 +21,7 @@ func _add(id: String) -> AnimProject:
 func _init() -> void:
 	test_same_as_original()
 	test_everyone()
+	test_views()
 	test_middle()
 	test_base_follows()
 	test_bad()
@@ -58,10 +59,11 @@ func test_same_as_original() -> void:
 func test_everyone() -> void:
 	var t := 0
 	for id in CHARS:
+		var view: String = ModelLibrary.find(id)["view"]
 		var base := JSON.stringify(_add(id).to_dict())
-		for m in ModelLibrary.list():
-			if not m.has("keys"):
-				continue
+		var list := ModelLibrary.animations(view)
+		check(list.size() == 6, "seis animações para " + id)
+		for m in list:
 			var pr: AnimProject = AnimProject.from_dict(JSON.parse_string(base))["project"]
 			var dir: String = "teste_anim_" + id
 			var c := pr.clips[0]
@@ -88,11 +90,77 @@ func test_everyone() -> void:
 				for pid in body.hull:
 					for v in (pose[pid] as Transform2D) * (body.hull[pid] as PackedVector2Array):
 						high = minf(high, v.y)
-			if m["id"] != "nica_arremesso":
+			if not (m["id"] as String).ends_with("_arremesso"):
 				check(high > -8.0 and low < pr.canvas.y + 8.0, "%s cabe na altura (%.0f a %.0f)" % [name, high, low])
 				check(low > pr.canvas.y * 0.5, name + ": toca o chão")
 			check(AnimProject.from_dict(JSON.parse_string(JSON.stringify(pr.to_dict())))["error"] == "", name + ": salva e abre")
 	print("  aplicar: até %d ms" % t)
+
+
+func _flip(pr: AnimProject, dir: String) -> void:
+	for id in pr.pieces:
+		var p: Piece = pr.pieces[id]
+		var im := ProjectIO.load_image("teste_anim_forte_d", p.image)
+		im.flip_x()
+		ProjectIO.save_image(dir, p.image, im)
+		p.pivot.x = p.size.x - p.pivot.x
+		p.rot = -p.rot
+		p.pos.x = pr.canvas.x - p.pos.x if p.parent_id == "" else -p.pos.x
+		p.view = ""
+
+
+func test_views() -> void:
+	# pelas peças: todas as prontas
+	for id in CHARS:
+		var pr := _add(id)
+		var want: String = ModelLibrary.find(id)["view"]
+		check(pr.pieces[pr.piece_order[0]].view == want, "modelo %s já vem com a vista" % id)
+		check(ViewGuess.from_pieces(pr, pr.piece_order[-1]) == ("frente" if want == "costas" else want), "vista pelas peças: " + id)
+	# pelo contorno, nos dois sentidos
+	for q in [["masc_frente", "frente"], ["fem_t", "frente"], ["sil_t", "frente"], ["bracos", "frente"], ["masc_lado", "lado_d"], ["masc_lado2", "lado_d"], ["preta_lado", "lado_d"], ["azul_lado", "lado_d"]]:
+		var img := (load("res://models/%s/%s.png" % [q[0], ModelLibrary.find(q[0])["parts"][0]["key"]]) as Texture2D).get_image()
+		if img.is_compressed():
+			img.decompress()
+		var b := BaseOps.from_image(img)
+		check(b.view == q[1], "vista pelo contorno: %s = %s" % [q[0], b.view])
+		img.flip_x()
+		check(BaseOps.from_image(img).view == ("lado_e" if q[1] == "lado_d" else q[1]), "contorno espelhado: " + q[0])
+		check(BaseShape.from_dict(JSON.parse_string(JSON.stringify(b.to_dict()))).view == q[1], "a base guarda a vista")
+	# quem olha para a esquerda recebe a animação espelhada
+	var a := _add("forte_d")
+	var c := _add("forte_d")
+	_flip(c, "teste_anim_flip")
+	check(ViewGuess.of_character(c, c.piece_order[0]) == "lado_e", "identifica quem olha para a esquerda")
+	AnimApply.apply(a, a.clips[0], "teste_anim_forte_d", a.piece_order[0], "lado_soco", 0)
+	AnimApply.apply(c, c.clips[0], "teste_anim_flip", c.piece_order[0], "lado_soco", 0)
+	var rig := Rig.new()
+	rig.rebuild(a)
+	var pa := {}
+	var pc := {}
+	var worst := 0.0
+	for f in range(0, 36, 3):
+		rig.solve(a, a.clips[0], f, pa)
+		rig.solve(c, c.clips[0], f, pc)
+		for i in a.piece_order.size():
+			var v: Vector2 = (pa[a.piece_order[i]] as Transform2D).origin
+			var w: Vector2 = (pc[c.piece_order[i]] as Transform2D).origin
+			worst = maxf(worst, Vector2(a.canvas.x - v.x, v.y).distance_to(w))
+	print("  espelhada: diferença máxima %.1f" % worst)
+	check(worst < 12.0, "animação espelhada")
+	# de lado, os dois joelhos dobram para a frente
+	var pr := _add("preta_lado_d")
+	AnimApply.apply(pr, pr.clips[0], "teste_anim_preta_lado_d", pr.piece_order[0], "lado_twerk", 0)
+	var by := AutoRig.parts_of(pr, pr.piece_order)
+	rig.rebuild(pr)
+	rig.solve(pr, pr.clips[0], 0, pa)
+	for q in [["ce", "pe"], ["cd", "pd"]]:
+		check((pa[by[q[1]]] as Transform2D).origin.x > (pa[by[q[0]]] as Transform2D).origin.x + 20.0, "joelho para a frente: " + q[0])
+	# a escolha da pessoa vale mais, é salva, e valor estranho é ignorado
+	pr.pieces[pr.piece_order[0]].view = "frente"
+	var d := pr.to_dict()
+	check(ViewGuess.of_character(AnimProject.from_dict(JSON.parse_string(JSON.stringify(d)))["project"], pr.piece_order[3]) == "frente", "vista escolhida é salva")
+	d["pieces"][0]["view"] = "../x"
+	check(ViewGuess.of_character(AnimProject.from_dict(JSON.parse_string(JSON.stringify(d)))["project"], pr.piece_order[3]) == "lado_d", "vista inválida volta à automática")
 
 
 ## Emendar: o que vem antes e depois do trecho não muda.
