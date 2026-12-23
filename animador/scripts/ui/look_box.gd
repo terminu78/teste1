@@ -3,18 +3,23 @@ extends PanelContainer
 ## Escolha do cenário e da pixelização, com o palco à vista.
 
 signal scene_chosen(id: String)
+signal photo_requested                # escolher a imagem de fundo no aparelho
 signal pixel_changed(block: int, done: bool) # done = soltou o controle
 signal closed
 
 var slider: HSlider
+var upload: Button
 var cards := {}
+var pics := {}
 var _project: AnimProject
+var _stage: Stage
 var _label: Label
 var _sliding := false
 
 
-func _init(project: AnimProject) -> void:
+func _init(project: AnimProject, stage: Stage) -> void:
 	_project = project
+	_stage = stage
 
 
 func _ready() -> void:
@@ -46,11 +51,17 @@ func _ready() -> void:
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_constant_override("outline_size", 6)
-		b.pressed.connect(func(): scene_chosen.emit(id))
+		b.pressed.connect(func():
+			if id == Backdrop.PHOTO and _project.photo == "":
+				refresh() # ainda não há imagem: continua no cenário atual
+				photo_requested.emit()
+			else:
+				scene_chosen.emit(id))
 		var pic := Backdrop.new(id)
 		pic.position = Vector2(8, 6)
 		pic.size = Vector2(160, 90)
 		b.add_child(pic)
+		pics[id] = pic
 		row.add_child(b)
 		# o nome fica embaixo da miniatura
 		for s in ["normal", "hover", "pressed", "hover_pressed"]:
@@ -62,6 +73,11 @@ func _ready() -> void:
 		cards[id] = b
 	var line := HBoxContainer.new()
 	box.add_child(line)
+	upload = Button.new()
+	upload.focus_mode = Control.FOCUS_NONE
+	upload.custom_minimum_size = Vector2(230, 64)
+	upload.pressed.connect(func(): photo_requested.emit())
+	line.add_child(upload)
 	_label = Label.new()
 	_label.custom_minimum_size.x = 250
 	line.add_child(_label)
@@ -93,7 +109,16 @@ func _show() -> void:
 
 
 func refresh() -> void:
-	(cards[_project.scene] as Button).set_pressed_no_signal(true)
+	pics[Backdrop.PHOTO].photo = _stage.photo()
+	pics[Backdrop.PHOTO].queue_redraw()
+	upload.text = "Enviar imagem de fundo" if _project.photo == "" else "Trocar imagem de fundo"
+	for id in cards:
+		(cards[id] as Button).set_pressed_no_signal(id == _project.scene)
+	if not _sliding:
+		_show_pixel()
+
+
+func _show_pixel() -> void:
 	var i := 0
 	while i < PixelView.SIZES.size() - 1 and PixelView.SIZES[i] > _project.pixel:
 		i += 1

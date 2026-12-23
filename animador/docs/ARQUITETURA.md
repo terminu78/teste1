@@ -112,5 +112,13 @@ Regra do projeto: peças, sprites e modelos novos ficam dentro da silhueta base.
 - `ui/play_mode.gd`: botões, toques, teclado. O editor grava com um único desfazer e, antes de cobrir uma
   animação feita à mão, guarda uma cópia em `project.clips` (o clipe 0 é sempre a linha do tempo).
 - `play/backdrop.gd`: cenários desenhados por código; o nome vem do arquivo e só vale se estiver na lista.
+- Fundo próprio: `project.photo` (`images/<id>.png`, mesma validação das peças) com `scene = "imagem"`.
+- `model/block.gd`: construção (`project.blocks`). `polys()` = partes convexas (desenho, toque, jogo); `boxes()` =
+  retângulos girados (física). `shown` e `solid` são independentes. Tudo validado em `from_dict`.
+- `play/ground.gd`: chão, parede e teto por consulta vertical, em colunas de 64 px. Sem blocos o jogo não muda.
+  `PlayActor._stand` sobe degraus, cai das beiradas e pousa; a queda usa uma pose do pulo.
+- `PhysicsWorld._build_walls`: paredes fixas; cada peça confere no máximo as 6 mais próximas. Peça que começa bem
+  dentro de um bloco só colide depois de sair, como já era entre peças.
+- `ui/build_mode.gd`: ferramentas e guias; a personagem aparece no tamanho e no lugar em que vai jogar.
 - `ui/pixel_view.gd`: a folha é desenhada pequena num SubViewport e ampliada; cada pixel é a média de até 4x4
   amostras. O mesmo nó serve ao palco e à exportação. Só redesenha quando o palco muda.

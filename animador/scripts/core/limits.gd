@@ -10,6 +10,7 @@ const IMPORT_MAX_DIM := 2048 # imagens maiores são reduzidas ao importar
 const MAX_PIECES := 512
 const MAX_LAYERS := 64
 const MAX_SCREWS := 256
+const MAX_BLOCKS := 200
 const MAX_CLIPS := 64
 const MAX_FRAMES := 3600
 const MAX_DEPTH := 64

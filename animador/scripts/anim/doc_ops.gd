@@ -27,6 +27,10 @@ static func resize_canvas(project: AnimProject, size: Vector2i, fit := true) -> 
 			center = center.clamp(half, (b - half).max(half))
 		off = center - box.get_center() * k
 	project.canvas = size
+	for bl in project.blocks: # a construção acompanha o cenário
+		for i in bl.points.size():
+			bl.points[i] = bl.points[i] / a * b
+		bl.width = clampf(bl.width * b.y / a.y, 2.0, 200.0)
 	if project.base != null:
 		project.base.transform(k, off)
 	for id in project.pieces:

@@ -6,6 +6,7 @@ extends Control
 signal finished                       # sair
 signal scene_ready                    # parou de gravar: guardar
 signal keep_requested                 # guardar a animação atual como movimento
+signal build_requested                # modo construção
 signal look_requested                 # cenário e pixelização
 
 const KEYS := "Setas ou A/D: andar.  Espaço ou W: pular.  S: agachar.  J ou Enter: bater.  1 a 9: movimentos.  Tab: trocar.  R: gravar.  C: cenário.  Esc: sair."
@@ -70,7 +71,7 @@ func _ready() -> void:
 	add_child(box)
 	var row := _row(box)
 	for q in [["sair", "Sair", _leave], ["gravar", "Gravar cena", toggle_record], ["descartar", "Descartar", discard], ["ver", "Ver cena", toggle_watch],
-			["trocar", "Trocar", swap], ["cenario", "Cenário", func(): look_requested.emit()],
+			["trocar", "Trocar", swap], ["cenario", "Cenário", func(): look_requested.emit()], ["construir", "Construir", func(): build_requested.emit()],
 			["menor", "Menor", resize.bind(1.0 / 1.12)], ["maior", "Maior", resize.bind(1.12)], ["guardar", "Guardar minha animação", func(): keep_requested.emit()]]:
 		buttons[q[0]] = _button(row, q[1], q[2])
 	_moves = _row(box)
@@ -132,7 +133,7 @@ func refresh() -> void:
 	buttons["descartar"].visible = rec
 	buttons["ver"].text = "Parar de ver" if world.watching else "Ver cena"
 	buttons["trocar"].visible = world.actors.size() > 1
-	for k in ["sair", "cenario", "menor", "maior", "guardar", "ver"]:
+	for k in ["sair", "cenario", "construir", "menor", "maior", "guardar", "ver"]:
 		buttons[k].disabled = rec
 	buttons["guardar"].disabled = rec or world.clip.tracks.is_empty()
 	for c in _moves.get_children():

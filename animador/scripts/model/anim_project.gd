@@ -14,6 +14,8 @@ var screws: Array[Screw] = []
 var physics := PhysicsSettings.new()
 var base: BaseShape = null        # silhueta guia (null = sem base)
 var scene := ""                   # cenário (Backdrop.LIST); "" = sem
+var photo := ""                   # imagem do cenário "imagem"
+var blocks: Array[Block] = []     # modo construção, de trás para a frente
 var pixel := 1                    # lado do pixel na folha (PixelView.SIZES); 1 = lisa
 var _counter := 0
 
@@ -42,14 +44,23 @@ func assign(o: AnimProject) -> void:
 	base = o.base
 	scene = o.scene
 	pixel = o.pixel
+	photo = o.photo
+	blocks = o.blocks
 	_counter = maxi(_counter, o._counter)
+
+
+func block_by_id(id: String) -> Block:
+	for b in blocks:
+		if b.id == id:
+			return b
+	return null
 
 
 func new_id(prefix: String) -> String:
 	while true:
 		_counter += 1
 		var id := "%s%d" % [prefix, _counter]
-		if not pieces.has(id) and _layer_index(id) < 0:
+		if not pieces.has(id) and _layer_index(id) < 0 and block_by_id(id) == null and photo != "images/%s.png" % id:
 			return id
 	return ""
 
@@ -244,6 +255,10 @@ func to_dict() -> Dictionary:
 		d["scene"] = scene
 	if pixel > 1:
 		d["pixel"] = pixel
+	if photo != "":
+		d["photo"] = photo
+	if not blocks.is_empty():
+		d["blocks"] = blocks.map(func(b): return b.to_dict())
 	return d
 
 
@@ -270,7 +285,20 @@ static func from_dict(d: Variant) -> Dictionary:
 		pr.base = BaseShape.from_dict(d["base"])
 		if pr.base == null:
 			return {"project": null, "error": "Base inválida"}
+	pr.photo = d["photo"] if Limits.valid_image_path(d.get("photo")) else ""
 	pr.scene = Backdrop.valid(d.get("scene"))
+	if pr.scene == Backdrop.PHOTO and pr.photo == "":
+		pr.scene = ""
+	var rb: Variant = d.get("blocks", [])
+	if not (rb is Array) or rb.size() > Limits.MAX_BLOCKS:
+		return {"project": null, "error": "Construção inválida"}
+	var ids := {}
+	for x in rb:
+		var b := Block.from_dict(x)
+		if b == null or ids.has(b.id):
+			return {"project": null, "error": "Bloco inválido"}
+		ids[b.id] = true
+		pr.blocks.append(b)
 	pr.pixel = int(Limits.num(d.get("pixel"), 1, 1, PixelView.SIZES[0]))
 	pr._counter = int(Limits.num(d.get("counter"), 0, 0, 1000000))
 	for x in rl:

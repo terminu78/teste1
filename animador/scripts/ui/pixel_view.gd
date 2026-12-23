@@ -50,7 +50,7 @@ static func cells(canvas: Vector2i, block: int) -> Vector2i:
 	return Vector2i((Vector2(canvas) / block).ceil())
 
 
-func setup(canvas: Vector2i, block: int, scene: String) -> void:
+func setup(canvas: Vector2i, block: int) -> void:
 	var n := cells(canvas, block)
 	var k := mini(block, SAMPLES)
 	_port.size = n * k
@@ -59,7 +59,6 @@ func setup(canvas: Vector2i, block: int, scene: String) -> void:
 	pen.scale = Vector2.ONE * k / block
 	back.scale = pen.scale
 	back.size = area # sem borda vazia no último pixel
-	back.scene = scene
 	(material as ShaderMaterial).set_shader_parameter("cells", Vector2(n))
 	(material as ShaderMaterial).set_shader_parameter("samples", k)
 	refresh()

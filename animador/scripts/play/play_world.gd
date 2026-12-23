@@ -53,8 +53,9 @@ func setup(p: AnimProject, c: AnimClip, stage_rig: Rig, dir_name: String, at: in
 			continue
 		var a := PlayActor.new()
 		a.setup(project, dir_name, ids)
-		a.pos = Vector2((pose_now[ids[0]] as Transform2D).origin.x, _floor(a))
+		a.pos.x = clampf((pose_now[ids[0]] as Transform2D).origin.x, 0.0, project.canvas.x)
 		a.size = minf(1.0, project.canvas.y * PLAY_HEIGHT / maxf(a.height(), 1.0))
+		_ground(a)
 		a.set_customs(project.clips)
 		actors.append(a)
 		for k in ids:
@@ -75,12 +76,17 @@ func _shown(id: String) -> bool:
 
 func _floor(a: PlayActor) -> float:
 	var h := float(project.canvas.y)
-	return h * Backdrop.FLOOR if project.scene != "" else clampf(a.body.low, h * 0.6, h * 0.94)
+	return h * Backdrop.FLOOR if not project.scene in ["", Backdrop.PHOTO] else clampf(a.body.low, h * 0.6, h * 0.94)
 
 
 func refresh_floor() -> void:
 	for a in actors:
-		a.pos.y = _floor(a)
+		_ground(a)
+
+
+func _ground(a: PlayActor) -> void:
+	a.ground = Ground.new(project.blocks, _floor(a))
+	a.pos.y = a.ground.spawn(a.pos.x, a.height())
 
 
 func actor() -> PlayActor:
@@ -164,7 +170,7 @@ func _punch(a: PlayActor) -> void:
 		if b == a or b.replay:
 			continue
 		var gap := (b.pos.x - a.pos.x) * a.dir
-		if gap > 0.0 and gap < a.height() * REACH + b.height() * 0.15:
+		if absf(b.pos.y - a.pos.y) < a.height() * 0.5 and gap > 0.0 and gap < a.height() * REACH + b.height() * 0.15:
 			b.touched = true
 			b.knock(a.dir)
 
@@ -244,6 +250,11 @@ func _take_over(a: PlayActor) -> void:
 	var now := {}
 	rig.solve(project, clip, frame, now)
 	a.pos.x = clampf((now[a.root] as Transform2D).origin.x, 0.0, project.canvas.x)
+	var low := -INF
+	for id in a.body.hull:
+		for v in (now[id] as Transform2D) * (a.body.hull[id] as PackedVector2Array):
+			low = maxf(low, v.y)
+	a.pos.y = minf(low, a.ground.floor_y) if not a.ground.empty else a.ground.floor_y
 	a.replay = false
 	if recording: # o que ela já fez nesta cena fica; grava daqui em diante
 		a.touched = true

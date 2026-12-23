@@ -8,6 +8,10 @@ const BLEND := 0.12          # s para passar de um movimento a outro
 const WALK_RATE := 1.25      # passo um pouco mais rápido que na animação
 const LOOPS := ["andar", "twerk", "passinho"]
 const FIRM := ["pulo", "soco", "queda"]   # vão até o fim: andar não interrompe
+const STEP := 0.2             # degrau que sobe andando, em alturas
+const GRAVITY := 5.2          # queda livre, em alturas por s²
+const CLIMB := 3.0            # rapidez ao subir degrau, em alturas por s
+const FALL_FRAME := 26.0      # pose do pulo usada ao cair de um lugar alto
 const HIT_FRAME := 11.0      # soco: braço esticado
 ## Trecho usado no jogo e velocidade: responde logo ao botão.
 const PARTS := {"pulo": [4, 34, 1.1], "soco": [5, 30, 1.4]}
@@ -44,6 +48,10 @@ var front := {}              # braços que passam para a frente: id -> z
 var front_on := false
 var hit := false             # o soco chegou ao ponto de acertar
 
+var ground := Ground.new([], 0.0)
+var falling := false
+var _speed_y := 0.0
+var _air := PackedFloat32Array() # pulo: altura dos pés em cada frame
 var _native := 1.0           # lado para onde a personagem está desenhada
 var _simple := false         # sem corpo reconhecido: a peça se move inteira
 var _now: Move
@@ -208,8 +216,11 @@ func _settle() -> void:
 		return
 	var v: PackedFloat32Array = _local[root]
 	var home := (project.pieces[root] as Piece).pos.x
-	pos.x += (v[0] - home) * size * dir * _native
+	var dx := (v[0] - home) * size * dir * _native
+	pos.x = ground.slide(pos.x, dx, pos.y, height(), STEP * height())
 	v[0] = home
+	v[1] += _lift() / size # quem estava caindo: a pose fica onde está
+	falling = false
 	_local[root] = v
 
 
@@ -228,10 +239,13 @@ func step(delta: float, walk: float, crouch: bool) -> void:
 	elif doing() in ["andar", "agachar"]:
 		_start(null)
 	if doing() == "andar":
-		pos.x += dir * _speed() * delta
+		_walk(dir * _speed() * delta)
 	elif doing() == "pulo" and walk != 0.0:
-		pos.x += walk * _speed() * 1.3 * delta
-	if _now != null:
+		_walk(walk * _speed() * 1.3 * delta)
+	var height0 := _height()
+	if falling:
+		_t = FALL_FRAME
+	elif _now != null:
 		var before := _t
 		_t += delta * _now.clip.fps * _now.rate
 		if _now.kind == "soco" and before < HIT_FRAME and _t >= HIT_FRAME:
@@ -245,6 +259,95 @@ func step(delta: float, walk: float, crouch: bool) -> void:
 			_sample()
 			_start(null)
 	pos.x = clampf(pos.x, 0.0, project.canvas.x)
+	_sample()
+	_stand(delta, height0)
+
+
+func _walk(dx: float) -> void:
+	pos.x = ground.slide(pos.x, dx, pos.y - _height(), height(), STEP * height())
+
+
+## Altura dos pés sobre pos.y durante o pulo.
+func _height() -> float:
+	return _air_at(_t) if doing() == "pulo" and not falling else 0.0
+
+
+func _air_at(t: float) -> float:
+	if _air.is_empty():
+		var c: AnimClip = moves["pulo"].clip
+		var out := {}
+		for f in c.length:
+			body.rig.solve(project, c, f, out)
+			var low := -INF
+			for id in body.hull:
+				for v in (out[id] as Transform2D) * (body.hull[id] as PackedVector2Array):
+					low = maxf(low, v.y)
+			_air.append(maxf(0.0, body.low - low))
+	var i := clampi(int(t), 0, _air.size() - 1)
+	return lerpf(_air[i], _air[mini(i + 1, _air.size() - 1)], clampf(t - i, 0.0, 1.0)) * size
+
+
+## Caindo, pos.y são os pés: desconta a altura que já vem na pose do pulo.
+func _lift() -> float:
+	return _air_at(_t) * _mix * _mix * (3.0 - 2.0 * _mix) if falling else 0.0
+
+
+## Chão, blocos e rampas: sobe degraus, cai das beiradas e pousa.
+func _stand(delta: float, height0: float) -> void:
+	if ground.empty and pos.y == ground.floor_y and not falling:
+		return
+	var reach := STEP * height()
+	if falling:
+		var from := pos.y
+		_speed_y = minf(_speed_y + GRAVITY * height() * delta, height() * 5.0)
+		pos.y += _speed_y * delta
+		var y := ground.top(pos.x, from, reach) # pé um pouco abaixo da beirada: sobe
+		if pos.y >= y:
+			_land(y)
+		return
+	if doing() == "pulo":
+		var now := _height()
+		var feet := pos.y - now
+		if now > height0 and ground.ceiling(pos.x, pos.y - height0 - height(), feet - height()):
+			_drop(feet, 0.0)
+		elif now < height0:
+			var y := ground.top(pos.x, pos.y - height0, reach)
+			if y < pos.y and feet >= y:
+				_land(y)
+			elif y > pos.y + reach and now < height() * 0.1:
+				_drop(feet, (height0 - now) / maxf(delta, 0.001))
+		return
+	var y := ground.top(pos.x, pos.y, reach)
+	if y > pos.y + reach:
+		_drop(pos.y, 0.0)
+	else:
+		pos.y = move_toward(pos.y, y, CLIMB * height() * delta)
+
+
+func _drop(feet: float, speed: float) -> void:
+	if not moves.has("pulo"):
+		pos.y = ground.top(pos.x, feet, 1.0)
+		return
+	var gap := pos.y - feet # quanto a pose atual já está acima de pos.y
+	_start(moves["pulo"])
+	var o: PackedFloat32Array = (_old[root] as PackedFloat32Array).duplicate()
+	o[1] += gap / size
+	_old[root] = o
+	_t = FALL_FRAME
+	pos.y = feet
+	_speed_y = speed
+	falling = true
+	_sample()
+
+
+func _land(y: float) -> void:
+	_settle()
+	var v: PackedFloat32Array = _local[root]
+	v[1] += (pos.y - y) / size
+	_local[root] = v
+	pos.y = y
+	_now = null
+	_start(null)
 	_sample()
 
 
@@ -318,7 +421,7 @@ func values() -> Dictionary:
 		var p: Piece = project.pieces[id]
 		if id == root:
 			v[0] = pos.x + (v[0] - p.pos.x) * size * flip
-			v[1] = pos.y + (v[1] - body.low) * size
+			v[1] = pos.y + (v[1] - body.low) * size + _lift()
 		if id == root or not p.inherit_rotation: # quem não herda do master precisa virar sozinho
 			v[2] *= flip
 			v[3] *= size * flip

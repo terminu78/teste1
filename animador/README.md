@@ -9,6 +9,7 @@ Animação por peças estilo Flash, offline. Projeto Godot independente (esta pa
     godot --headless --path . --script res://tests/physics_tests.gd   # física e camadas
     godot --headless --path . --script res://tests/layer_tests.gd     # parafusos, cola, 3 camadas e gravação ao vivo
     godot --headless --path . --script res://tests/play_tests.gd      # modo de jogo, cenas, cenário
+    godot --headless --path . --script res://tests/build_tests.gd     # modo construção, colisão, fundo próprio
     xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tests/export_tests.gd   # exportação (precisa de tela)
     node tests/video_test.js /caminho/do/ffmpeg   # codificador de GIF
     # abrir project.godot no Godot e F5 para o editor
@@ -37,6 +38,16 @@ dedos. A animação da linha do tempo e as guardadas viram movimentos. "Gravar c
 chaves, até 60 s; gravando de novo com outra personagem, as que já têm animação tocam junto.
 Cenário: deserto, cidade, floresta ou praia, e um controle de pixelização, de muito pixelada a lisa.
 Os dois são salvos no projeto e entram na exportação (em Fundo dá para tirar o cenário).
+Fundo próprio: Cenário → Enviar imagem de fundo (ou Importar → Imagem de fundo). PNG, JPG ou WebP; preenche a
+folha sem deformar (o que sobra é cortado) e é reduzida para no máximo 2048 px.
+
+### Modo construção (Construir ou tecla B)
+Bloco, Rampa, Degraus, Risco e Linha reta: arraste na folha. Mover escolhe, arrasta e muda o tamanho; Pintar e
+Apagar funcionam passando por cima. **Visível** e **Colisão** são separados: parede invisível que segura, ou
+enfeite que não segura. Com um bloco escolhido, os botões mudam só ele; sem nenhum, valem para os próximos.
+Invisíveis aparecem tracejados só aqui. A colisão vale no modo de jogo e nas peças com física ligada.
+A personagem sobe andando degraus de até 1/5 da altura dela; acima disso, precisa pular. Até 200 blocos.
+Teclas: 1 a 8 ferramentas, setas movem, Delete exclui, J joga, Esc sai.
 
 Modelos: abre os personagens prontos; os marcados "(peças)" vêm articulados.
 Aba Malha: Deformar puxa a imagem (grava chave no frame), Amolecer e Endurecer pintam

@@ -115,7 +115,7 @@ func _ready() -> void:
 	timeline.frame_requested.connect(func(f): _set_frame(f))
 	timeline.piece_requested.connect(_select_piece)
 	view.resized.connect(_fit_stage)
-	get_window().files_dropped.connect(func(p): _import_as = "piece"; import_paths(p)) # arrastar e soltar (desktop)
+	get_window().files_dropped.connect(func(p): _import_as = "photo" if look_box != null else "piece"; import_paths(p)) # arrastar e soltar (desktop)
 	get_window().size_changed.connect(_adapt_to_screen)
 	_adapt_to_screen()
 	panel.visible = not _small
@@ -132,12 +132,13 @@ func _build_bar(bar: Container) -> void:
 	_btn(bar, "Jogar", open_play)
 	_btn(bar, "Ao vivo", open_live)
 	_btn(bar, "Cenário", toggle_look)
+	_btn(bar, "Construir", open_build)
 	undo_btn = _btn(bar, "Desfazer", _undo)
 	redo_btn = _btn(bar, "Refazer", _redo)
 	_btn(bar, "Salvar", _save)
 	_btn(bar, "Arquivo", open_file_menu)
 	_btn(bar, "Formato", open_format)
-	_btn(bar, "Importar", func(): _import_as = "piece"; _open_picker())
+	_btn(bar, "Importar", open_import)
 	_btn(bar, "Exportar", open_export)
 	_btn(bar, "Modelos", open_models)
 	_btn(bar, "Tutorial", open_lessons)
@@ -240,7 +241,7 @@ func reset_zoom() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		var inside := view.get_global_rect().has_point(mb.position) and not _busy()
+		var inside := view.get_global_rect().has_point(mb.position) and (not _busy() or build_box != null)
 		match mb.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
 				if mb.pressed and inside: zoom_stage(1.15, mb.position)
@@ -263,6 +264,8 @@ func _fit_stage() -> void:
 	stage.scale = Vector2(s, s)
 	stage.position = (avail - Vector2(project.canvas) * s) * 0.5 + _pan + Vector2(0, _inset)
 	stage.input_rect = view.get_global_rect()
+	if build_box != null:
+		build_box.queue_redraw()
 
 
 func _set_frame(f: float) -> void:
@@ -306,7 +309,7 @@ func _toggle_play() -> void:
 ## Descarta a simulação; se ainda estiver tocando, ela recomeça do frame atual.
 func _reset_sim() -> void:
 	world = null
-	stage.sim_pose = {}
+	stage.sim_pose = {} if build_box == null else _still_pose()
 	stage.sway.reset()
 	stage.queue_redraw()
 
@@ -447,6 +450,8 @@ func _drop_text_focus() -> void:
 
 
 func _after_restore() -> void:
+	_build_world = null # desfazer pode trazer ou tirar personagens
+	stage.rig.rebuild(project)
 	_reset_sim()
 	var c: AnimClip = project.clips[0]
 	stage.clip = c
@@ -462,6 +467,9 @@ func _after_restore() -> void:
 	_fit_stage()
 	if look_box != null:
 		look_box.refresh()
+	if build_box != null:
+		build_box.cancel()
+		build_box.refresh()
 	undo_btn.disabled = not history.can_undo()
 	redo_btn.disabled = not history.can_redo()
 
@@ -469,6 +477,13 @@ func _after_restore() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or get_viewport().gui_get_focus_owner() is LineEdit: # digitando
+		return
+	if build_box != null:
+		if k.is_command_or_control_pressed():
+			if not k.echo and k.keycode == KEY_Z: _redo() if k.shift_pressed else _undo()
+			elif not k.echo and k.keycode == KEY_Y: _redo()
+		elif not k.echo or k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+			build_box.key(k.keycode)
 		return
 	if play_box != null:
 		if k.keycode == KEY_ESCAPE and _menu_box != null:
@@ -508,6 +523,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_O: _toggle_onion()
 			KEY_F: reset_zoom()
 			KEY_J: open_play()
+			KEY_B: open_build()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 				var m: int = k.keycode - KEY_1
 				if m >= Stage.Mode.DEFORM:
@@ -525,7 +541,7 @@ Ctrl+Z / Ctrl+Y: desfazer e refazer
 Ctrl+S: salvar no navegador
 1 Mover   2 Âncora   3 Cortar
 4 Deformar   5 Amolecer   6 Endurecer
-O: onion skin        J: modo de jogo
+O: onion skin        J: modo de jogo        B: construir
 Roda do mouse no palco: zoom
 Botão do meio: arrastar a vista        F: ajustar à tela
 Roda na linha do tempo: rolar (Ctrl: zoom, Shift: lados)
@@ -556,7 +572,7 @@ func _save() -> void:
 
 ## Alguma tela por cima do editor.
 func _busy() -> bool:
-	return _working or play_box != null or live_box != null or baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
+	return _working or play_box != null or build_box != null or live_box != null or baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
 
 
 # ---------- menu simples (texto + botões) ----------
@@ -1013,21 +1029,94 @@ func open_play() -> void:
 		return
 	_filmed.clear()
 	_reset_sim()
-	_play_seen = [panel.visible, timeline.visible, stage.frame]
-	panel.visible = false
-	timeline.visible = false
-	bar_scroll.visible = false
-	status.visible = false
+	_clear_screen(true)
 	stage.play = w
 	play_box = PlayMode.new(w, stage)
 	play_box.finished.connect(close_play)
 	play_box.scene_ready.connect(_keep_scene)
 	play_box.look_requested.connect(toggle_look)
+	play_box.build_requested.connect(func(): close_play(); open_build())
 	play_box.keep_requested.connect(_open_moves)
 	add_child(play_box)
-	_inset = 170.0
 	reset_zoom()
 	play_box.show_pose(0.0)
+
+
+## Só o palco e os botões do topo (jogo e construção), ou o editor de volta.
+func _clear_screen(on: bool) -> void:
+	if on:
+		_play_seen = [panel.visible, timeline.visible, stage.frame]
+	panel.visible = _play_seen[0] and not on
+	timeline.visible = _play_seen[1] and not on
+	bar_scroll.visible = not on
+	status.visible = not on
+	_inset = 170.0 if on else 0.0
+
+
+# ---------- modo construção ----------
+var build_box: BuildMode
+
+
+func open_build() -> void:
+	if _busy():
+		return
+	if _in_tutorial():
+		status.text = "Termine ou saia do tutorial para construir"
+		return
+	if playing:
+		_toggle_play()
+	close_look()
+	_clear_screen(true)
+	build_box = BuildMode.new(project, stage)
+	build_box.finished.connect(close_build)
+	build_box.play_requested.connect(func():
+		if project.pieces.is_empty():
+			build_box.info.text = "Para jogar, adicione uma personagem em Modelos"
+			return
+		close_build()
+		open_play())
+	build_box.look_requested.connect(toggle_look)
+	build_box.undo_requested.connect(_undo)
+	build_box.redo_requested.connect(_redo)
+	build_box.edit_begin.connect(func(l): history.begin(project, l))
+	build_box.edit_end.connect(_commit)
+	build_box.changed.connect(stage.refresh_look)
+	_build_world = null
+	stage.sim_pose = _still_pose() # mostra as personagens sem aceitar edição delas
+	stage.queue_redraw()
+	add_child(build_box)
+	reset_zoom()
+
+
+func close_build() -> void:
+	if build_box == null:
+		return
+	close_look()
+	build_box.cancel()
+	build_box.process_mode = Node.PROCESS_MODE_DISABLED
+	build_box.queue_free()
+	build_box = null
+	_build_world = null
+	_clear_screen(false)
+	_reset_sim()
+	reset_zoom()
+	_set_frame(_play_seen[2])
+
+
+var _build_world: PlayWorld
+
+
+## Na construção a personagem aparece no tamanho e no lugar em que vai jogar:
+## serve de medida para degraus e vãos.
+func _still_pose() -> Dictionary:
+	var out := {}
+	if _build_world == null:
+		_build_world = PlayWorld.new()
+		_build_world.setup(project, stage.clip, stage.rig, project_dir, stage.frame, stage.selected)
+	else:
+		_build_world.refresh_floor()
+	_build_world.pose(out)
+	return out
 
 
 func close_play() -> void:
@@ -1038,11 +1127,7 @@ func close_play() -> void:
 	play_box.queue_free()
 	play_box = null
 	stage.play = null
-	_inset = 0.0
-	panel.visible = _play_seen[0]
-	timeline.visible = _play_seen[1]
-	bar_scroll.visible = true
-	status.visible = true
+	_clear_screen(false)
 	_reset_sim()
 	stage.refresh_structure()
 	timeline.layout()
@@ -1122,9 +1207,10 @@ func toggle_look() -> void:
 	if look_box != null:
 		close_look()
 		return
-	if play_box == null and _busy():
+	if play_box == null and build_box == null and _busy():
 		return
-	look_box = LookBox.new(project)
+	look_box = LookBox.new(project, stage)
+	look_box.photo_requested.connect(pick_photo)
 	look_box.scene_chosen.connect(set_scene)
 	look_box.pixel_changed.connect(set_pixel)
 	look_box.closed.connect(close_look)
@@ -1139,6 +1225,50 @@ func close_look() -> void:
 		look_box = null
 		if play_box != null:
 			play_box.show_pads(true)
+
+
+## Imagem de fundo: entra no cenário, atrás de tudo, e não vira peça.
+func pick_photo() -> void:
+	if play_box != null and play_box.world.recording:
+		return
+	_import_as = "photo"
+	_open_picker()
+
+
+func _import_photo(items: Array) -> void:
+	_import_as = "piece"
+	if items.is_empty() or _working or (play_box != null and play_box.world.recording):
+		return
+	var id := project.new_id("f")
+	stage.forget("images/%s.png" % id)
+	var info: Dictionary = items[0][1].call(id)
+	if info.is_empty():
+		_say("Não consegui abrir essa imagem. Use PNG, JPG ou WebP de até 16 MB.")
+		return
+	_edit("Imagem de fundo", func():
+		project.photo = info["path"]
+		project.scene = Backdrop.PHOTO)
+	_after_look()
+	if look_box != null:
+		look_box.refresh()
+	_say("Imagem de fundo pronta (%d x %d)" % [info["size"].x, info["size"].y])
+
+
+func _say(t: String) -> void:
+	status.text = t
+	if play_box != null:
+		play_box.info.text = t
+	if build_box != null:
+		build_box.info.text = t
+
+
+func open_import() -> void:
+	if _busy():
+		return
+	_menu("O que você quer importar?", [
+		["Peça ou personagem", func(): _close_menu(); _import_as = "piece"; _open_picker()],
+		["Imagem de fundo", func(): _close_menu(); pick_photo()],
+		["Fechar", _close_menu]])
 
 
 func set_scene(id: String) -> void:
@@ -1675,7 +1805,7 @@ func _on_web_picked(args: Array) -> void:
 
 
 func import_paths(paths: PackedStringArray) -> void:
-	if _busy():
+	if _busy() and _import_as != "photo":
 		return
 	for path in paths:
 		if path.get_extension().to_lower() == ProjectFile.EXT:
@@ -1690,6 +1820,9 @@ func import_paths(paths: PackedStringArray) -> void:
 ## Cria uma peça por imagem válida (uma única entrada no histórico).
 ## items = [[nome, Callable(id) -> Dictionary], ...]
 func _import(items: Array) -> void:
+	if _import_as == "photo":
+		_import_photo(items)
+		return
 	if _busy():
 		return
 	if _import_as != "piece":

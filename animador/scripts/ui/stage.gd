@@ -99,19 +99,38 @@ func refresh_structure() -> String:
 
 ## Cenário, pixelização ou tamanho da folha mudou.
 func refresh_look() -> void:
-	var scene := project.scene if _scene_on else ""
+	if project.photo != "" and not _tex.has(project.photo):
+		_tex[project.photo] = ProjectIO.load_texture(dir_name, project.photo)
 	if project.pixel > 1:
 		if _pixels == null:
 			_pixels = PixelView.new()
 			_pixels.pen.draw.connect(func(): _paint(_pixels.pen))
 			add_child(_pixels)
-		_pixels.setup(project.canvas, project.pixel, scene)
+		_pixels.setup(project.canvas, project.pixel)
 	elif _pixels != null:
 		_pixels.queue_free()
 		_pixels = null
 	_back.size = project.canvas
-	_back.scene = scene if _pixels == null else ""
+	_back.visible = _pixels == null
+	_dress(_back)
+	if _pixels != null:
+		_dress(_pixels.back)
 	queue_redraw()
+
+
+func _dress(b: Backdrop) -> void:
+	b.paper = _background
+	b.photo = photo()
+	b.blocks = project.blocks if _scene_on else []
+	b.scene = project.scene if _scene_on else ""
+
+
+func forget(path: String) -> void:
+	_tex.erase(path)
+
+
+func photo() -> Texture2D:
+	return _tex.get(project.photo)
 
 
 func set_frame(f: float) -> void:
@@ -151,10 +170,8 @@ func _draw() -> void:
 		_draw_links()
 
 
-## A folha com as peças, sem guias, em `ci` (o próprio palco ou a versão pixelizada).
+## As peças, sem guias, em `ci` (o próprio palco ou a versão pixelizada).
 func _paint(ci: CanvasItem) -> void:
-	if project.scene == "" or not _scene_on:
-		ci.draw_rect(Rect2(Vector2.ZERO, Vector2(project.canvas) if ci == self else _pixels.area), _background, true)
 	if _export or not sim_pose.is_empty():
 		_xf = sim_pose.duplicate()
 		_draw_all(ci, Color.WHITE)

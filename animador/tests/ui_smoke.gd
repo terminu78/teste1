@@ -794,6 +794,113 @@ func _init() -> void:
 	await _base(ed)
 	await _links_and_live(ed)
 	await _play(ed)
+	await _build(ed)
 	await _tutorial(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
+
+
+## Modo construção com cliques reais.
+func _build(ed: Control) -> void:
+	var proj: AnimProject = ed.project
+	ed._use_project("teste_obra_ui", History.new("teste_obra_ui"), AnimProject.create_default())
+	ed.add_model("roxa_d")
+	ed.bar_scroll.ensure_control_visible(ed.bar_buttons["Construir"])
+	await process_frame
+	await process_frame
+	await _click((ed.bar_buttons["Construir"] as Button).get_global_rect().get_center())
+	var bb: BuildMode = ed.build_box
+	check(bb != null and not ed.timeline.visible, "entra na construção")
+	if bb == null:
+		return
+	await process_frame
+	await process_frame
+	var at := func(p: Vector2) -> Vector2: return ed.stage.get_global_transform() * p
+	var drag := func(a: Vector2, b: Vector2) -> void:
+		await _mouse(at.call(a), 1)
+		await _mouse(at.call((a + b) * 0.5), 3)
+		await _mouse(at.call(b), 3)
+		await _mouse(at.call(b), 2)
+	var use := func(id: String) -> void:
+		await _click((bb.buttons[id] as Button).get_global_rect().get_center())
+	var pieces := JSON.stringify(proj.pieces.values().map(func(p): return p.to_dict()))
+	await drag.call(Vector2(803, 498), Vector2(1001, 642))
+	check(proj.blocks.size() == 1 and proj.blocks[0].rect().is_equal_approx(Rect2(800, 500, 200, 140)), "bloco na grade")
+	await use.call("ramp")
+	await drag.call(Vector2(600, 640), Vector2(800, 500))
+	await use.call("stairs")
+	await drag.call(Vector2(1200, 640), Vector2(1000, 500))
+	await use.call("draw")
+	await drag.call(Vector2(100, 300), Vector2(300, 350))
+	await use.call("straight")
+	await drag.call(Vector2(100, 400), Vector2(300, 400))
+	check(proj.blocks.map(func(b): return b.kind) == ["box", "ramp", "stairs", "line", "line"], "todas as formas")
+	# pintar
+	await use.call("paint")
+	await _click(bb._swatches[3].get_global_rect().get_center())
+	await _click(at.call(Vector2(900, 570)))
+	check(proj.blocks[0].color.is_equal_approx(Color(BuildMode.COLORS[3])), "pinta")
+	# invisível com colisão, depois visível sem colisão
+	await use.call("move")
+	await _click(at.call(Vector2(900, 570)))
+	check(bb.selected == proj.blocks[0].id, "escolhe")
+	await use.call("shown")
+	check(not proj.blocks[0].shown and proj.blocks[0].solid, "invisível com colisão")
+	check(bb.info.text == "Bloco: invisível, com colisão", "diz como está")
+	await use.call("solid")
+	await use.call("shown")
+	check(proj.blocks[0].shown and not proj.blocks[0].solid, "visível sem colisão")
+	await drag.call(Vector2(900, 570), Vector2(940, 550))
+	check(proj.blocks[0].rect().position.is_equal_approx(Vector2(840, 480)), "arrasta (%s)" % proj.blocks[0].rect())
+	await drag.call(Vector2(840, 480), Vector2(800, 400))
+	check(proj.blocks[0].rect().is_equal_approx(Rect2(800, 400, 240, 220)), "puxa o canto (%s)" % proj.blocks[0].rect())
+	await use.call("undo")
+	check(proj.blocks[0].rect().position.is_equal_approx(Vector2(840, 480)), "desfaz só o último")
+	await use.call("redo")
+	check(proj.blocks[0].rect().size.is_equal_approx(Vector2(240, 220)), "refaz")
+	bb.selected = proj.blocks[1].id
+	bb.refresh()
+	await use.call("flip")
+	check(proj.blocks[1]._high().x < proj.blocks[1]._low().x, "vira a rampa")
+	await use.call("copy")
+	check(proj.blocks.size() == 6 and bb.selected == proj.blocks[5].id, "duplica")
+	await _hold(KEY_DELETE, true)
+	await _hold(KEY_DELETE, false)
+	check(proj.blocks.size() == 5, "Delete exclui")
+	await use.call("erase")
+	await _click(at.call(Vector2(200, 400)))
+	check(proj.blocks.size() == 4, "apaga")
+	check(JSON.stringify(proj.pieces.values().map(func(p): return p.to_dict())) == pieces, "personagem não muda")
+	# imagem de fundo pela caixa de cenário
+	await use.call("look")
+	check(ed.look_box != null, "cenário na construção")
+	var img := Image.create(400, 300, false, Image.FORMAT_RGBA8)
+	img.fill(Color.GREEN)
+	ed._import_as = "photo"
+	ed._import([["fundo.png", func(id): return ProjectIO.import_bytes(ed.project_dir, img.save_png_to_buffer(), id)]])
+	check(proj.scene == Backdrop.PHOTO and ed.stage.photo() != null and proj.pieces.size() == 13, "fundo entra no cenário, não como peça")
+	ed._import_as = "photo"
+	ed._import([["ruim.png", func(id): return ProjectIO.import_bytes(ed.project_dir, PackedByteArray([1, 2, 3]), id)]])
+	check(proj.scene == Backdrop.PHOTO and bb.info.text.contains("Não consegui"), "imagem ruim avisa e mantém o fundo")
+	check(ed.look_box.cards.values().filter(func(b): return b.button_pressed).size() == 1, "um cartão aceso")
+	ed._undo()
+	check(proj.photo == "" and proj.scene == "", "desfaz o fundo")
+	ed._redo()
+	check(proj.photo != "" and ed.stage.photo() != null, "refaz o fundo")
+	ed.close_look()
+	# desfazer tudo, até a personagem, e refazer
+	for i in 40: ed._undo()
+	await process_frame
+	check(proj.blocks.is_empty() and proj.pieces.is_empty() and ed.build_box != null, "desfaz tudo")
+	for i in 40: ed._redo()
+	await process_frame
+	check(proj.blocks.size() == 4 and ed.stage.sim_pose.size() == 13 and proj.scene == Backdrop.PHOTO, "refaz tudo")
+	await use.call("play")
+	check(ed.build_box == null and ed.play_box != null and not ed.play_box.world.actor().ground.empty, "jogar com os blocos")
+	await _click((ed.play_box.buttons["construir"] as Button).get_global_rect().get_center())
+	check(ed.play_box == null and ed.build_box != null, "volta a construir")
+	await _hold(KEY_ESCAPE, true)
+	await _hold(KEY_ESCAPE, false)
+	await process_frame
+	await process_frame
+	check(ed.build_box == null and ed.stage.sim_pose.is_empty() and ed.timeline.visible and ed.bar_scroll.visible, "sai e o editor volta")

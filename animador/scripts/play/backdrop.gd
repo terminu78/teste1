@@ -2,16 +2,20 @@ class_name Backdrop
 extends Control
 ## Cenário desenhado por código: nítido em qualquer tamanho, sem imagem para
 ## baixar. Só é redesenhado quando muda; a cada quadro a placa reaproveita os
-## mesmos comandos. As medidas são frações da folha.
+## mesmos comandos. As medidas são frações da folha. Também mostra a imagem da
+## pessoa e o que foi feito no modo construção.
 
-const LIST := [["", "Sem cenário"], ["deserto", "Deserto"], ["cidade", "Cidade"], ["floresta", "Floresta"], ["praia", "Praia"]]
+const LIST := [["", "Sem cenário"], ["deserto", "Deserto"], ["cidade", "Cidade"], ["floresta", "Floresta"], ["praia", "Praia"], ["imagem", "Minha imagem"]]
+const PHOTO := "imagem"
 const FLOOR := 0.9 # altura do chão onde as personagens pisam
 
 var scene := "":
 	set(v):
 		scene = v
-		visible = v != ""
 		queue_redraw()
+var photo: Texture2D
+var blocks: Array = []
+var paper := Color(0, 0, 0, 0)
 
 
 ## Só nomes da lista: vem de arquivo.
@@ -26,14 +30,29 @@ func _init(id := "") -> void:
 
 
 func _draw() -> void:
+	if paper.a > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), paper)
 	match scene:
 		"deserto": _desert()
 		"cidade": _city()
 		"floresta": _forest()
 		"praia": _beach()
+		PHOTO: _photo()
+	for b: Block in blocks:
+		if b.shown:
+			b.paint(self)
 
 
 # ---------- desenho ----------
+## Preenche a folha sem deformar: o que sobra fica de fora.
+func _photo() -> void:
+	if photo == null:
+		return
+	var s := photo.get_size()
+	var part := size / maxf(size.x / s.x, size.y / s.y)
+	draw_texture_rect_region(photo, Rect2(Vector2.ZERO, size), Rect2((s - part) * 0.5, part))
+
+
 func _at(x: float, y: float) -> Vector2:
 	return Vector2(x, y) * size
 

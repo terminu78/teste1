@@ -33,6 +33,8 @@ const STIFF_HZ := 12.0             # frequência da "mola" com firmeza 1
 const GRAB_HZ := 5.0               # mola do dedo
 const FOLLOW := 0.15               # marionete: fração do caminho por tick
 const PIN_ITERATIONS := 4
+const MAX_WALLS := 6               # paredes conferidas por peça
+const WALL_COL := 96.0             # largura das colunas de paredes
 
 
 class Body:
@@ -114,6 +116,9 @@ var _pairs: Array = []        # [Body, Body, ativo]
 var _near: Array = []
 var _contacts: Array[Contact] = []
 var _static := Body.new()
+var _walls := {}              # coluna da folha -> contornos do modo construção (fixos)
+var _free := {}               # [corpo, parede] que começaram sobrepostos: só colidem depois de se separar
+var _near_walls: Array = []
 var _pins: Array = []         # [Body, ponto local, Body, ponto local]
 var _grabs := {}              # dedo -> [Nd, ponto local, alvo]
 var _index := {}
@@ -173,6 +178,7 @@ func setup(project: AnimProject, clip: AnimClip, at: int) -> String:
 	_join_glued()
 	_build_pairs(project)
 	_build_pins(project)
+	_build_walls(project)
 	return ""
 
 
@@ -451,6 +457,53 @@ func _build_pairs(project: AnimProject) -> void:
 			_pairs.append([solid[i][1], solid[j][1], _touch(solid[i][1], solid[j][1]).is_empty()])
 
 
+## Blocos, rampas, degraus e riscos com colisão seguram as peças como o chão.
+func _build_walls(project: AnimProject) -> void:
+	for bl in project.blocks:
+		if not bl.solid:
+			continue
+		for q in bl.boxes():
+			var w := Body.new()
+			w.pos = q[0]
+			w.half = q[1]
+			w.ang = q[2]
+			var ex: float = absf(cos(w.ang)) * w.half.x + absf(sin(w.ang)) * w.half.y
+			for c in range(floori((w.pos.x - ex) / WALL_COL), floori((w.pos.x + ex) / WALL_COL) + 1):
+				if not _walls.has(c):
+					_walls[c] = []
+				_walls[c].append(w)
+	for n in _dyn:
+		for s: Body in _outlines(n.body):
+			for w in _walls_near(s, 0.0):
+				# encostada ou um pouco enfiada: segura desde o começo
+				if _touch(s, w).any(func(c): return c.depth > maxf(8.0, minf(s.half.x, s.half.y) * 0.4)):
+					_free[[s, w]] = true
+
+
+static func _outlines(b: Body) -> Array:
+	return [b] if b.shapes.is_empty() else b.shapes
+
+
+func _walls_near(b: Body, slack: float) -> Array:
+	if b.owner != null:
+		b.follow()
+	var r := b.half.length() + slack
+	var seen := {}
+	var out := []
+	for c in range(floori((b.pos.x - r) / WALL_COL), floori((b.pos.x + r) / WALL_COL) + 1):
+		for w: Body in _walls.get(c, []):
+			if absf(b.pos.y - w.pos.y) > r + w.half.x + w.half.y or seen.has(w):
+				continue
+			seen[w] = true
+			var d := ((b.pos - w.pos).rotated(-w.ang).abs() - w.half).max(Vector2.ZERO).length()
+			if d < r:
+				out.append([d, w])
+	if out.size() > MAX_WALLS: # riscos amontoados: bastam os mais próximos
+		out.sort_custom(func(x, y): return x[0] < y[0])
+		out.resize(MAX_WALLS)
+	return out.map(func(e): return e[1])
+
+
 func _build_pins(project: AnimProject) -> void:
 	for s in project.screws:
 		if not _index.has(s.hub):
@@ -630,6 +683,20 @@ func _find_contacts() -> void:
 			pr[2] = true
 		elif pr[2]:
 			_contacts.append_array(hits)
+	if not _walls.is_empty():
+		if (_ticks - 1) % BROAD_EVERY == 0:
+			_near_walls.clear()
+			for n in _dyn:
+				for s: Body in _outlines(n.body):
+					for w in _walls_near(s, n.body.vel.length() * _h * BROAD_EVERY + 8.0):
+						var q := [s, w]
+						if not _free.has(q):
+							_near_walls.append(q)
+						elif _touch(s, w).is_empty(): # saiu de dentro: agora segura
+							_free.erase(q)
+							_near_walls.append(q)
+		for q in _near_walls:
+			_contacts.append_array(_touch(q[0], q[1]))
 	if _cfg.bounds != PhysicsSettings.Bounds.NONE:
 		for n in _dyn:
 			if n.body.shapes.is_empty():

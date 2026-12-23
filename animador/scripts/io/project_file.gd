@@ -122,6 +122,8 @@ static func _images(project: AnimProject) -> Array:
 		var rel: String = (project.pieces[id] as Piece).image
 		if rel != "" and Limits.valid_image_path(rel):
 			set[rel] = true
+	if project.photo != "":
+		set[project.photo] = true
 	return set.keys()
 
 

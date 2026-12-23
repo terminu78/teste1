@@ -127,11 +127,12 @@ static func write_bytes(dir_name: String, rel: String, bytes: PackedByteArray) -
 	return OK
 
 
-## Apaga imagens que nenhuma peça usa (sobras de desfazer). Chamar só ao abrir o projeto.
+## Apaga imagens que nem peça nem cenário usa (sobras de desfazer). Chamar só ao abrir o projeto.
 static func cleanup_orphans(project: AnimProject, dir_name: String) -> int:
 	var used := {}
 	for id in project.pieces:
 		used[(project.pieces[id] as Piece).image.trim_prefix("images/")] = true
+	used[project.photo.trim_prefix("images/")] = true
 	var d := DirAccess.open(project_dir(dir_name) + "/images")
 	if d == null:
 		return 0
