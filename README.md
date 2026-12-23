@@ -24,6 +24,17 @@ Abra o arquivo no navegador.
 ### Exportar (aba **Exportar**)
 - **GIF** (encoder próprio, paleta por quadro) e **MP4/H.264** (WebCodecs + muxer próprio; Chrome/Edge). Simulação em passo fixo, portanto determinística.
 
+### Desfazer/refazer
+- `Ctrl+Z` / `Ctrl+Shift+Z` (ou `Ctrl+Y`) e botões ↶ ↷ no projeto inteiro (camadas, keyframes, pincéis, ossos…). Alterações seguidas são agrupadas (ex.: um arrasto = um passo). Limite de 100 passos / ~90 MB.
+
+### Editor de GIF / quadros (botão **🎞 Editor de GIF**)
+- Abre GIF (decodificador próprio, com disposal/transparência/interlace e limites de tamanho), PNG, JPG ou WebP; descompacta todos os quadros.
+- Ferramentas: pincel (opcional pixel-art), borracha, varinha/balde (tolerância, área ligada ou global), conta-gotas, seleção retangular e laço (apagar dentro/fora, copiar/colar, cortar a tela), escala. Opção **aplicar em todos os quadros**.
+- Quadros: duplicar, excluir, em branco, mover, inverter, atraso por quadro, "1 a cada N".
+- Estudo: casca de cebola, diferença com o quadro anterior, zoom, velocidade, paleta e leitura de pixel.
+- Undo/redo próprio (pixels e operações de quadros). Exporta GIF (com transparência), MP4 e PNG.
+- **Enviar ao Animador**: quadro, seleção ou todos os quadros (camadas + animação) para aplicar ossos, física e eventos.
+
 ### Segurança e desempenho
 - CSP restritiva (`default-src 'none'`, sem rede, sem scripts externos); nenhum `eval`/`innerHTML`.
 - Todo JSON importado/embutido passa por `sanitize()` (whitelist de campos, limites numéricos, tamanho exato dos mapas/pesos, limite de nós, imagens só `data:image` raster, sem SVG).
