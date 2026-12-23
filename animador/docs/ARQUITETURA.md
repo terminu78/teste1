@@ -101,3 +101,16 @@ Regra do projeto: peças, sprites e modelos novos ficam dentro da silhueta base.
 ## Animações prontas em outras personagens
 
 `AnimApply` converte a animação original chave por chave: tronco e cabeça giram o mesmo tanto, braços copiam a direção, pés vão ao ponto equivalente por cinemática inversa e o corpo é ajustado ao chão. Peças fora do corpo seguem o master. Não há cópias das animações por personagem: um modelo novo já funciona com todas. Se o movimento sair da folha, a personagem diminui.
+
+## Modo de jogo, cenário e pixelização
+- `play/play_actor.gd`: uma personagem. Movimentos são clipes montados por `AnimApply.clip_for` no primeiro uso;
+  por quadro só se amostram curvas. Lado, tamanho e posição são somados à raiz. Sem corpo reconhecido, a peça
+  se move inteira. `step`, no `models.json`, é a passada do ciclo de andar: dá a velocidade em que o pé não desliza.
+- `play/play_world.gd`: quem é controlada, soco, gravação e `apply()`. Jogar não altera o projeto. A gravação dá
+  passos que terminam em cada frame, simplifica as curvas (`PhysicsBaker.simplify`) e usa chave Degrau na virada
+  de lado, para a personagem não achatar. Só muda quem foi controlada ou atingida.
+- `ui/play_mode.gd`: botões, toques, teclado. O editor grava com um único desfazer e, antes de cobrir uma
+  animação feita à mão, guarda uma cópia em `project.clips` (o clipe 0 é sempre a linha do tempo).
+- `play/backdrop.gd`: cenários desenhados por código; o nome vem do arquivo e só vale se estiver na lista.
+- `ui/pixel_view.gd`: a folha é desenhada pequena num SubViewport e ampliada; cada pixel é a média de até 4x4
+  amostras. O mesmo nó serve ao palco e à exportação. Só redesenha quando o palco muda.

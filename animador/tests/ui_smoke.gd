@@ -529,6 +529,153 @@ func _links_and_live(ed: Control) -> void:
 	check(ed.live_box == null, "descarta")
 
 
+func _hold(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+	await process_frame
+
+
+func _touch(p: Vector2, finger: int, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = finger
+	e.pressed = down
+	e.position = root.get_final_transform() * p
+	Input.parse_input_event(e)
+	await process_frame
+	await process_frame
+
+
+func _wait(sec: float) -> void:
+	await create_timer(sec).timeout
+
+
+## Modo de jogo pela interface: teclado, dois dedos, gravação, cenário e desfazer.
+func _play(ed: Control) -> void:
+	var proj: AnimProject = ed.project
+	root.size = Vector2i(1920, 1080) # sem tela a janela tem 64x64 e os cliques cairiam fora
+	ed._adapt_to_screen()
+	await process_frame
+	ed.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await process_frame
+	ed._use_project("teste_jogo_ui", History.new("teste_jogo_ui"), AnimProject.create_default())
+	ed.open_play()
+	check(ed.play_box == null and ed.status.text.contains("personagem"), "sem personagem não joga")
+	ed.add_model("masc_d")
+	ed.add_model("roxa_d")
+	var clean := JSON.stringify(proj.to_dict())
+	ed.bar_scroll.ensure_control_visible(ed.bar_buttons["Jogar"])
+	await process_frame
+	await process_frame
+	await _click((ed.bar_buttons["Jogar"] as Button).get_global_rect().get_center())
+	check(ed.play_box != null and not ed.timeline.visible and not ed.bar_scroll.visible, "entra no jogo: %s, ocupada %s" % [ed.status.text, ed._busy()])
+	if ed.play_box == null:
+		return
+	var pb: PlayMode = ed.play_box
+	var a: PlayActor = pb.world.actor()
+	check(a.ids.size() == 13, "controla a selecionada (roxa)")
+	pb.world.actors[1 - pb.world.current].pos.x = 1200.0 # longe do soco
+	await _wait(0.1)
+	# teclado
+	var x := a.pos.x
+	await _hold(KEY_D, true)
+	await _wait(0.4)
+	check(a.doing() == "andar" and a.pos.x > x + 5, "tecla D anda")
+	await _hold(KEY_SPACE, true)
+	await _hold(KEY_SPACE, false)
+	check(a.doing() == "pulo", "espaço pula")
+	await _hold(KEY_D, false)
+	await _wait(1.4)
+	check(a.doing() == "", "para (%s)" % a.doing())
+	await _hold(KEY_1, true)
+	await _hold(KEY_1, false)
+	check(a.doing() == "twerk", "tecla 1 dança (%s)" % a.doing())
+	# dois dedos: andar e bater
+	var left: Vector2 = pb.pads["esquerda"].get_global_rect().get_center()
+	var hit: Vector2 = pb.pads["bater"].get_global_rect().get_center()
+	x = a.pos.x
+	await _touch(left, 0, true)
+	await _wait(0.3)
+	check(a.pos.x < x and pb.pads["esquerda"].held, "dedo na seta anda")
+	await _touch(hit, 1, true)
+	check(a.doing() == "soco" and pb.pads["esquerda"].held, "segundo dedo bate")
+	await _touch(hit, 1, false)
+	await _touch(left, 0, false)
+	check(not pb.pads["esquerda"].held and not pb.pads["bater"].held, "soltou")
+	await _wait(1.2)
+	check(JSON.stringify(proj.to_dict()) == clean, "jogar não muda o projeto")
+	# escolher outra tocando nela
+	var other: PlayActor = pb.world.actors[1 - pb.world.current]
+	other.pos.x = 250.0
+	a.pos.x = 1000.0
+	await _wait(0.1)
+	pb.world.pose(ed.stage._xf) # sem tela o palco não é desenhado
+	await _click(ed.stage.get_global_transform() * Vector2(other.pos.x, other.pos.y - other.height() * 0.55))
+	check(pb.world.actor() == other, "toque escolhe a personagem")
+	await _hold(KEY_TAB, true)
+	await _hold(KEY_TAB, false)
+	check(pb.world.actor() == a, "Tab troca")
+	# cenário e pixelização com cliques
+	await _click((pb.buttons["cenario"] as Button).get_global_rect().get_center())
+	check(ed.look_box != null, "abre cenário")
+	await process_frame
+	await _click((ed.look_box.cards["praia"] as Button).get_global_rect().get_center())
+	check(proj.scene == "praia" and ed.stage._back.scene == "praia", "praia")
+	check(is_equal_approx(a.pos.y, proj.canvas.y * Backdrop.FLOOR), "pisa na areia")
+	var sl: Rect2 = ed.look_box.slider.get_global_rect()
+	await _mouse(Vector2(sl.end.x - 10, sl.get_center().y), 1)
+	await _mouse(Vector2(sl.position.x + sl.size.x * 0.5, sl.get_center().y), 3)
+	await _mouse(Vector2(sl.position.x + sl.size.x * 0.4, sl.get_center().y), 3)
+	await _mouse(Vector2(sl.position.x + sl.size.x * 0.4, sl.get_center().y), 2)
+	check(proj.pixel == 16 and ed.stage._pixels != null, "pixelizada (%d)" % proj.pixel)
+	var shut := ed.look_box.find_children("*", "Button", true, false).filter(func(b): return b.text == "Fechar")[0] as Button
+	await _click(shut.get_global_rect().get_center())
+	check(ed.look_box == null and pb.pads["pular"].visible and a.doing() != "pulo", "fechar não é pego pelos botões do jogo")
+	# gravar
+	await _hold(KEY_R, true)
+	await _hold(KEY_R, false)
+	check(pb.world.recording and pb.buttons["sair"].disabled, "gravando")
+	await _hold(KEY_LEFT, true)
+	await _wait(0.6)
+	await _hold(KEY_LEFT, false)
+	await _hold(KEY_ESCAPE, true)
+	await _hold(KEY_ESCAPE, false)
+	check(ed.play_box != null, "Esc não perde a gravação")
+	await _click((pb.buttons["gravar"] as Button).get_global_rect().get_center())
+	check(not pb.world.recording and not proj.clips[0].key_frames(a.root).is_empty(), "cena gravada: " + pb.info.text)
+	check(proj.clips[0].key_frames(other.root).is_empty(), "só quem foi controlada")
+	check(not a.customs.is_empty(), "a cena vira movimento")
+	await _click((pb.buttons["guardar"] as Button).get_global_rect().get_center())
+	check(ed._menu_box != null, "menu de movimentos")
+	await _wait(0.1)
+	ed._menu_box.get_child(0).get_child(0).get_child(1).get_child(0).pressed.emit()
+	check(proj.clips.size() == 2 and ed._menu_box == null and pb.can_process(), "movimento guardado")
+	await _click((pb.buttons["sair"] as Button).get_global_rect().get_center())
+	check(ed.play_box == null and ed.timeline.visible and ed.stage.play == null and ed.stage.sim_pose.is_empty(), "sai do jogo")
+	ed._toggle_play()
+	await _wait(0.2)
+	ed._toggle_play()
+	ed._undo()
+	check(proj.clips.size() == 1, "desfaz o movimento")
+	ed._undo()
+	check(proj.clips[0].tracks.is_empty() and proj.pixel == 16, "uma só vez desfaz a cena")
+	ed._undo()
+	check(proj.pixel == 1 and ed.stage._pixels == null, "desfaz a pixelização")
+	ed._undo()
+	check(proj.scene == "" and JSON.stringify(proj.to_dict()) == clean, "desfaz o cenário")
+	# animação feita à mão não se perde ao gravar por cima
+	ed.apply_animation(a.root, "nica_twerk")
+	ed.open_play()
+	pb = ed.play_box
+	pb.toggle_record()
+	await _wait(0.3)
+	pb.toggle_record()
+	check(proj.clips.size() == 2 and proj.clips[1].length == 24, "guardou a animação anterior")
+	ed.close_play()
+
+
 func _init() -> void:
 	ProjectFile._wipe("demo") # começa sempre do zero (dados de teste deste usuário do sistema)
 	var ed: Control = load("res://scripts/ui/editor.gd").new()
@@ -646,6 +793,7 @@ func _init() -> void:
 	_animate(ed)
 	await _base(ed)
 	await _links_and_live(ed)
+	await _play(ed)
 	await _tutorial(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)

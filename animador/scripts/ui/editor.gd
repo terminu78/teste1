@@ -129,7 +129,9 @@ func _ready() -> void:
 # ---------- construção da barra ----------
 func _build_bar(bar: Container) -> void:
 	play_btn = _btn(bar, "Play", _toggle_play)
+	_btn(bar, "Jogar", open_play)
 	_btn(bar, "Ao vivo", open_live)
+	_btn(bar, "Cenário", toggle_look)
 	undo_btn = _btn(bar, "Desfazer", _undo)
 	redo_btn = _btn(bar, "Refazer", _redo)
 	_btn(bar, "Salvar", _save)
@@ -212,6 +214,7 @@ func apply_layout(pt: Vector2) -> void:
 var _zoom := 1.0
 var _pan := Vector2.ZERO
 var _panning := false
+var _inset := 0.0             # faixa do topo ocupada pelos botões do modo de jogo
 
 
 ## Zoom em torno de um ponto do palco (coordenadas da tela).
@@ -251,14 +254,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _fit_stage() -> void:
-	var avail := view.size
+	var avail := view.size - Vector2(0, _inset)
 	if avail.x < 1 or avail.y < 1:
 		return
 	var s := minf(avail.x / project.canvas.x, avail.y / project.canvas.y) * _zoom
 	var room := (avail + Vector2(project.canvas) * s) * 0.5 - Vector2(60, 60) # a folha nunca some da vista
 	_pan = _pan.clamp(-room.max(Vector2.ZERO), room.max(Vector2.ZERO))
 	stage.scale = Vector2(s, s)
-	stage.position = (avail - Vector2(project.canvas) * s) * 0.5 + _pan
+	stage.position = (avail - Vector2(project.canvas) * s) * 0.5 + _pan + Vector2(0, _inset)
 	stage.input_rect = view.get_global_rect()
 
 
@@ -457,6 +460,8 @@ func _after_restore() -> void:
 	timeline.layout()
 	_sync_panel()
 	_fit_stage()
+	if look_box != null:
+		look_box.refresh()
 	undo_btn.disabled = not history.can_undo()
 	redo_btn.disabled = not history.can_redo()
 
@@ -464,6 +469,10 @@ func _after_restore() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or get_viewport().gui_get_focus_owner() is LineEdit: # digitando
+		return
+	if play_box != null:
+		if k.keycode == KEY_ESCAPE and _menu_box != null:
+			_close_menu()
 		return
 	if live_box != null:
 		if not k.echo and k.keycode in [KEY_SPACE, KEY_ESCAPE]:
@@ -498,6 +507,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_K: timeline.add_key_pose()
 			KEY_O: _toggle_onion()
 			KEY_F: reset_zoom()
+			KEY_J: open_play()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 				var m: int = k.keycode - KEY_1
 				if m >= Stage.Mode.DEFORM:
@@ -515,7 +525,7 @@ Ctrl+Z / Ctrl+Y: desfazer e refazer
 Ctrl+S: salvar no navegador
 1 Mover   2 Âncora   3 Cortar
 4 Deformar   5 Amolecer   6 Endurecer
-O: onion skin
+O: onion skin        J: modo de jogo
 Roda do mouse no palco: zoom
 Botão do meio: arrastar a vista        F: ajustar à tela
 Roda na linha do tempo: rolar (Ctrl: zoom, Shift: lados)
@@ -546,7 +556,7 @@ func _save() -> void:
 
 ## Alguma tela por cima do editor.
 func _busy() -> bool:
-	return _working or live_box != null or baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
+	return _working or play_box != null or live_box != null or baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
 
 
 # ---------- menu simples (texto + botões) ----------
@@ -584,6 +594,8 @@ func _close_menu() -> void:
 	if _menu_box != null:
 		_menu_box.queue_free()
 		_menu_box = null
+	if play_box != null:
+		play_box.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 # ---------- arquivo do projeto ----------
@@ -975,6 +987,180 @@ func end_live(keep: bool) -> void:
 	status.text = msg
 
 
+# ---------- modo de jogo ----------
+var play_box: PlayMode
+var _play_seen := []          # estado da tela antes de jogar
+var _filmed := {}             # personagens cuja animação atual veio de uma cena gravada
+
+
+func open_play() -> void:
+	if _busy():
+		return
+	if playing:
+		_toggle_play()
+	if _in_tutorial():
+		status.text = "Termine ou saia do tutorial para jogar"
+		return
+	if project.pieces.is_empty():
+		status.text = "Adicione uma personagem primeiro, em Modelos"
+		return
+	close_look()
+	_set_mode(Stage.Mode.MOVE)
+	var w := PlayWorld.new()
+	var err := w.setup(project, stage.clip, stage.rig, project_dir, int(stage.frame), stage.selected)
+	if err != "":
+		status.text = err
+		return
+	_filmed.clear()
+	_reset_sim()
+	_play_seen = [panel.visible, timeline.visible, stage.frame]
+	panel.visible = false
+	timeline.visible = false
+	bar_scroll.visible = false
+	status.visible = false
+	stage.play = w
+	play_box = PlayMode.new(w, stage)
+	play_box.finished.connect(close_play)
+	play_box.scene_ready.connect(_keep_scene)
+	play_box.look_requested.connect(toggle_look)
+	play_box.keep_requested.connect(_open_moves)
+	add_child(play_box)
+	_inset = 170.0
+	reset_zoom()
+	play_box.show_pose(0.0)
+
+
+func close_play() -> void:
+	if play_box == null:
+		return
+	close_look()
+	play_box.process_mode = Node.PROCESS_MODE_DISABLED # queue_free só vale no fim do quadro: não pode pôr outra pose no palco
+	play_box.queue_free()
+	play_box = null
+	stage.play = null
+	_inset = 0.0
+	panel.visible = _play_seen[0]
+	timeline.visible = _play_seen[1]
+	bar_scroll.visible = true
+	status.visible = true
+	_reset_sim()
+	stage.refresh_structure()
+	timeline.layout()
+	panel.refresh()
+	reset_zoom()
+	_set_frame(_play_seen[2])
+
+
+## A cena vira chaves: uma só entrada no desfazer. Animação feita à mão que seria
+## trocada pela cena fica guardada nos movimentos.
+func _keep_scene() -> void:
+	var w := play_box.world
+	history.begin(project, "Gravar cena")
+	var saved := ""
+	var who := w.actors.filter(func(a): return a.touched)
+	if who.any(func(a): return not _filmed.has(a.root) and not a.ids.all(func(id): return stage.clip.key_frames(id).is_empty())):
+		saved = _store_move()
+	var err := w.apply()
+	if err != "":
+		if saved != "":
+			project.clips.pop_back()
+		history.cancel()
+		play_box.info.text = err
+		return
+	project.physics.enabled = false # a física rodaria por cima da cena
+	for a in who:
+		_filmed[a.root] = true
+	_commit()
+	_refresh_moves()
+	play_box.info.text = "Cena gravada (%.1f s). Ver cena mostra; gravando de novo com outra personagem, as duas tocam juntas.%s" % [
+		float(stage.clip.length - w.start) / stage.clip.fps, "" if saved == "" else " Sua animação anterior ficou nos movimentos: %s." % saved]
+
+
+## Copia a animação atual para a lista de movimentos. Retorna o nome ou "".
+func _store_move() -> String:
+	if project.clips.size() >= Limits.MAX_CLIPS:
+		return ""
+	var c := AnimClip.from_dict(stage.clip.to_dict())
+	var n := 1
+	while project.clips.any(func(o): return o.name == "Movimento %d" % n):
+		n += 1
+	c.name = "Movimento %d" % n
+	project.clips.append(c)
+	return c.name
+
+
+func _refresh_moves() -> void:
+	for a in play_box.world.actors:
+		a.set_customs(project.clips)
+	play_box.refresh()
+	play_box.show_pose(0.0)
+
+
+func _open_moves() -> void:
+	var items := [["Guardar a animação atual", func():
+		_close_menu()
+		var n := [""]
+		_edit("Guardar movimento", func(): n[0] = _store_move())
+		_refresh_moves()
+		play_box.info.text = "Guardada como %s" % n[0] if n[0] != "" else "Limite de movimentos atingido"]]
+	for i in range(1, project.clips.size()):
+		var c: AnimClip = project.clips[i]
+		items.append(["Apagar " + c.name, func():
+			_close_menu()
+			_edit("Apagar movimento", func(): project.clips.erase(c))
+			_refresh_moves()])
+	items.append(["Fechar", _close_menu])
+	_menu("Movimentos seus. A animação que está na linha do tempo vira um botão no jogo e continua guardada mesmo que você grave uma cena por cima.", items)
+	play_box.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+# ---------- cenário e pixelização ----------
+var look_box: LookBox
+
+
+func toggle_look() -> void:
+	if look_box != null:
+		close_look()
+		return
+	if play_box == null and _busy():
+		return
+	look_box = LookBox.new(project)
+	look_box.scene_chosen.connect(set_scene)
+	look_box.pixel_changed.connect(set_pixel)
+	look_box.closed.connect(close_look)
+	add_child(look_box)
+	if play_box != null:
+		play_box.show_pads(false)
+
+
+func close_look() -> void:
+	if look_box != null:
+		look_box.queue_free()
+		look_box = null
+		if play_box != null:
+			play_box.show_pads(true)
+
+
+func set_scene(id: String) -> void:
+	_edit("Cenário", func(): project.scene = Backdrop.valid(id))
+	_after_look()
+
+
+func set_pixel(block: int, done: bool) -> void:
+	history.begin(project, "Pixelização")
+	project.pixel = clampi(block, 1, PixelView.SIZES[0])
+	if done:
+		_commit()
+	_after_look()
+
+
+func _after_look() -> void:
+	stage.refresh_look()
+	if play_box != null:
+		play_box.world.refresh_floor()
+		play_box.show_pose(0.0)
+
+
 func _delete_piece() -> void:
 	var id := stage.selected
 	if not project.pieces.has(id) or project.is_piece_locked(id):
@@ -1046,6 +1232,7 @@ func apply_format(o: Dictionary) -> void:
 		DocOps.set_length(stage.clip, o["length"]))
 	timeline.selection.clear()
 	timeline.layout()
+	stage.refresh_look()
 	reset_zoom()
 	_set_frame(clampf(stage.frame, 0, stage.clip.length - 1))
 

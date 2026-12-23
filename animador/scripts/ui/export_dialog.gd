@@ -52,7 +52,11 @@ func _ready() -> void:
 			names.append("%d%% (%d x %d)" % [s * 100, px.x, px.y])
 	scale_box = _option("Tamanho", names)
 	scale_box.select(_scales.find(1.0))
-	back = _option("Fundo", BACKGROUNDS.map(func(b): return b[0]))
+	var backs := BACKGROUNDS.map(func(b): return b[0])
+	if stage.project.scene != "":
+		backs.append("Cenário")
+	back = _option("Fundo", backs)
+	back.select(backs.size() - 1 if stage.project.scene != "" else 0)
 	if not FrameExporter.has_video():
 		format.set_item_disabled(FrameExporter.Format.GIF, true)
 		format.set_item_disabled(FrameExporter.Format.MP4, true)
@@ -131,7 +135,7 @@ func start() -> void:
 	add_child(exporter)
 	exporter.progress.connect(func(d, t): _info.text = "Exportando %d de %d. Deixe esta aba aberta." % [d, t])
 	var res := await exporter.run(stage, {"format": format.selected, "scale": _scales[scale_box.selected],
-		"background": BACKGROUNDS[back.selected][1], "loop_sway": loop})
+		"background": BACKGROUNDS[mini(back.selected, BACKGROUNDS.size() - 1)][1], "loop_sway": loop, "scene": back.selected >= BACKGROUNDS.size()})
 	exporter.queue_free()
 	exporter = null
 	_close.text = "Fechar"

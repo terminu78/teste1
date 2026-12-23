@@ -62,7 +62,7 @@ func test_everyone() -> void:
 		var view: String = ModelLibrary.find(id)["view"]
 		var base := JSON.stringify(_add(id).to_dict())
 		var list := ModelLibrary.animations(view)
-		check(list.size() == 6, "seis animações para " + id)
+		check(list.size() == 9, "nove animações para " + id)
 		for m in list:
 			var pr: AnimProject = AnimProject.from_dict(JSON.parse_string(base))["project"]
 			var dir: String = "teste_anim_" + id

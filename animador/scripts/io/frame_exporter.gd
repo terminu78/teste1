@@ -54,7 +54,7 @@ static func sheet_grid(count: int, cell: Vector2i) -> Vector2i:
 
 
 ## Corrotina (use `await`), com o nó já na árvore. `source` é o palco do editor.
-## opts = {format, scale, background: Color, loop_sway: bool}
+## opts = {format, scale, background: Color, loop_sway: bool, scene: bool (padrão: sim)}
 ## Retorna {"name", "mime", "bytes"} ou {"error": texto}.
 func run(source: Stage, opts: Dictionary) -> Dictionary:
 	_project = source.project
@@ -69,7 +69,7 @@ func run(source: Stage, opts: Dictionary) -> Dictionary:
 		size = (size - size % 2).max(Vector2i(16, 16))
 		if bg.a < 1.0:
 			bg = Color.WHITE
-	_build(source, size, bg)
+	_build(source, size, bg, opts.get("scene", true))
 	# no modo econômico a tela só desenha quando algo muda, e a espera travaria
 	var saver := OS.low_processor_usage_mode
 	OS.low_processor_usage_mode = false
@@ -78,12 +78,12 @@ func run(source: Stage, opts: Dictionary) -> Dictionary:
 		Format.CURRENT: res = await _current(int(source.frame))
 		Format.SHEET: res = await _sheet(size, opts["loop_sway"])
 		Format.ZIP: res = await _zip(opts["loop_sway"])
-		_: res = await _video(opts["format"] == Format.MP4, size, bg.a < 1.0, opts["loop_sway"])
+		_: res = await _video(opts["format"] == Format.MP4, size, bg.a < 1.0 and (_project.scene == "" or not opts.get("scene", true)), opts["loop_sway"])
 	OS.low_processor_usage_mode = saver
 	return {"error": "Exportação cancelada"} if cancelled else res
 
 
-func _build(source: Stage, size: Vector2i, background: Color) -> void:
+func _build(source: Stage, size: Vector2i, background: Color, scene := true) -> void:
 	_out = SubViewport.new()
 	var inner := SubViewport.new()
 	for v: SubViewport in [_out, inner]:
@@ -97,7 +97,7 @@ func _build(source: Stage, size: Vector2i, background: Color) -> void:
 	_stage = Stage.new()
 	_stage.set_process_unhandled_input(false)
 	_stage.scale = Vector2(size) / Vector2(_project.canvas)
-	_stage.setup_export(source, background)
+	_stage.setup_export(source, background, scene)
 	inner.add_child(_stage)
 	# o viewport guarda a cor já multiplicada pela transparência; sem desfazer
 	# isso, o PNG teria bordas escuras

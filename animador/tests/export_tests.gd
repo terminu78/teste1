@@ -129,6 +129,32 @@ func _init() -> void:
 	check(fall[19].get_used_rect().get_center().y > 95.0, "peça caiu")
 	pr.physics.enabled = false
 
+	# cenário e pixelização
+	pr.scene = "praia"
+	st.refresh_look()
+	var sc := _frames(await _export(st, FrameExporter.Format.ZIP))
+	check(sc[0].get_pixel(5, 5).a == 1.0 and _near(sc[0].get_pixel(318, 178), Color("f3d9a0")), "cenário entra: %s" % sc[0].get_pixel(318, 178))
+	var none := (await _run(st, {"format": FrameExporter.Format.CURRENT, "scale": 1.0, "background": Color(0, 0, 0, 0), "loop_sway": false, "scene": false}))
+	var ni := Image.new()
+	ni.load_png_from_buffer(none["bytes"])
+	check(ni.get_pixel(5, 5).a == 0.0, "exportar sem o cenário")
+	for block in [16, 7]: # 320x180 não é múltiplo de 7
+		pr.pixel = block
+		st.refresh_look()
+		var px := _frames(await _export(st, FrameExporter.Format.ZIP))
+		var flat := true
+		for y in 180:
+			for x in 320:
+				flat = flat and px[0].get_pixel(x, y).is_equal_approx(px[0].get_pixel(x - x % block, y - y % block))
+		check(flat and px[0].get_size() == Vector2i(320, 180), "blocos de %d" % block)
+		check(px[0].get_pixel(319, 100).a == 1.0 and px[0].get_pixel(100, 179).a == 1.0, "sem borda vazia")
+	pr.scene = ""
+	st.refresh_look()
+	var cut := _frames(await _export(st, FrameExporter.Format.ZIP))
+	check(cut[0].get_pixel(0, 0).a == 0.0 and cut[0].get_used_rect().size.x > 0, "pixelizada com fundo transparente")
+	pr.pixel = 1
+	st.refresh_look()
+
 	# cancelar e erros
 	var n0 := _temps()
 	var ex := FrameExporter.new()
@@ -150,6 +176,14 @@ func _init() -> void:
 	print("  %d frames %s: %d ms, %s (neste computador)" % [big.clips[0].length, big.canvas, Time.get_ticks_msec() - t0, String.humanize_size(rb["bytes"].size())])
 	print("EXPORTAR RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
+
+
+func _run(st: Stage, opts: Dictionary) -> Dictionary:
+	var ex := FrameExporter.new()
+	root.add_child(ex)
+	var r := await ex.run(st, opts)
+	ex.free()
+	return r
 
 
 func _temps() -> int:

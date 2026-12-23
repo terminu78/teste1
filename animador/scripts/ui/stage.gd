@@ -32,6 +32,7 @@ var onion_on := true
 ## mostra esta pose e não aceita edição.
 var sim_pose := {}
 
+var play: PlayWorld        # modo de jogo: quem dá a pose e a animação de cada peça
 var live: PhysicsWorld     # gravação ao vivo: os toques puxam as peças
 var focus_layer := ""      # trabalhar só nesta camada: as outras ficam apagadas
 var show_links := true
@@ -39,6 +40,9 @@ var screw := ""            # parafuso selecionado
 var _turn := []            # arrasto que gira peça parafusada: [ângulo do dedo, rotação, sentido]
 
 var _export := false       # desenha só as peças (exportação)
+var _scene_on := true      # na exportação o cenário é opcional
+var _back := Backdrop.new()
+var _pixels: PixelView     # só existe com a imagem pixelizada
 var _background := Color(0.86, 0.87, 0.9)
 
 var _xf := {}
@@ -60,6 +64,11 @@ var _grab_shape := PackedVector2Array()
 var _grab_from := Vector2.ZERO
 
 
+func _init() -> void:
+	_back.show_behind_parent = true
+	add_child(_back)
+
+
 func setup(p: AnimProject, c: AnimClip, dname: String) -> String:
 	project = p
 	clip = c
@@ -68,8 +77,9 @@ func setup(p: AnimProject, c: AnimClip, dname: String) -> String:
 
 
 ## Palco de exportação: mesmas peças e texturas do editor, sem guias.
-func setup_export(source: Stage, background: Color) -> void:
+func setup_export(source: Stage, background: Color, scene := true) -> void:
 	_export = true
+	_scene_on = scene
 	_background = background
 	_tex = source._tex
 	setup(source.project, source.clip, source.dir_name)
@@ -78,12 +88,30 @@ func setup_export(source: Stage, background: Color) -> void:
 func refresh_structure() -> String:
 	var err := rig.rebuild(project)
 	_order = project.draw_order()
+	refresh_look()
 	for id in project.pieces:
 		var rel: String = (project.pieces[id] as Piece).image
 		if rel != "" and not _tex.has(rel):
 			_tex[rel] = ProjectIO.load_texture(dir_name, rel)
 	queue_redraw()
 	return err
+
+
+## Cenário, pixelização ou tamanho da folha mudou.
+func refresh_look() -> void:
+	var scene := project.scene if _scene_on else ""
+	if project.pixel > 1:
+		if _pixels == null:
+			_pixels = PixelView.new()
+			_pixels.pen.draw.connect(func(): _paint(_pixels.pen))
+			add_child(_pixels)
+		_pixels.setup(project.canvas, project.pixel, scene)
+	elif _pixels != null:
+		_pixels.queue_free()
+		_pixels = null
+	_back.size = project.canvas
+	_back.scene = scene if _pixels == null else ""
+	queue_redraw()
 
 
 func set_frame(f: float) -> void:
@@ -94,21 +122,18 @@ func set_frame(f: float) -> void:
 func _draw() -> void:
 	if project == null:
 		return
-	draw_rect(Rect2(Vector2.ZERO, Vector2(project.canvas)), _background, true)
+	if _pixels != null: # a folha é desenhada pequena, à parte; aqui ficam só as guias
+		_pixels.refresh()
+	else:
+		_paint(self)
 	if _export or not sim_pose.is_empty():
 		_xf = sim_pose.duplicate()
-		_draw_all(Color.WHITE)
 		if live != null and not _export:
 			for q in live.grab_lines():
 				draw_line(q[0], q[1], Color(1, 0.85, 0.2), 3.0 / maxf(scale.x, 0.0001), true)
 				draw_circle(q[1], 12.0 / maxf(scale.x, 0.0001), Color(1, 0.85, 0.2, 0.7))
 		return
-	if onion_on:
-		for g in OnionSkin.ghosts(int(frame), onion_before, onion_after, clip.length, clip.loop):
-			rig.solve(project, clip, g["frame"], _xf)
-			_draw_all(Color(g["tint"], g["alpha"]), g["frame"])
 	rig.solve(project, clip, frame, _xf)
-	_draw_all(Color.WHITE)
 	_draw_base()
 	if selected != "" and _xf.has(selected):
 		var p: Piece = project.pieces[selected]
@@ -124,6 +149,22 @@ func _draw() -> void:
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 	if show_links or mode >= Mode.SCREW:
 		_draw_links()
+
+
+## A folha com as peças, sem guias, em `ci` (o próprio palco ou a versão pixelizada).
+func _paint(ci: CanvasItem) -> void:
+	if project.scene == "" or not _scene_on:
+		ci.draw_rect(Rect2(Vector2.ZERO, Vector2(project.canvas) if ci == self else _pixels.area), _background, true)
+	if _export or not sim_pose.is_empty():
+		_xf = sim_pose.duplicate()
+		_draw_all(ci, Color.WHITE)
+		return
+	if onion_on:
+		for g in OnionSkin.ghosts(int(frame), onion_before, onion_after, clip.length, clip.loop):
+			rig.solve(project, clip, g["frame"], _xf)
+			_draw_all(ci, Color(g["tint"], g["alpha"]), g["frame"])
+	rig.solve(project, clip, frame, _xf)
+	_draw_all(ci, Color.WHITE)
 
 
 ## Parafusos (cinza = uma camada, dourado = atravessa) e cola (azul). Só no editor.
@@ -284,19 +325,23 @@ func brush_radius(p: Piece) -> float:
 	return brush * maxf(p.size.x, p.size.y)
 
 
-func _draw_all(base: Color, at := -1.0) -> void:
+func _draw_all(ci: CanvasItem, base: Color, at := -1.0) -> void:
 	var f := at if at >= 0.0 else frame
+	var c := clip
 	for id in _order:
 		if not _xf.has(id):
 			continue
 		var p: Piece = project.pieces[id]
-		var alpha := PieceOps.opacity(clip, p, f)
+		if play != null:
+			c = play.clip_of(id)
+			f = play.frame_of(id)
+		var alpha := PieceOps.opacity(c, p, f)
 		if alpha <= 0.0:
 			continue
 		if focus_layer != "" and p.layer_id != focus_layer and not _export and sim_pose.is_empty():
 			alpha *= 0.22
 		var tint := Color(base, base.a * alpha)
-		draw_set_transform_matrix(_xf[id])
+		ci.draw_set_transform_matrix(_xf[id])
 		var r := Rect2(-p.pivot, p.size)
 		var tex: Texture2D = _tex.get(p.image)
 		if p.mesh != null:
@@ -304,16 +349,16 @@ func _draw_all(base: Color, at := -1.0) -> void:
 			if at < 0.0 and sway.points.has(id):
 				pts = sway.points[id]
 			else:
-				pts = p.mesh.points(p.size, p.pivot, MeshOps.shape_at(clip, id, f))
+				pts = p.mesh.points(p.size, p.pivot, MeshOps.shape_at(c, id, f))
 			var col := tint if tex != null else Color.from_hsv(_hue(id), 0.55, 0.9) * tint
-			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), p.mesh.indices, pts,
+			RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), p.mesh.indices, pts,
 				PackedColorArray([col]), p.mesh.uvs, PackedInt32Array(), PackedFloat32Array(),
 				tex.get_rid() if tex != null else RID())
 		elif tex != null:
-			draw_texture_rect(tex, r, false, tint)
+			ci.draw_texture_rect(tex, r, false, tint)
 		else:
-			draw_rect(r, Color.from_hsv(_hue(id), 0.55, 0.9) * tint, true)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+			ci.draw_rect(r, Color.from_hsv(_hue(id), 0.55, 0.9) * tint, true)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _hue(id: String) -> float:
@@ -326,9 +371,9 @@ func pick(point: Vector2) -> String:
 		var p: Piece = project.pieces[id]
 		if project.is_piece_locked(id) or not _xf.has(id):
 			continue
-		if focus_layer != "" and p.layer_id != focus_layer and live == null:
+		if focus_layer != "" and p.layer_id != focus_layer and live == null and play == null:
 			continue
-		if PieceOps.opacity(clip, p, frame) < 0.02:
+		if PieceOps.opacity(clip if play == null else play.clip_of(id), p, frame if play == null else play.frame_of(id)) < 0.02:
 			continue # invisível neste frame
 		var local: Vector2 = (_xf[id] as Transform2D).affine_inverse() * point
 		if Rect2(-p.pivot, p.size).has_point(local):

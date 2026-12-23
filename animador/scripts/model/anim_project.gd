@@ -13,6 +13,8 @@ var clips: Array[AnimClip] = []
 var screws: Array[Screw] = []
 var physics := PhysicsSettings.new()
 var base: BaseShape = null        # silhueta guia (null = sem base)
+var scene := ""                   # cenário (Backdrop.LIST); "" = sem
+var pixel := 1                    # lado do pixel na folha (PixelView.SIZES); 1 = lisa
 var _counter := 0
 
 
@@ -38,6 +40,8 @@ func assign(o: AnimProject) -> void:
 	screws = o.screws
 	physics = o.physics
 	base = o.base
+	scene = o.scene
+	pixel = o.pixel
 	_counter = maxi(_counter, o._counter)
 
 
@@ -236,6 +240,10 @@ func to_dict() -> Dictionary:
 		d["screws"] = screws.map(func(s): return s.to_dict())
 	if base != null:
 		d["base"] = base.to_dict()
+	if scene != "":
+		d["scene"] = scene
+	if pixel > 1:
+		d["pixel"] = pixel
 	return d
 
 
@@ -262,6 +270,8 @@ static func from_dict(d: Variant) -> Dictionary:
 		pr.base = BaseShape.from_dict(d["base"])
 		if pr.base == null:
 			return {"project": null, "error": "Base inválida"}
+	pr.scene = Backdrop.valid(d.get("scene"))
+	pr.pixel = int(Limits.num(d.get("pixel"), 1, 1, PixelView.SIZES[0]))
 	pr._counter = int(Limits.num(d.get("counter"), 0, 0, 1000000))
 	for x in rl:
 		var l := Layer.from_dict(x)

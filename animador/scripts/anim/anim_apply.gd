@@ -79,13 +79,7 @@ static func apply(project: AnimProject, clip: AnimClip, dir_name: String, piece_
 	for id in moved:
 		if project.is_piece_locked(id):
 			return {"error": "Há peças em camada travada"}
-	var src := _source(model["base"])
 	var view := ViewGuess.of_character(project, piece_id)
-	var g := Guide.new()
-	g.body = src
-	g.side = ViewGuess.is_side(model["view"])
-	g.flip = -1.0 if g.side and view == "lado_e" else 1.0
-	g.swap = g.side and _depth(body, "bd", "cd") > _depth(body, "be", "ce")
 	var n := int(model["length"])
 	var fresh: bool = ids.all(func(id): return clip.key_frames(id).is_empty())
 	if fresh:
@@ -99,8 +93,43 @@ static func apply(project: AnimProject, clip: AnimClip, dir_name: String, piece_
 		return {"error": "Não cabe: o limite é de %d frames" % Limits.MAX_FRAMES}
 	clip.length = maxi(clip.length, from + size)
 	_clear(project, clip, moved, body.root, from, size)
+	_write(model, body, view, clip, from, rate, size)
+	if model.has("z") and view != "costas":
+		_arms_in_front(body)
+	var kept := _fit(body, clip) if fresh else 1.0
+	return {"start": from, "length": size, "parts": moved.size(), "scale": kept}
+
+
+## Mede a personagem uma vez, para montar vários movimentos (modo de jogo).
+static func measure(project: AnimProject, dir_name: String, ids: Array) -> Body:
+	return _measure(project, ids, func(p: Piece): return ProjectIO.load_image(dir_name, p.image))
+
+
+## Um movimento pronto num clipe à parte: não mexe no projeto.
+static func clip_for(body: Body, view: String, model: Dictionary) -> AnimClip:
+	var c := AnimClip.new()
+	c.name = model["id"]
+	c.fps = int(model["fps"])
+	c.length = int(model["length"])
+	_write(model, body, view, c, 0, 1.0, c.length)
+	return c
+
+
+## Quanto a personagem é maior que a da animação original.
+static func scale_of(body: Body, model: Dictionary) -> float:
+	return _scale(_source(model["base"]), body)
+
+
+## Escreve as chaves da animação em `clip`, a partir de `from`.
+static func _write(model: Dictionary, body: Body, view: String, clip: AnimClip, from: int, rate: float, size: int) -> void:
+	var src := _source(model["base"])
+	var g := Guide.new()
+	g.body = src
+	g.side = ViewGuess.is_side(model["view"])
+	g.flip = -1.0 if g.side and view == "lado_e" else 1.0
+	g.swap = g.side and _depth(body, "bd", "cd") > _depth(body, "be", "ce")
 	var orig := g.clip
-	orig.length = n
+	orig.length = int(model["length"])
 	var frames := {}
 	for key in model["keys"]:
 		for prop in model["keys"][key]:
@@ -125,10 +154,6 @@ static func apply(project: AnimProject, clip: AnimClip, dir_name: String, piece_
 			continue
 		used[to] = true
 		_pose(g, f, body, clip, to, frames[f], last)
-	if model.has("z") and view != "costas":
-		_arms_in_front(body)
-	var kept := _fit(body, clip) if fresh else 1.0
-	return {"start": from, "length": size, "parts": moved.size(), "scale": kept}
 
 
 ## Um pulo não pode sair da folha: se preciso, a personagem diminui, com os pés
@@ -473,12 +498,21 @@ static func _clear(project: AnimProject, clip: AnimClip, ids: Array, root: Strin
 
 ## Soco e twerk usam os braços à frente do corpo.
 static func _arms_in_front(b: Body) -> void:
+	var z := front_z(b)
+	for id in z:
+		(b.project.pieces[id] as Piece).z = z[id]
+
+
+## Peças dos braços que precisam passar para a frente: id -> z novo.
+static func front_z(b: Body) -> Dictionary:
 	var top := -INF
+	var out := {}
 	for k in ["corpo", "quadril", "tronco"]:
 		if b.parts.has(k):
 			top = maxf(top, (b.project.pieces[b.parts[k]] as Piece).z)
 	if top == -INF:
-		return
+		return out
 	for q in [["be", 1], ["ae", 2], ["bd", 1], ["ad", 2]]:
 		if b.parts.has(q[0]) and (b.project.pieces[b.parts[q[0]]] as Piece).z <= top:
-			(b.project.pieces[b.parts[q[0]]] as Piece).z = int(top) + q[1]
+			out[b.parts[q[0]]] = int(top) + q[1]
+	return out

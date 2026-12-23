@@ -21,7 +21,7 @@ func reset() -> void:
 
 
 ## `pose` = id -> Transform2D global do quadro atual.
-func update(project: AnimProject, clip: AnimClip, frame: float, pose: Dictionary, delta: float) -> void:
+func update(project: AnimProject, clip: AnimClip, frame: float, pose: Dictionary, delta: float, play: PlayWorld = null) -> void:
 	points.clear()
 	var strength := project.physics.sway
 	if strength <= 0.0:
@@ -38,7 +38,7 @@ func update(project: AnimProject, clip: AnimClip, frame: float, pose: Dictionary
 		var xf: Transform2D = pose[id]
 		if absf(xf.determinant()) < 0.000001:
 			continue
-		var pts := p.mesh.points(p.size, p.pivot, MeshOps.shape_at(clip, id, frame))
+		var pts := p.mesh.points(p.size, p.pivot, MeshOps.shape_at(clip if play == null else play.clip_of(id), id, frame if play == null else play.frame_of(id)))
 		if not _st.has(id):
 			var idx := PackedInt32Array()
 			var amt := PackedFloat32Array()

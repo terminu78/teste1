@@ -8,6 +8,7 @@ Animação por peças estilo Flash, offline. Projeto Godot independente (esta pa
     godot --headless --path . --script res://tests/anim_tests.gd  # animações prontas em todas as personagens
     godot --headless --path . --script res://tests/physics_tests.gd   # física e camadas
     godot --headless --path . --script res://tests/layer_tests.gd     # parafusos, cola, 3 camadas e gravação ao vivo
+    godot --headless --path . --script res://tests/play_tests.gd      # modo de jogo, cenas, cenário
     xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tests/export_tests.gd   # exportação (precisa de tela)
     node tests/video_test.js /caminho/do/ffmpeg   # codificador de GIF
     # abrir project.godot no Godot e F5 para o editor
@@ -30,6 +31,13 @@ deixa girar; o que fura atravessa todas ou quantas você escolher; a cola faz du
 Ao vivo: a animação toca com a física, você puxa as peças com o dedo ou o mouse e tudo vira chaves.
 "Marionete" conduz pelo quadril ou tronco; "Boneco de pano" solta o corpo inteiro.
 
+Jogar (tecla J): controle a personagem. Setas ou A/D andam, Espaço pula, S agacha, J ou Enter bate, 1 a 9
+fazem danças e movimentos, Tab ou um toque troca de personagem; no celular há botões na tela, com vários
+dedos. A animação da linha do tempo e as guardadas viram movimentos. "Gravar cena" (R) transforma o jogo em
+chaves, até 60 s; gravando de novo com outra personagem, as que já têm animação tocam junto.
+Cenário: deserto, cidade, floresta ou praia, e um controle de pixelização, de muito pixelada a lisa.
+Os dois são salvos no projeto e entram na exportação (em Fundo dá para tirar o cenário).
+
 Modelos: abre os personagens prontos; os marcados "(peças)" vêm articulados.
 Aba Malha: Deformar puxa a imagem (grava chave no frame), Amolecer e Endurecer pintam
 a dureza. Laranja balança no Play, azul não deforma.
@@ -38,7 +46,7 @@ Aba Base: a silhueta guia da personagem. Vem de uma imagem, das peças da cena o
 forma e as juntas são editáveis. A partir dela o app importa e monta uma folha de peças, encaixa as
 peças da cena ou cria 11 peças novas, já ligadas. A base nunca aparece na exportação.
 
-Animar personagem (aba Peças): aplica twerk, pulo, espacate, soco, queda ou arremesso em qualquer
+Animar personagem (aba Peças): aplica andar, agachar, passinho, twerk, pulo, espacate, soco, queda ou arremesso em qualquer
 personagem ligada, com qualquer quantidade de peças, a partir do frame atual. O app identifica se ela
 está de frente, de costas ou de lado (e para onde olha) e mostra as animações feitas para essa vista;
 a opção Vista corrige.
