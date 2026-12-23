@@ -31,6 +31,7 @@ var _fall := 0.0
 var _hits := {}
 var _home := Vector2.ZERO
 var _sprite := Sprite2D.new()
+var _tip: Label ## ensina o que fazer com o caixote
 
 
 func _ready() -> void:
@@ -62,6 +63,11 @@ func _ready() -> void:
 	_sprite.texture = Sprites.item(kind)
 	_sprite.scale = Vector2(_d.scale, _d.scale)
 	add_child(_sprite)
+	if kind == "caixote":
+		_tip = Hint.tip(0.0)
+		_tip.top_level = true
+		_tip.visible = false
+		add_child(_tip)
 
 
 func hit_rect() -> Rect2:
@@ -158,7 +164,19 @@ func remove() -> void:
 	queue_free()
 
 
+## Até ela pegar o jeito: primeiro empurrar, depois subir.
+func _teach() -> void:
+	var d := level.player.global_position - global_position
+	var moved := absf(global_position.x - _home.x) > 60.0
+	_tip.visible = not held and level.home == null and absf(d.x) < 150.0 and absf(d.y) < 60.0 and not level.player.locked
+	if _tip.visible:
+		_tip.text = "SUBA: pule em cima" if moved else ("EMPURRE: ande contra ele  >" if d.x < 0.0 else "<  EMPURRE: ande contra ele")
+		_tip.global_position = global_position + Vector2(-150, -158)
+
+
 func _physics_process(delta: float) -> void:
+	if _tip != null:
+		_teach()
 	if freeze:
 		return
 	_age = 0.0 if held else _age + delta

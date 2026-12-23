@@ -328,8 +328,29 @@ func blink() -> void:
 func _fit_view() -> void:
 	if not is_inside_tree(): # fase guardada enquanto ela sonha
 		return
-	_view = get_viewport_rect().size
+	_view = get_viewport_rect().size / camera.zoom.x
 	camera.limit_bottom = int(bottom + maxf(0.0, _view.y - VIEW.y) * 0.55)
+
+
+## Roda do mouse, teclas + e - e pinça mudam Game.zoom; a câmera chega lá aos poucos.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		Game.zoom_by(0.06 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -0.06)
+	elif event.is_action_pressed("zoom_in", true):
+		Game.zoom_by(0.1)
+	elif event.is_action_pressed("zoom_out", true):
+		Game.zoom_by(-0.1)
+	elif event.is_action_pressed("zoom_rest"):
+		Game.zoom_by(Game.ZOOM_REST - Game.zoom)
+
+
+func _apply_zoom(k: float) -> void:
+	var z := lerpf(camera.zoom.x, Game.lens(), k)
+	if absf(z - Game.lens()) < 0.002:
+		z = Game.lens()
+	if z != camera.zoom.x:
+		camera.zoom = Vector2(z, z)
+		_fit_view()
 
 
 ## O dedo que guia a mão, em coordenadas da fase.
@@ -346,6 +367,7 @@ func near_hands(at: Vector2) -> bool:
 
 
 func snap_camera() -> void:
+	_apply_zoom(1.0)
 	camera.position = _camera_goal()
 	camera.reset_physics_interpolation()
 	camera.force_update_scroll() # sem isto o primeiro quadro mostra o canto do mapa
@@ -370,6 +392,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not player.dead and not player.locked and not dream and home == null:
 		Game.time += delta
+	_apply_zoom(1.0 - exp(-9.0 * delta))
 	var goal := _camera_goal()
 	camera.position.x = lerpf(camera.position.x, goal.x, 1.0 - exp(-5.0 * delta))
 	camera.position.y = lerpf(camera.position.y, goal.y, 1.0 - exp(-7.0 * delta))

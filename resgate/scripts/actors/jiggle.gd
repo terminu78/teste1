@@ -8,6 +8,7 @@ const STIFF := 260.0
 const DRIVE := 0.00006 ## aceleração em px/s² vira deformação
 const MAX := 0.28
 
+var loose := false ## corpo mais solto: balança mais e por mais tempo
 var _q := Vector2.ZERO ## x: inclinação, y: estica (+) ou amassa (-)
 var _v := Vector2.ZERO
 var _last := Vector2.INF
@@ -26,7 +27,7 @@ static func wrap(art: Node2D) -> Jiggle:
 
 ## Pancada direta: dir em px/s, como um tranco.
 func bump(dir: Vector2) -> void:
-	_v += Vector2(-dir.x, dir.y) * 0.0012
+	_v += Vector2(-dir.x, dir.y) * 0.0012 * Game.squash * 2.0
 
 
 func _physics_process(delta: float) -> void:
@@ -41,7 +42,7 @@ func _physics_process(delta: float) -> void:
 	if push.length_squared() > 1.0e11: # teleporte: ignora
 		push = Vector2.ZERO
 	var size := Game.squash * 2.0
-	var fade := lerpf(26.0, 5.0, Game.sway)
+	var fade := lerpf(26.0, 5.0, Game.sway) * (0.55 if loose else 1.0)
 	# parado no ar estica um pouco; tranco para cima ou para baixo amassa e treme
 	var goal := Vector2(clampf(-speed.x * 0.00012, -0.08, 0.08), clampf(absf(speed.y) * 0.00005, 0.0, 0.05)) * size
 	_v += (Vector2(-push.x * 0.4, push.y) * DRIVE * size) + (goal - _q) * STIFF * delta

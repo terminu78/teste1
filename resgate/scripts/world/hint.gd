@@ -10,7 +10,7 @@ const TEXTS := {
 	5: ["No ar, baixo + bolsada\nquica até em espinhos", "No ar, alavanca para baixo\n+ rosa: quica em espinhos"],
 	7: ["ESPACATE: segure S ou seta para baixo\nPombo mergulhando? Passa por cima", "ESPACATE: alavanca para baixo\nPombo mergulhando? Passa por cima"],
 	8: ["PEDRAS: pule, passe com o dash\nou rebata com a bolsa", "PEDRAS: pule, passe com o dash\nou rebata com a bolsa"],
-	9: ["CAIXOTE: empurre e suba\nBOLA: a bolsada devolve", "CAIXOTE: empurre e suba\nBOLA: a bolsada devolve"],
+	9: ["CAIXOTE: ande contra ele\nSuba e alcance o café", "CAIXOTE: ande contra ele\nSuba e alcance o café"],
 	10: ["TÚNEL: segure S ou seta para baixo\ne ande para rastejar", "TÚNEL: alavanca na diagonal\npara baixo faz rastejar"],
 	11: ["GATINHO: L ou E para abraçar\nCura 2 corações. Ele merece", "GATINHO: botão amarelo abraça\nCura 2 corações. Ele merece"],
 	12: ["MOUSE: cada botão move uma mão\nClique: tapa. Segure: agarra e joga", "MÃO: encoste o dedo perto dela\nRápido: tapa. Segure: agarra e joga"],

@@ -11,7 +11,7 @@ const J := {
 }
 const PARTS := {
 	"cabeca": ["ombro", "topo"], "tronco": ["quadril", "ombro"], "quadril": ["quadril", "ombro"], "coxa": ["quadril", "joelho"],
-	"canela": ["joelho", "pe"], "braco": ["ombro", "cotovelo"], "antebraco": ["cotovelo", "mao"], "mao": ["punho", "mao"],
+	"canela": ["joelho", "pe"], "braco": ["ombro", "cotovelo"], "antebraco": ["cotovelo", "mao"], "mao": ["punho", "mao"], "manga": ["ombro", "cotovelo"],
 }
 
 static var _corner := {}

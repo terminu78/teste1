@@ -86,6 +86,7 @@ var _box := RectangleShape2D.new()
 var _shape := CollisionShape2D.new()
 var _low := false ## teto baixo: não dá para levantar
 var _hug := 0.0
+var _hug_low := false ## abraço ajoelhada: agachada ou em túnel
 var _kitten: Kitten
 var _rag_t := 0.0 ## tombo automático: tempo até levantar
 var _rag_auto := false
@@ -101,6 +102,9 @@ var _was_floor := true
 var _ghost_t := 0.0
 var _ghosts: Array[Sprite2D] = []
 var _sprite: AnimatedSprite2D
+var _jig: Jiggle
+var _squat := false ## estava agachada no passo anterior
+var _creep := 0.0
 var _slash: AnimatedSprite2D
 
 
@@ -114,7 +118,7 @@ func _ready() -> void:
 	_fit(STAND)
 	_sprite = Sprites.make("heroina", "idle", Vector2(210, 384))
 	add_child(_sprite)
-	Jiggle.wrap(_sprite)
+	_jig = Jiggle.wrap(_sprite)
 	_slash = Sprites.make("fx", "slash", Vector2(120, 130), 0.72)
 	_slash.visible = false
 	_slash.animation_finished.connect(func() -> void: _slash.visible = false)
@@ -218,7 +222,8 @@ func _physics_process(delta: float) -> void:
 	# baixo + lado rasteja; debaixo de teto baixo ela continua agachada mesmo sem apertar
 	crouching = is_on_floor() and _dash <= 0.0 and (_low or (axis.y > 0.5 and axis.y >= absf(axis.x) * 0.7 and _attack_cd <= 0.0 and _heal <= 0.0 and _hug <= 0.0))
 	crawling = crouching and absf(axis.x) > 0.25
-	_fit(LOW if crouching or _low else STAND)
+	_fit(LOW if crouching or _low or _hug > 0.0 and _hug_low else STAND)
+	_bounce_low(delta)
 	if _dash > 0.0:
 		velocity = Vector2(facing * DASH_SPEED, 0)
 		_trail(delta)
@@ -237,6 +242,20 @@ func _physics_process(delta: float) -> void:
 	if hands.active and absf(axis.x) <= 0.25 and absf(hands.aim().x - global_position.x) > 12.0 and _attack <= 0.0 and _dash <= 0.0:
 		facing = signf(hands.aim().x - global_position.x)
 	_animate(axis.x)
+
+
+## Agachar, levantar e rastejar dão um tranco no corpo todo, que fica balançando até assentar.
+func _bounce_low(delta: float) -> void:
+	var down := crouching or _low
+	if down != _squat:
+		_squat = down
+		_jig.bump(Vector2(-facing * 500.0, 2600.0 if down else -2200.0))
+	_jig.loose = down
+	if crawling:
+		_creep += delta * absf(velocity.x) / CRAWL
+		if _creep > 0.36: # a cada braçada
+			_creep = 0.0
+			_jig.bump(Vector2(facing * 420.0, 900.0))
 
 
 ## Dorme em qualquer chão. Na cama, depois de um instante, começa o sonho.
@@ -535,7 +554,10 @@ func _start_hug(k: Kitten) -> void:
 	velocity.x = 0.0
 	k.held(true)
 	_sprite.stop()
-	_sprite.play("hug")
+	_hug_low = crouching or _low
+	if _hug_low:
+		_jig.bump(Vector2(0, 1500))
+	_sprite.play("hug_low" if _hug_low else "hug")
 	Sfx.play("lamp", 1.4)
 
 
@@ -814,11 +836,14 @@ func _animate(x: float) -> void:
 		anim = "look_up"
 	if hands.active and _hands_shown() and _hurt <= 0.0 and not crouching and not _low:
 		# corpo sem os braços: quem desenha as mãos é Hands
-		if anim == "walk":
-			_sprite.speed_scale = 0.55
-		anim = {"walk": "m_run", "run": "m_run", "jump": "m_jump", "fall": "m_fall"}.get(anim, "m_idle")
+		anim = {"walk": "m_walk", "run": "m_run", "jump": "m_jump", "fall": "m_fall"}.get(anim, "m_idle")
 	elif anim == "idle" and look.y < -0.35:
 		anim = "look_up"
+	# o passo acompanha a velocidade de verdade: nada de pernas correndo no lugar
+	if anim in ["walk", "m_walk"]:
+		_sprite.speed_scale = clampf(absf(velocity.x) / WALK, 0.4, 1.2)
+	elif anim in ["run", "m_run"]:
+		_sprite.speed_scale = clampf(absf(velocity.x) / SPEED, 0.45, 1.15)
 	anim = _mood(anim)
 	if _sprite.animation != anim:
 		_sprite.play(anim)

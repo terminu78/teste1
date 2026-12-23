@@ -129,6 +129,7 @@ func _pause_menu() -> void:
 	options.append(["fone", "Telefone"] if level.home != null else ["wake", "Acordar"] if level.dream else ["retry", "Recomeçar a onda" if level.arena != null else "Voltar ao último poste"])
 	options.append_array(_sound_options())
 	options.append_array(_feel_options())
+	options.append(_zoom_option())
 	options.append(["title", "Menu" if level.home != null else "Desistir dele"])
 	hud.open_menu("PAUSA", "Moedas: %d" % Game.purse if level.home != null else "%s   |   %d derrotas" % [Game.clock(Game.time), Game.deaths], options)
 
@@ -750,6 +751,8 @@ func _close_home_menu() -> void:
 func _on_home_choice(id: String, what: String, slot: int) -> void:
 	if id == "ajuste":
 		Game.set(what, clampf(slot / 20.0, 0.0, 1.0))
+		if what == "zoom" and level != null: # pausada, a câmera não anda sozinha
+			level.snap_camera()
 		Game.save_soon()
 		return
 	if id == "mini":
@@ -823,6 +826,10 @@ func _cuddle_menu(focus := "") -> void:
 
 
 ## Barras deslizantes: amassado e balanço dos golpes.
+func _zoom_option() -> Array:
+	return ["ajuste:zoom", "Zoom", null, false, "zoom"]
+
+
 func _feel_options() -> Array:
 	return [["ajuste:squash", "Distorção", null, false, "squash"], ["ajuste:sway", "Balanço", null, false, "sway"]]
 

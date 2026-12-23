@@ -561,6 +561,56 @@ func _physics() -> void:
 	await frames(35)
 	check(p.velocity.x < -380.0, "espacate desliza ladeira abaixo")
 	Input.action_release("down")
+	# --- desenhos: nenhum objeto invisível, e o passo segue a velocidade
+	for f in DirAccess.get_files_at("res://art/itens"):
+		if f.ends_with(".png.import") or f.ends_with(".png"):
+			var img := (load("res://art/itens/" + f.trim_suffix(".import")) as Texture2D).get_image()
+			if img.is_compressed():
+				img.decompress()
+			if img.get_used_rect().get_area() < 100:
+				check(false, "desenho vazio: " + f)
+	check(p._sprite.sprite_frames.has_animation("m_walk") and p._sprite.sprite_frames.has_animation("hug_low"), "caminhada sem braços e abraço ajoelhada existem")
+	# --- zoom
+	var wide := lv._view.x
+	Game.zoom = 1.0
+	await frames(90)
+	check(absf(lv.camera.zoom.x - 1.8) < 0.01 and lv._view.x < wide * 0.6, "zoom aproxima")
+	Game.zoom_by(-9.0)
+	await frames(90)
+	check(absf(lv.camera.zoom.x - 0.8) < 0.01, "e afasta, com limite")
+	Game.zoom = Game.ZOOM_REST
+	await frames(90)
+	check(absf(lv.camera.zoom.x - 1.0) < 0.01, "e volta ao normal")
+	var pad: TouchControls = _main.hud.touch
+	pad.visible = true
+	for y: float in [300.0, pad.size.y * 0.5]: # em cima e na área da alavanca
+		Game.zoom = Game.ZOOM_REST
+		pad._press(0, Vector2(100, y))
+		pad._press(1, Vector2(300, y))
+		check(pad._pinch.size() == 2 and pad._stick < 0, "dois dedos viram pinça, não alavanca")
+		var drag := InputEventScreenDrag.new()
+		drag.index = 1
+		drag.position = Vector2(500, y)
+		pad._input(drag)
+		check(Game.zoom > Game.ZOOM_REST + 0.3, "abrir os dedos aproxima")
+		pad._release(0)
+		pad._release(1)
+		check(pad._pinch.is_empty() and pad._stick < 0 and pad._free < 0, "soltar encerra a pinça")
+	pad.visible = false
+	Game.zoom = Game.ZOOM_REST
+	# --- abraço agachada
+	var cat0: Kitten = lv.kittens[0]
+	p.velocity = Vector2.ZERO
+	p.global_position = cat0.global_position + Vector2(-40, 0)
+	Input.action_press("down")
+	await frames(30)
+	check(p.crouching and p._jig.loose, "agachada, o corpo fica mais solto")
+	await tap("heal")
+	await frames(10)
+	check(p._hug > 0.0 and p._sprite.animation == "hug_low", "abraça o gatinho sem levantar")
+	Input.action_release("down")
+	await frames(90)
+	check(p._hug <= 0.0 and p._kitten == null and p.crouching == false, "e depois levanta")
 	# --- caixote
 	var crates := lv.props.filter(func(q: Prop) -> bool: return q.kind == "caixote")
 	crates.sort_custom(func(a: Prop, b: Prop) -> bool: return a.position.x < b.position.x)

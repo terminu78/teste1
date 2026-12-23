@@ -25,6 +25,10 @@ func _ready() -> void:
 		await _snap("e_fase", 60)
 		get_tree().quit()
 		return
+	if OS.has_environment("SO_AJUSTES"):
+		await _ajustes(m)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_CASA"):
 		await _casa(m)
 		get_tree().quit()
@@ -655,6 +659,55 @@ func _fisica(m: Node) -> void:
 	lv.boss.die()
 	p.global_position = lv.boyfriend.position - Vector2(230, 0)
 	await _snap("f_namorado", 60)
+
+
+## Zoom, braços, caixote e abraço ajoelhada.
+func _ajustes(m: Node) -> void:
+	Game.new_run()
+	m.start_level()
+	var lv: Level = m.level
+	var p := lv.player
+	p.locked = false
+	p.god = true
+	var crate: Prop = lv.props.filter(func(q: Prop) -> bool: return q.kind == "caixote")[0]
+	p.global_position = crate.global_position + Vector2(-110, 36)
+	await _snap("j_caixote", 90)
+	Input.action_press("right")
+	await _snap("j_empurra", 40)
+	await frames(24)
+	Input.action_release("right")
+	await _snap("j_suba", 30)
+	Game.zoom = 1.0
+	await _snap("j_parada", 70)
+	for i in 4:
+		p.hands.aim_override = p.global_position + [Vector2(120, -70), Vector2(90, -160), Vector2(-60, -150), Vector2(70, -20)][i]
+		Input.action_press("hand_l")
+		if i == 1:
+			Input.action_press("hand_r")
+		await _snap("j_braco%d" % i, 25)
+	Input.action_release("hand_l")
+	Input.action_release("hand_r")
+	p.hands.aim_override = Vector2.INF
+	await frames(60)
+	Input.action_press("attack")
+	await _snap("j_bolsa", 6)
+	Input.action_release("attack")
+	await frames(40)
+	p.global_position = crate.global_position + Vector2(-500, 36)
+	Input.action_press("right")
+	await _snap("j_corre", 20)
+	Input.action_release("right")
+	var k: Kitten = lv.kittens[0]
+	p.global_position = k.global_position + Vector2(-50, 0)
+	Input.action_press("down")
+	await _snap("j_agacha", 40)
+	Input.action_press("heal")
+	await _snap("j_abraco", 25)
+	Input.action_release("heal")
+	Input.action_release("down")
+	Game.zoom = 0.0
+	await _snap("j_longe", 90)
+	Game.zoom = Game.ZOOM_REST
 
 
 func _snap(n: String, wait: int) -> void:

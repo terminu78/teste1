@@ -11,6 +11,7 @@ const BUTTONS := {
 	"ragdoll": [Vector2(-345, -205), 34.0, Color("a06bff"), "MOLE"],
 	"sleep": [Vector2(-385, -80), 34.0, Color("7f8bff"), "SONO"],
 	"trocar": [Vector2(-400, -320), 34.0, Color("ff8f3d"), "TROCA"],
+	"zoom": [Vector2(-500, -80), 30.0, Color("4de3dc"), "ZOOM"],
 	"amor": [Vector2(-255, -330), 46.0, Color("ff3f74"), "AMOR"],
 }
 
@@ -18,6 +19,11 @@ var off := {"trocar": true, "amor": true} ## botões que não valem agora
 var arms := Callable() ## diz se o dedo está perto o bastante para mover a mão
 var _arm := -1
 var _stick := -1
+var _pinch := {} ## dois dedos fora dos botões aproximam a câmera
+var _spread := 0.0
+var _free := -1 ## dedo encostado onde não há controle
+var _free_at := Vector2.ZERO
+var _zoom0 := 0.0
 var _origin := Vector2.ZERO
 var _tip := Vector2.ZERO
 var _held := {} # dedo -> ação
@@ -38,6 +44,13 @@ func _input(event: InputEvent) -> void:
 			_press(event.index, event.position)
 		else:
 			_release(event.index)
+	elif event is InputEventScreenDrag and _pinch.has(event.index):
+		_pinch[event.index] = event.position
+		if _pinch.size() == 2:
+			var p := _pinch.values()
+			Game.zoom = clampf(_zoom0 + log((p[0] as Vector2).distance_to(p[1]) / _spread) * 0.9, 0.0, 1.0)
+	elif event is InputEventScreenDrag and event.index == _free:
+		_free_at = event.position
 	elif event is InputEventScreenDrag and event.index == _arm:
 		Game.finger = event.position
 	elif event is InputEventScreenDrag and event.index == _stick:
@@ -56,9 +69,22 @@ func _press(finger: int, at: Vector2) -> void:
 			continue
 		var b: Array = BUTTONS[action]
 		if at.distance_to(size + b[0]) < b[1] * 1.25:
+			if action == "zoom": # normal, perto, longe
+				Game.zoom_by((0.55 if absf(Game.zoom - Game.ZOOM_REST) < 0.1 else 0.0 if Game.zoom > Game.ZOOM_REST else Game.ZOOM_REST) - Game.zoom)
+				return
 			_held[finger] = action
 			Input.action_press(action)
 			queue_redraw()
+			return
+	# segundo dedo solto na tela: se o primeiro está parado, é pinça
+	var first := _arm if _arm >= 0 else _free if _free >= 0 else _stick if _tip.length() < 14.0 else -1
+	if first >= 0 and _pinch.is_empty():
+		var from := Game.finger if first == _arm else _free_at if first == _free else _origin
+		if from.distance_to(at) > 60.0 and _held.is_empty():
+			_release(first)
+			_pinch = {first: from, finger: at}
+			_spread = from.distance_to(at)
+			_zoom0 = Game.zoom
 			return
 	if _arm < 0 and at.distance_to(Vector2(150, size.y - 140)) > RADIUS * 1.6 and arms.is_valid() and arms.call(at):
 		_arm = finger
@@ -69,6 +95,9 @@ func _press(finger: int, at: Vector2) -> void:
 		_stick = finger
 		_origin = at
 		_steer(at)
+	elif _free < 0:
+		_free = finger
+		_free_at = at
 
 
 func _steer(at: Vector2) -> void:
@@ -88,7 +117,12 @@ func _axis(neg: String, pos: String, v: float) -> void:
 
 
 func _release(finger: int) -> void:
-	if finger == _arm:
+	if _pinch.has(finger):
+		_pinch.clear()
+		Game.save_soon()
+	elif finger == _free:
+		_free = -1
+	elif finger == _arm:
 		_arm = -1
 		Input.action_release("hand_r")
 	elif finger == _stick:
@@ -105,6 +139,8 @@ func _release(finger: int) -> void:
 func release_all() -> void:
 	for f: int in _held.keys():
 		_release(f)
+	_pinch.clear()
+	_free = -1
 	if _stick >= 0:
 		_release(_stick)
 	if _arm >= 0:

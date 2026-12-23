@@ -20,6 +20,7 @@ Abra `resgate/project.godot` no Godot e pressione F5.
 | Rastejar (túneis) | baixo + lado | igual | alavanca na diagonal para baixo |
 | Abraçar gatinho: cura 2 corações | botão do café perto dele | igual | botão amarelo |
 | Café: 3 acertos enchem um copo, 1 copo cura 1 coração | L, E | B | CAFÉ |
+| Zoom | roda do mouse, + e -, 0 volta | barra na pausa | pinça ou botão ZOOM |
 | Olhar ao redor | segurar V e mover o mouse | analógico direito | |
 | Mãos: clique dá tapa, segurar agarra, soltar arremessa | mouse: esquerdo = mão esquerda, direito = direita | | encostar o dedo perto dela (ou dele) |
 | Boneca de pano (liga e desliga). Rolando rápido, atropela | R | Y | MOLE |

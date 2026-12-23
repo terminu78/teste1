@@ -27,17 +27,15 @@ var _held: Array[Node2D] = [null, null]
 var _held_t: Array[float] = [0.0, 0.0]
 var _rest := 0.0
 var _last_v := Vector2.ZERO
-var _parts: Array[Dictionary] = []
+var _arms: Array[Arm] = []
 var _loose: Array[Prop] = [] # soltos que ainda encostam nela
 
 
 func _ready() -> void:
 	for i in 2:
-		var d := {}
-		for k: String in ["braco", "antebraco", "mao"]:
-			d[k] = Limbs.make(k)
-			add_child(d[k])
-		_parts.append(d)
+		var a := Arm.new()
+		add_child(a)
+		_arms.append(a)
 	visible = false
 
 
@@ -304,25 +302,5 @@ func _wobble(t: Node2D, dir: float) -> void:
 
 func _draw_arms() -> void:
 	var f := player.facing
-	var s := shoulder()
-	var l1 := Limbs.length("ombro", "cotovelo")
-	var l2 := Limbs.length("cotovelo", "mao")
-	for i in 2:
-		var h := _pos[i]
-		var d := maxf(s.distance_to(h), 1.0)
-		var k := maxf(1.0, d / (l1 + l2))
-		var a := l1 * k
-		var b := l2 * k
-		var c := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
-		var elbow := s + (h - s).normalized().rotated(acos(c) * f) * a
-		var p := _parts[i]
-		var near := (i == 1) == (f > 0.0)
-		# a mão do lado de trás passa por trás do corpo
-		for part: String in p:
-			(p[part] as Sprite2D).z_index = 1 if near else -1
-			(p[part] as Sprite2D).modulate = Color.WHITE if near else Color(0.82, 0.8, 0.9)
-		# estica só até o punho; a mão mantém o tamanho
-		var wrist := maxf(1.0, (elbow.distance_to(h) - 10.0) / Limbs.length("cotovelo", "punho"))
-		Limbs.pose(p.braco, "braco", s, elbow, f, k, 1.15)
-		Limbs.pose(p.antebraco, "antebraco", elbow, h, f, wrist, 1.25)
-		Limbs.pose(p.mao, "mao", h - (h - elbow).normalized() * 12.0, h, f, 1.7, 1.7) # mão de desenho animado
+	for i in 2: # a mão do lado de trás passa por trás do corpo
+		_arms[i].reach(shoulder(), _pos[i], f, (i == 1) == (f > 0.0), f)

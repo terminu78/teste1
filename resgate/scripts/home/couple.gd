@@ -23,7 +23,7 @@ var _t := 0.0
 var _heart := 0.0
 var _him := Puppet.new()
 var _her: AnimatedSprite2D
-var _arms: Array[Dictionary] = []
+var _arms: Array[Arm] = []
 var _word := false
 
 
@@ -36,12 +36,9 @@ func _ready() -> void:
 	_her = Sprites.make("heroina", "m_idle", Vector2(210, 384))
 	add_child(_her)
 	for i in 2: # 0: braço de trás, 1: da frente
-		var d := {}
-		for k: String in ["braco", "antebraco", "mao"]:
-			d[k] = Limbs.make(k)
-			(d[k] as Sprite2D).z_index = i * 2 - 1
-			add_child(d[k])
-		_arms.append(d)
+		var a := Arm.new()
+		add_child(a)
+		_arms.append(a)
 	scale.x = side
 	level.floating_text(LINES.pick_random(), global_position - Vector2(0, 190))
 	Sfx.play("heal", 0.9)
@@ -141,14 +138,5 @@ func _pose(delta: float) -> void:
 	var neck := foot + Vector2(-2, -98)
 	for i in 2:
 		var goal := (sho + Vector2(6, 42)).lerp(neck + Vector2(12.0 * i, 10.0 * i), close)
-		var l := Limbs.length("ombro", "cotovelo")
-		var d := maxf(sho.distance_to(goal), 1.0)
-		var elbow := sho.lerp(goal, 0.5) + Vector2(0, sqrt(maxf(0.0, l * l - d * d / 4.0)))
-		var p := _arms[i]
-		for k: String in p:
-			(p[k] as Sprite2D).visible = shown
-			(p[k] as Sprite2D).modulate = Color.WHITE if i == 1 else Color(0.82, 0.8, 0.9)
-		var reach := maxf(1.0, (elbow.distance_to(goal) - 10.0) / Limbs.length("cotovelo", "punho"))
-		Limbs.pose(p.braco, "braco", sho, elbow, 1.0, maxf(1.0, sho.distance_to(elbow) / l), 1.15)
-		Limbs.pose(p.antebraco, "antebraco", elbow, goal, 1.0, reach, 1.25)
-		Limbs.pose(p.mao, "mao", goal - (goal - elbow).normalized() * 12.0, goal, 1.0, 1.4, 1.4)
+		_arms[i].visible = shown
+		_arms[i].reach(sho, goal, 1.0, i == 1, 1.0)
