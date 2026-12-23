@@ -71,10 +71,21 @@ static func import_image(dir_name: String, src_path: String, piece_id: String) -
 	return {"path": rel, "size": Vector2i(img.get_width(), img.get_height())}
 
 
-static func load_texture(dir_name: String, rel: String) -> Texture2D:
+static func load_image(dir_name: String, rel: String) -> Image:
 	if rel.is_empty() or not Limits.valid_image_path(rel):
 		return null
-	var img := ImageSniffer.decode(_read_limited(project_dir(dir_name) + "/" + rel, Limits.MAX_IMAGE_FILE_BYTES))
+	return ImageSniffer.decode(_read_limited(project_dir(dir_name) + "/" + rel, Limits.MAX_IMAGE_FILE_BYTES))
+
+
+static func save_image(dir_name: String, rel: String, img: Image) -> Error:
+	if rel.is_empty() or not Limits.valid_image_path(rel) or img == null:
+		return ERR_INVALID_PARAMETER
+	DirAccess.make_dir_recursive_absolute(project_dir(dir_name) + "/images")
+	return img.save_png(project_dir(dir_name) + "/" + rel)
+
+
+static func load_texture(dir_name: String, rel: String) -> Texture2D:
+	var img := load_image(dir_name, rel)
 	return ImageTexture.create_from_image(img) if img != null else null
 
 

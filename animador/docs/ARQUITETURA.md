@@ -29,7 +29,7 @@
 
 ## Roadmap por fase
 1. **(feito) Núcleo**: modelo, keyframes, master/slave, camadas, onion skin, salvar/carregar, exportar frames/spritesheet, testes.
-2. **Peças** (importar imagem: feito): cortar/recortar, editar âncora, copiar/colar peça, reordenar camadas, timeline completa (arrastar chaves, copiar frames, curvas).
+2. **Peças** (importar imagem, editar âncora e cortar: feito): copiar/colar peça, reordenar camadas, timeline completa (arrastar chaves, copiar frames, curvas).
 3. **Física liga/desliga**: por peça (`physics`), massa/atrito, passo fixo; colisão só entre camadas do mesmo `collision_group`; "gravar física em keyframes".
 4. **Malha**: deformar imagem inteira (grade de vértices), pesos, endurecer/amolecer (rigidez por vértice, molas).
 5. **Esqueleto**: ossos 2D, IK, vincular malha aos ossos.

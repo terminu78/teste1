@@ -5,6 +5,11 @@ extends Node2D
 
 signal selection_changed(piece_id: String)
 signal edited
+signal anchor_dragged(piece_id: String, new_pivot: Vector2)  # modo ÂNCORA
+signal cut_requested(piece_id: String, rect: Rect2i)          # modo CORTAR
+
+enum Mode { MOVE, ANCHOR, CUT }
+var mode := Mode.MOVE
 
 var project: AnimProject
 var clip: AnimClip
@@ -21,6 +26,9 @@ var _order: Array[String] = []
 var _tex := {}  # rel -> Texture2D
 var _dragging := false
 var _drag_offset := Vector2.ZERO
+var _cut_a := Vector2.ZERO  # coordenadas da imagem da peça selecionada
+var _cut_b := Vector2.ZERO
+var _cutting := false
 
 
 func setup(p: AnimProject, c: AnimClip, dname: String) -> String:
@@ -60,7 +68,11 @@ func _draw() -> void:
 		var p: Piece = project.pieces[selected]
 		draw_set_transform_matrix(_xf[selected])
 		draw_rect(Rect2(-p.pivot, p.size), Color(1, 0.9, 0.2), false, 2.0)
-		draw_circle(Vector2.ZERO, 6.0, Color(1, 0.2, 0.2))
+		draw_circle(Vector2.ZERO, 6.0 if mode != Mode.ANCHOR else 10.0, Color(1, 0.2, 0.2))
+		if mode == Mode.CUT and _cutting:
+			var cr := Rect2(_cut_a - p.pivot, _cut_b - _cut_a).abs()
+			draw_rect(cr, Color(0.2, 0.7, 1, 0.25), true)
+			draw_rect(cr, Color(0.2, 0.7, 1), false, 2.0)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -75,7 +87,7 @@ func _draw_all(tint: Color) -> void:
 		if tex != null:
 			draw_texture_rect(tex, r, false, tint)
 		else:
-			draw_rect(r, Color(_hue(id), 0.55, 0.9).lerp(Color.WHITE, 0.0) * Color(1, 1, 1, tint.a) if tint != Color.WHITE else Color.from_hsv(_hue(id), 0.55, 0.9), true)
+			draw_rect(r, Color.from_hsv(_hue(id), 0.55, 0.9) * tint, true)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -103,19 +115,34 @@ func _unhandled_input(event: InputEvent) -> void:
 	if project == null:
 		return
 	var pt := Vector2.ZERO
-	var is_down := false
-	var is_up := false
-	var is_move := false
-	if event is InputEventScreenTouch or event is InputEventMouseButton:
-		pt = to_local(event.position) if event is InputEventScreenTouch else get_local_mouse_position()
-		is_down = event.pressed
-		is_up = not event.pressed
-	elif event is InputEventScreenDrag or event is InputEventMouseMotion:
-		pt = to_local(event.position) if event is InputEventScreenDrag else get_local_mouse_position()
-		is_move = true
+	var kind := 0 # 1 = pressionar, 2 = soltar, 3 = mover
+	if event is InputEventScreenTouch:
+		pt = to_local(event.position)
+		kind = 1 if event.pressed else 2
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		pt = get_local_mouse_position()
+		kind = 1 if event.pressed else 2
+	elif event is InputEventScreenDrag:
+		pt = to_local(event.position)
+		kind = 3
+	elif event is InputEventMouseMotion:
+		pt = get_local_mouse_position()
+		kind = 3
 	else:
 		return
-	if is_down:
+	rig.solve(project, clip, frame, _xf) # garante transformações atuais
+	match mode:
+		Mode.MOVE: _input_move(kind, pt)
+		Mode.ANCHOR: _input_anchor(kind, pt)
+		Mode.CUT: _input_cut(kind, pt)
+
+
+func _to_image(id: String, pt: Vector2) -> Vector2:
+	return (_xf[id] as Transform2D).affine_inverse() * pt + (project.pieces[id] as Piece).pivot
+
+
+func _input_move(kind: int, pt: Vector2) -> void:
+	if kind == 1:
 		var hit := pick(pt)
 		if hit != selected:
 			selected = hit
@@ -124,10 +151,44 @@ func _unhandled_input(event: InputEvent) -> void:
 			_dragging = true
 			_drag_offset = (_xf[hit] as Transform2D).origin - pt
 		queue_redraw()
-	elif is_up:
+	elif kind == 2:
 		_dragging = false
-	elif is_move and _dragging and selected != "":
+	elif kind == 3 and _dragging and selected != "":
 		move_selected_to(pt + _drag_offset)
+
+
+func _input_anchor(kind: int, pt: Vector2) -> void:
+	if selected == "" or not _xf.has(selected):
+		return
+	if kind == 1:
+		_dragging = true
+	elif kind == 2:
+		_dragging = false
+	if _dragging and kind != 2:
+		anchor_dragged.emit(selected, _to_image(selected, pt))
+		queue_redraw()
+
+
+func _input_cut(kind: int, pt: Vector2) -> void:
+	if selected == "" or not _xf.has(selected):
+		return
+	var size := (project.pieces[selected] as Piece).size
+	var ip := _to_image(selected, pt).clamp(Vector2.ZERO, size)
+	if kind == 1:
+		_cutting = true
+		_cut_a = ip
+		_cut_b = ip
+	elif kind == 3 and _cutting:
+		_cut_b = ip
+	elif kind == 2 and _cutting:
+		_cutting = false
+		var r := Rect2(_cut_a, _cut_b - _cut_a).abs()
+		cut_requested.emit(selected, Rect2i(Vector2i(r.position.round()), Vector2i(r.size.round())))
+	queue_redraw()
+
+
+func invalidate_textures() -> void:
+	_tex.clear()
 
 
 ## Move a peça selecionada para a posição global e grava keyframe.

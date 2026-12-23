@@ -9,6 +9,9 @@ var stage: Stage
 var slider: HSlider
 var label: Label
 var playing := false
+var mode_btn: Button
+var cut_btn: Button
+var cut_removes := true
 
 
 func _ready() -> void:
@@ -20,6 +23,8 @@ func _ready() -> void:
 	if err != "":
 		push_error(err)
 	stage.selection_changed.connect(func(_id): _refresh_label())
+	stage.anchor_dragged.connect(func(id, pv): PieceOps.move_pivot(project, id, pv); stage.queue_redraw())
+	stage.cut_requested.connect(_on_cut)
 	_build_bar()
 	_fit_stage()
 	resized.connect(_fit_stage)
@@ -45,6 +50,10 @@ func _build_bar() -> void:
 	label.custom_minimum_size.x = 260
 	bar.add_child(label)
 	_btn(bar, "Importar", _open_picker)
+	mode_btn = _btn(bar, "Mover", _cycle_mode)
+	cut_btn = _btn(bar, "Corte: tira", func():
+		cut_removes = not cut_removes
+		cut_btn.text = "Corte: tira" if cut_removes else "Corte: copia")
 	_btn(bar, "+Peça", _add_piece)
 	_btn(bar, "Girar+", func(): _rotate(0.2))
 	_btn(bar, "Girar-", func(): _rotate(-0.2))
@@ -54,12 +63,13 @@ func _build_bar() -> void:
 	_refresh_label()
 
 
-func _btn(parent: Node, text: String, cb: Callable) -> void:
+func _btn(parent: Node, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(88, 88)
 	b.pressed.connect(cb)
 	parent.add_child(b)
+	return b
 
 
 func _fit_stage() -> void:
@@ -158,3 +168,20 @@ func import_paths(paths: PackedStringArray) -> void:
 	if added > 0:
 		stage.refresh_structure()
 	label.text = "Importadas: %d  rejeitadas: %d" % [added, rejected]
+
+
+# ---------- Âncora e corte ----------
+func _cycle_mode() -> void:
+	stage.mode = (stage.mode + 1) % 3
+	mode_btn.text = ["Mover", "Âncora", "Cortar ✂"][stage.mode]
+	stage.queue_redraw()
+
+
+func _on_cut(id: String, rect: Rect2i) -> void:
+	var res := PieceOps.cut(project, PROJECT_DIR, id, rect, cut_removes)
+	if res.has("error"):
+		label.text = res["error"]
+		return
+	stage.invalidate_textures()
+	stage.refresh_structure()
+	label.text = "Recorte criado: %s" % res["id"]

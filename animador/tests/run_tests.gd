@@ -20,6 +20,7 @@ func _init() -> void:
 	test_spritesheet()
 	test_io()
 	test_import()
+	test_piece_ops()
 	print("RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
 
@@ -154,3 +155,69 @@ func test_import() -> void:
 	var big := Image.create(3000, 1000, false, Image.FORMAT_RGBA8)
 	var rb := ProjectIO.import_image("teste_unit", _tmp("g.png", big.save_png_to_buffer()), "pg")
 	check(rb.get("size") == Vector2i(2048, 683), "reduz para 2048: " + str(rb.get("size")))
+
+
+func _gpt(p: AnimProject, clip: AnimClip, id: String, frame: float, img_point: Vector2) -> Vector2:
+	var rig := Rig.new()
+	rig.rebuild(p)
+	var out := {}
+	rig.solve(p, clip, frame, out)
+	return (out[id] as Transform2D) * (img_point - (p.pieces[id] as Piece).pivot)
+
+
+func test_piece_ops() -> void:
+	# --- âncora: a imagem não pode se mover ---
+	var p := AnimProject.create_default()
+	var a := Piece.new(); a.id = "a"; a.size = Vector2(100, 60); a.pivot = Vector2(50, 30); a.pos = Vector2(200, 100)
+	a.rot = 0.3; a.scl = Vector2(1.5, 0.8)
+	p.add_piece(a)
+	var clip: AnimClip = p.clips[0]
+	clip.set_key("a", "r", 0, 0.3)
+	clip.set_key("a", "r", 10, 1.2)
+	clip.set_key("a", "x", 10, 250.0)
+	var q := Vector2(80, 10)
+	var before0 := _gpt(p, clip, "a", 0, q)
+	var before10 := _gpt(p, clip, "a", 10, q)
+	check(PieceOps.move_pivot(p, "a", Vector2(10, 5)), "move_pivot")
+	check(a.pivot == Vector2(10, 5), "novo pivô")
+	check(_gpt(p, clip, "a", 0, q).distance_to(before0) < 0.01, "imagem imóvel no frame 0")
+	check(_gpt(p, clip, "a", 10, q).distance_to(before10) < 0.01, "imagem imóvel no frame 10 (rot animada)")
+	PieceOps.move_pivot(p, "a", Vector2(-50, 999))
+	check(a.pivot == Vector2(0, 60), "pivô limitado à imagem")
+
+	# --- corte ---
+	var p2 := AnimProject.create_default()
+	var s := Piece.new(); s.id = "s"; s.size = Vector2(40, 40); s.pivot = Vector2(20, 20); s.pos = Vector2(300, 200); s.rot = 0.7
+	var im := Image.create(40, 40, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 1, 1))
+	im.fill_rect(Rect2i(0, 0, 40, 40), Color(0, 0, 1, 1))
+	s.image = "images/s.png"
+	p2.add_piece(s)
+	ProjectIO.save_image("teste_unit", "images/s.png", im)
+	var res := PieceOps.cut(p2, "teste_unit", "s", Rect2i(10, 10, 20, 15), true)
+	check(res.has("id"), "corte ok " + str(res))
+	var np: Piece = p2.pieces[res["id"]]
+	check(np.parent_id == "s" and np.size == Vector2(20, 15), "recorte é slave com tamanho certo")
+	var rect_center := Vector2(20, 17.5) # centro da região na imagem original
+	var orig_pt := _gpt(p2, p2.clips[0], "s", 0, rect_center)
+	var new_pt := _gpt(p2, p2.clips[0], np.id, 0, np.size * 0.5)
+	check(orig_pt.distance_to(new_pt) < 0.01, "recorte fica no mesmo lugar")
+	var after := ProjectIO.load_image("teste_unit", "images/s.png")
+	check(after.get_pixel(15, 15).a == 0.0 and after.get_pixel(2, 2).a == 1.0, "região removida do original")
+	check(ProjectIO.load_image("teste_unit", np.image) != null, "imagem do recorte gravada")
+	# copiar não apaga
+	var c := PieceOps.cut(p2, "teste_unit", "s", Rect2i(0, 0, 5, 5), false)
+	check(c.has("id") and ProjectIO.load_image("teste_unit", "images/s.png").get_pixel(2, 2).a == 1.0, "copiar mantém original")
+	# região transparente / fora / pequena / sem imagem
+	check(PieceOps.cut(p2, "teste_unit", "s", Rect2i(12, 12, 10, 10), true).has("error"), "região vazia recusada")
+	check(PieceOps.cut(p2, "teste_unit", "s", Rect2i(100, 100, 10, 10), true).has("error"), "fora da imagem recusada")
+	check(PieceOps.cut(p2, "teste_unit", "s", Rect2i(0, 0, 1, 1), true).has("error"), "seleção pequena recusada")
+	check(PieceOps.cut(p, "teste_unit", "a", Rect2i(0, 0, 10, 10), true).has("error"), "peça sem imagem recusada")
+	# corte parcialmente transparente é aparado
+	var im2 := Image.create(40, 40, false, Image.FORMAT_RGBA8)
+	im2.fill_rect(Rect2i(20, 20, 4, 6), Color.RED)
+	ProjectIO.save_image("teste_unit", "images/s.png", im2)
+	var t := PieceOps.cut(p2, "teste_unit", "s", Rect2i(0, 0, 40, 40), false)
+	check(t.has("id") and (p2.pieces[t["id"]] as Piece).size == Vector2(4, 6), "recorte aparado às bordas opacas")
+	var tp: Piece = p2.pieces[t["id"]]
+	check(_gpt(p2, p2.clips[0], "s", 0, Vector2(22, 23)).distance_to(_gpt(p2, p2.clips[0], tp.id, 0, tp.size * 0.5)) < 0.01, "aparado continua no lugar")
