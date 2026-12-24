@@ -166,6 +166,12 @@ func _build_pieces() -> void:
 	_button(bar, "Para a frente", func(): _change("Ordem", func(): PieceOps.move_z(project, piece_id, 1)))
 	bar = HBoxContainer.new()
 	attrs.add_child(bar)
+	for r in [[["Copiar", "copy"], ["Recortar", "cut"], ["Colar", "paste"]], [["Inverter lado", "flip"], ["Ponta-cabeça", "flip_v"]]]:
+		var line := HBoxContainer.new()
+		attrs.add_child(line)
+		for c in r:
+			var cmd: String = c[1]
+			_button(line, c[0], func(): piece_command.emit(cmd))
 	_button(attrs, "Duplicar com as presas a ela", func(): piece_command.emit("duplicate_tree"))
 	_dup = _button(bar, "Duplicar", func(): piece_command.emit("duplicate"))
 	_del = _button(bar, "Excluir", func(): piece_command.emit("delete"))

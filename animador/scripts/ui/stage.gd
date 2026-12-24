@@ -13,9 +13,15 @@ signal cut_requested(piece_id: String, rect: Rect2i)          # modo CORTAR
 signal link_requested(point: Vector2)                          # modos PARAFUSO e COLA
 signal screw_selected(id: String)
 signal screw_dragged(id: String, point: Vector2)
+signal view_dragged(start: bool, at: Vector2)                  # arrastar a vista com o botão esquerdo ou o dedo
 
 enum Mode { MOVE, ANCHOR, CUT, DEFORM, SOFTEN, HARDEN, BASE, SCREW, GLUE }
 var mode := Mode.MOVE
+var hand := false          # ferramenta Mão: arrastar sempre move a vista
+var _viewing := false      # este arrasto está movendo a vista
+var _view_from := Vector2.ZERO
+var _view_moved := false
+var _solid := {}           # rel -> BitMap das partes desenhadas (null = sem imagem)
 var input_rect := Rect2()  # área (coords. da tela) que aceita toques novos; vazio = tudo
 
 var project: AnimProject
@@ -127,6 +133,7 @@ func _dress(b: Backdrop) -> void:
 
 func forget(path: String) -> void:
 	_tex.erase(path)
+	_solid.erase(path)
 
 
 func photo() -> Texture2D:
@@ -382,7 +389,14 @@ func _hue(id: String) -> float:
 	return fmod(float(id.hash() % 1000) * 0.618034, 1.0) # vizinhos com cores bem diferentes
 
 
+## Peça sob o ponto: vale o que está desenhado, não o retângulo da imagem, para o
+## vazio em volta não pegar a peça. Ao vivo e no jogo o retângulo também serve.
 func pick(point: Vector2) -> String:
+	var hit := _pick(point, true)
+	return hit if hit != "" or (live == null and play == null) else _pick(point, false)
+
+
+func _pick(point: Vector2, drawn: bool) -> String:
 	for i in range(_order.size() - 1, -1, -1):
 		var id := _order[i]
 		var p: Piece = project.pieces[id]
@@ -393,13 +407,66 @@ func pick(point: Vector2) -> String:
 		if PieceOps.opacity(clip if play == null else play.clip_of(id), p, frame if play == null else play.frame_of(id)) < 0.02:
 			continue # invisível neste frame
 		var local: Vector2 = (_xf[id] as Transform2D).affine_inverse() * point
-		if Rect2(-p.pivot, p.size).has_point(local):
+		if Rect2(-p.pivot, p.size).has_point(local) and (not drawn or _is_drawn(id, local + p.pivot)):
 			return id
 	return ""
 
 
+const TOUCH := 7.0 # folga em pixels da tela, para acertar peças finas
+
+func _is_drawn(id: String, at: Vector2) -> bool:
+	var p: Piece = project.pieces[id]
+	if p.image == "" or (p.mesh != null and not MeshOps.shape_at(clip, id, int(frame)).is_empty()):
+		return true # deformada: o desenho não está onde a imagem original diz
+	if not _solid.has(p.image): # uma vez por imagem; ocupa um bit por pixel
+		var img := ProjectIO.load_image(dir_name, p.image)
+		var made: BitMap = null
+		if img != null:
+			made = BitMap.new()
+			made.create_from_image_alpha(img, 0.1)
+		_solid[p.image] = made
+	var map: BitMap = _solid[p.image]
+	if map == null:
+		return true
+	var reach := TOUCH / maxf(sqrt(absf((get_global_transform() * (_xf[id] as Transform2D)).determinant())), 0.0001)
+	var box := Rect2i(Vector2i.ZERO, map.get_size())
+	for ring in [0.0, 0.5, 1.0]:
+		for i in (1 if ring == 0.0 else 8):
+			var q := Vector2i(at + Vector2.from_angle(i * TAU / 8.0) * reach * ring)
+			if box.has_point(q) and map.get_bitv(q):
+				return true
+	return false
+
+
+## Arrastar a vista: com a Mão, durante a simulação, no vazio ou fora da folha.
+func _drags_view(pt: Vector2) -> bool:
+	if hand or not sim_pose.is_empty():
+		return true
+	if mode == Mode.MOVE:
+		return pick(pt) == ""
+	return mode != Mode.BASE and not Rect2(Vector2.ZERO, project.canvas).has_point(pt) and _pick(pt, false) == ""
+
+
+func _input_view(kind: int, at: Vector2) -> void:
+	if kind == 1:
+		_viewing = true
+		_view_moved = false
+		_view_from = at
+		view_dragged.emit(true, at)
+	elif kind == 3:
+		_view_moved = _view_moved or at.distance_to(_view_from) > 6.0
+		if _view_moved:
+			view_dragged.emit(false, at)
+	else:
+		_viewing = false
+		if not _view_moved and not hand and mode == Mode.MOVE and sim_pose.is_empty() and selected != "":
+			selected = "" # clique no vazio, sem arrastar
+			selection_changed.emit("")
+			queue_redraw()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if project == null or (live == null and not sim_pose.is_empty()):
+	if project == null or play != null:
 		return
 	var pt := Vector2.ZERO
 	var kind := 0 # 1 = pressionar, 2 = soltar, 3 = mover
@@ -417,7 +484,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if live != null:
 		_input_live(kind, pt, event.index if event is InputEventScreenTouch or event is InputEventScreenDrag else 0)
 		return
-	rig.solve(project, clip, frame, _xf) # garante transformações atuais
+	if sim_pose.is_empty():
+		rig.solve(project, clip, frame, _xf) # garante transformações atuais
+	if _viewing or (kind == 1 and not _dragging and not _cutting and _drags_view(pt)):
+		_input_view(kind, event.position)
+		return
+	if not sim_pose.is_empty():
+		return
 	match mode:
 		Mode.MOVE: _input_move(kind, pt)
 		Mode.ANCHOR: _input_anchor(kind, pt)
@@ -539,6 +612,7 @@ func _input_mesh(kind: int, pt: Vector2) -> void:
 
 func invalidate_textures() -> void:
 	_tex.clear()
+	_solid.clear()
 
 
 func move_selected_to(global_pos: Vector2) -> void:

@@ -9,8 +9,8 @@ signal keep_requested                 # guardar a animação atual como moviment
 signal build_requested                # modo construção
 signal look_requested                 # cenário e pixelização
 
-const KEYS := "Setas ou A/D: andar.  Espaço ou W: pular.  S: agachar.  J ou Enter: bater.  1 a 9: movimentos.  Tab: trocar.  R: gravar.  C: cenário.  Roda ou + e -: zoom.  0: ver tudo.  Esc: sair."
-const TOUCH := "Botões embaixo: andar, pular, agachar e bater. Toque numa personagem para controlar. Dois dedos: zoom."
+const KEYS := "Setas ou A/D: andar.  Espaço ou W: pular.  S: agachar.  J ou Enter: bater.  1 a 9: movimentos.  Tab: trocar.  R: gravar.  C: cenário.  Roda ou + e -: zoom.  Arrastar: olhar em volta.  0: ver tudo.  Esc: sair."
+const TOUCH := "Botões embaixo: andar, pular, agachar e bater. Toque numa personagem para controlar. Dois dedos: zoom. Um dedo: olhar em volta."
 const MAX_ZOOM := 5.0
 
 
@@ -280,9 +280,38 @@ func _follow(delta: float) -> void:
 		_zoom_now = zoom
 	# folga no centro: respirar e dançar não balançam a câmera
 	var slack := _area.size * 0.05 / stage.scale.x
-	var d := _focus() - _cam
-	_cam += (d - d.clamp(-slack, slack)) * k
+	if _looking and _focus().distance_to(_look_at) > slack.x: # ela saiu andando
+		_looking = false
+	if not _looking:
+		var d := _focus() - _cam
+		_cam += (d - d.clamp(-slack, slack)) * k
 	_apply_camera()
+
+
+## Arrastar com o botão esquerdo ou um dedo olha em volta; a câmera volta a seguir
+## quando a personagem anda.
+var _looking := false
+var _look_at := Vector2.ZERO    # onde ela estava
+var _look_from := Vector2.ZERO
+var _look_press := false
+
+
+func _look(at: Vector2) -> void:
+	if _pinch.size() > 1:
+		_look_press = false
+		return
+	if not _looking and at.distance_to(_look_from) < 6.0:
+		return
+	if zoom == 1.0:
+		info.text = "A cena inteira já aparece. Aproxime com a roda ou Zoom + para olhar em volta."
+		return
+	if not _looking:
+		_looking = true
+		_look_at = _focus()
+	_cam -= (at - _look_from) / stage.scale.x
+	_look_from = at
+	_apply_camera()
+	_cam = (_area.get_center() - stage.position) / stage.scale.x # não acumula além da borda
 
 
 func _apply_camera() -> void:
@@ -382,7 +411,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMagnifyGesture:
 		zoom_by(event.factor)
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and _look_press:
+		_look(event.position)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_look_press = false
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_look_press = true
+		_look_from = event.position
 		var id := stage.pick(stage.make_input_local(event).position)
 		if id != "" and world.select_piece(id):
 			info.text = "Controlando: " + world.actor().title

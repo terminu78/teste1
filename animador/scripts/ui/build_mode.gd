@@ -241,12 +241,49 @@ func duplicate_block() -> void:
 	refresh()
 
 
+func copy_block() -> void:
+	if block() != null:
+		_copied = block().to_dict()
+		_pastes = 1
+		info.text = "Bloco copiado"
+
+
+func cut_block() -> void:
+	if block() != null:
+		copy_block()
+		_pastes = 0
+		delete_selected()
+
+
+func paste_block() -> void:
+	if _copied.is_empty() or _dragging or _draft != null:
+		return
+	if project.blocks.size() >= Limits.MAX_BLOCKS:
+		info.text = "Limite de blocos atingido"
+		return
+	var c := Block.from_dict(_copied)
+	edit_begin.emit("Colar bloco")
+	c.id = project.new_id("b")
+	c.move(Vector2(GRID * 2, -GRID * 2) * _pastes)
+	_pastes += 1
+	project.blocks.append(c)
+	selected = c.id
+	edit_end.emit()
+	changed.emit()
+	refresh()
+
+
 func to_front() -> void:
 	_apply("Pôr na frente", func(b): project.blocks.erase(b); project.blocks.append(b))
 
 
 func delete_selected() -> void:
 	_apply("Excluir bloco", func(b): project.blocks.erase(b))
+
+
+static var _copied := {}    # continua valendo ao sair e voltar
+static var _pastes := 0
+var _viewing := false
 
 
 ## Desfaz o traço em andamento (troca de ferramenta, saída).
@@ -277,8 +314,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var p: Vector2 = stage.make_input_local(event).position
 		if event.pressed:
 			press(p)
+			if _viewing:
+				stage.view_dragged.emit(true, event.position)
+		elif _viewing:
+			_viewing = false
 		else:
 			release(p)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and _viewing: # no vazio, arrastar move a vista
+		stage.view_dragged.emit(false, event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and (_dragging or _draft != null):
 		drag(stage.make_input_local(event).position)
@@ -301,6 +345,8 @@ func press(p: Vector2) -> void:
 			if b != null:
 				edit_begin.emit("Mover bloco")
 				_dragging = true
+			else:
+				_viewing = true
 			info.text = HINTS["move"]
 			refresh()
 		"paint", "erase":

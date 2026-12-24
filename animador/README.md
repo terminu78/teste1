@@ -72,6 +72,14 @@ Arquivo: baixa ou abre o projeto inteiro (.animador). Atalhos de teclado e mouse
 
 Detalhes e roadmap: `docs/ARQUITETURA.md`.
 
+## Vista, copiar e inverter
+- **Mover a vista**: arraste com o botão esquerdo (ou um dedo) no vazio, ou com o botão direito ou do meio em qualquer
+  lugar. **Mão** (tecla H) faz o botão esquerdo mover a vista mesmo em cima das peças. No jogo, com zoom, arrastar olha
+  em volta e a câmera volta a seguir quando a personagem anda.
+- **Ctrl+C, Ctrl+X, Ctrl+V**: a peça escolhida com as presas a ela, ou as chaves, se houver chaves escolhidas na linha do
+  tempo. Na construção valem para o bloco. **Ctrl+Z / Ctrl+Y** desfazem e refazem.
+- **Inverter lado** (tecla I) e **Ponta-cabeça** (Shift+I): espelham imagens, malhas e chaves, sem escala negativa.
+
 ## Versão web (teste no iPhone)
 `GODOT=/caminho/do/godot tools/export_web.sh` gera o site em `<repo>/docs`, a única
 pasta publicada pelo GitHub Pages. Tudo roda no navegador: a página não envia dados

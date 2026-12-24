@@ -40,6 +40,13 @@ func begin(project: AnimProject, label: String, files: Variant = []) -> void:
 		_pending = _snapshot(project, label, files)
 
 
+## A edição falhou no meio: volta ao que era antes dela.
+func rollback(project: AnimProject) -> void:
+	if not _pending.is_empty():
+		_restore(project, _pending)
+	_pending = {}
+
+
 func cancel() -> void:
 	_pending = {}
 

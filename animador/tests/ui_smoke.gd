@@ -175,6 +175,87 @@ func _key(code: Key, ctrl := false) -> void:
 		await process_frame
 
 
+## Arrastar a vista com o botão esquerdo; copiar, recortar, colar e inverter.
+func _view_and_clipboard(ed: Control) -> void:
+	var st: Stage = ed.stage
+	var proj: AnimProject = ed.project
+	var before := _content(proj)
+	ed.reset_zoom()
+	ed.zoom_stage(1.5, ed.view.get_global_rect().get_center())
+	var id: String = st._order[-1]
+	ed._select_piece(id)
+	var rect: Rect2 = ed.view.get_global_rect()
+	var empty := Vector2.INF
+	for i in 400: # um ponto sem nada desenhado
+		var q := rect.position + rect.size * Vector2(0.05 + 0.9 * (i % 20) / 20.0, 0.1 + 0.8 * (i / 20) / 20.0)
+		if empty == Vector2.INF and st.pick(st.get_global_transform().affine_inverse() * q) == "":
+			empty = q
+	check(empty != Vector2.INF, "há vazio no palco")
+	var p0 := st.position
+	await _mouse(empty, 1)
+	await _mouse(empty + Vector2(20, 10), 3)
+	await _mouse(empty + Vector2(50, 30), 3)
+	await _mouse(empty + Vector2(50, 30), 2)
+	check((st.position - p0).distance_to(Vector2(50, 30)) < 1.0, "botão esquerdo no vazio arrasta a vista (%s)" % (st.position - p0))
+	check(st.selected == id and _content(proj) == before, "arrastar a vista não solta nem mexe na peça")
+	await _mouse(empty, 1)
+	await _mouse(empty, 2)
+	check(st.selected == "", "clique simples no vazio solta a peça")
+	# Mão: arrasta mesmo em cima da peça
+	var at: Vector2 = rect.get_center()
+	await _key(KEY_H)
+	p0 = st.position
+	await _mouse(at, 1)
+	await _mouse(at + Vector2(-30, 12), 3)
+	await _mouse(at + Vector2(-30, 12), 2)
+	check((st.position - p0).distance_to(Vector2(-30, 12)) < 1.0 and _content(proj) == before, "a Mão arrasta em qualquer lugar")
+	await _key(KEY_H)
+	ed.reset_zoom()
+	# peça
+	var n := proj.pieces.size()
+	ed._select_piece(id)
+	ed.timeline.selection.clear()
+	var t := LayerOps.tree(proj, id).size()
+	await _key(KEY_C, true)
+	await _key(KEY_V, true)
+	check(proj.pieces.size() == n + t and st.selected != id, "Ctrl+C e Ctrl+V copiam a peça")
+	await _key(KEY_X, true)
+	check(proj.pieces.size() == n and st.selected == "", "Ctrl+X recorta")
+	await _key(KEY_V, true)
+	check(proj.pieces.size() == n + t, "Ctrl+V cola a recortada")
+	for i in 3:
+		await _key(KEY_Z, true)
+	check(_content(proj) == before, "Ctrl+Z desfaz os três")
+	ed._select_piece(id)
+	var turned: Piece = proj.pieces[id]
+	var from := turned.pivot
+	turned.pivot.x += 3.0 # um bloco com a âncora no meio fica igual invertido
+	before = _content(proj)
+	await _key(KEY_I)
+	check(is_equal_approx(turned.pivot.x, turned.size.x - from.x - 3.0), "I inverte")
+	await _key(KEY_Z, true)
+	check(_content(proj) == before, "desfaz a inversão")
+	(proj.pieces[id] as Piece).pivot = from
+	before = _content(proj)
+	# digitando um nome, clicar fora devolve os atalhos
+	ed.panel.current_tab = 0
+	ed.panel._piece_name.grab_focus()
+	await _mouse(empty, 1)
+	await _mouse(empty, 2)
+	check(not ed.panel._piece_name.has_focus(), "clicar fora termina a digitação")
+	# chaves escolhidas têm preferência
+	ed._select_piece(id)
+	ed._set_frame(0)
+	ed.timeline.add_key_pose()
+	await _key(KEY_C, true)
+	ed._set_frame(5)
+	await _key(KEY_V, true)
+	check(proj.pieces.size() == n and ed.stage.clip.key_frames(id).has(5), "Ctrl+C e Ctrl+V copiam as chaves escolhidas")
+	ed._undo()
+	ed._undo()
+	check(_content(proj) == before, "desfaz as chaves")
+
+
 ## Atalhos e mouse de PC, com eventos reais, e abrir/baixar projeto.
 func _desktop(ed: Control) -> void:
 	var st: Stage = ed.stage
@@ -221,6 +302,7 @@ func _desktop(ed: Control) -> void:
 	check(st.scale.x > s0 * 1.7 and (st.get_global_transform().affine_inverse() * at).distance_to(before) < 0.5, "roda dá zoom no cursor")
 	await _key(KEY_F)
 	check(is_equal_approx(st.scale.x, s0), "F ajusta à tela")
+	await _view_and_clipboard(ed)
 	await _key(KEY_S, true)
 	check(ed.status.text == "Salvo", "Ctrl+S salva")
 	# abrir projeto
@@ -951,6 +1033,49 @@ func _build(ed: Control) -> void:
 	check(ed.build_box == null and ed.play_box != null and not ed.play_box.world.actor().ground.empty, "jogar com os blocos")
 	await _click((ed.play_box.buttons["construir"] as Button).get_global_rect().get_center())
 	check(ed.play_box == null and ed.build_box != null, "volta a construir")
+	bb = ed.build_box
+	bb.set_tool("move")
+	var had := proj.blocks.size()
+	var state := _content(proj)
+	bb.selected = proj.blocks[0].id
+	await _key(KEY_C, true)
+	await _key(KEY_V, true)
+	check(proj.blocks.size() == had + 1 and bb.selected == proj.blocks[-1].id, "construção: Ctrl+C e Ctrl+V copiam o bloco")
+	await _key(KEY_X, true)
+	check(proj.blocks.size() == had, "construção: Ctrl+X recorta")
+	await _key(KEY_Z, true)
+	await _key(KEY_Z, true)
+	check(_content(proj) == state, "construção: Ctrl+Z desfaz")
+	ed.zoom_stage(2.0, ed.view.get_global_rect().get_center())
+	var free := Vector2.INF
+	for k in 300:
+		var q: Vector2 = ed.view.get_global_rect().position + ed.view.size * Vector2(0.1 + 0.8 * (k % 20) / 20.0, 0.4 + 0.5 * (k / 20) / 15.0)
+		if bb._pick(ed.stage.get_global_transform().affine_inverse() * q) == null:
+			free = q
+	var was: Vector2 = ed.stage.position
+	await _mouse(free, 1)
+	await _mouse(free + Vector2(-40, -20), 3)
+	await _mouse(free + Vector2(-40, -20), 2)
+	check((ed.stage.position - was).distance_to(Vector2(-40, -20)) < 1.0 and _content(proj) == state, "construção: arrastar no vazio move a vista")
+	ed.reset_zoom()
+	bb.play_requested.emit()
+	await process_frame
+	var pb: PlayMode = ed.play_box
+	pb.zoom_by(2.5)
+	for k in 90:
+		await process_frame
+	var cam := pb._cam
+	var mid: Vector2 = pb._area.get_center()
+	await _mouse(mid, 1)
+	await _mouse(mid + Vector2(-60, 0), 3)
+	await _mouse(mid + Vector2(-120, 40), 3)
+	await _mouse(mid + Vector2(-120, 40), 2)
+	for k in 30:
+		await process_frame
+	check(pb._looking and pb._cam.distance_to(cam) > 20.0, "jogo: arrastar olha em volta e a câmera fica (%s)" % (pb._cam - cam))
+	pb.build_requested.emit()
+	await process_frame
+	bb = ed.build_box
 	check(ed.stage.scale.x < 1.5, "zoom do jogo não fica no editor")
 	await _hold(KEY_ESCAPE, true)
 	await _hold(KEY_ESCAPE, false)

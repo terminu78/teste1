@@ -35,6 +35,7 @@ var multi_btn: Button
 var undo_btn: Button
 var redo_btn: Button
 var help_btn: Button
+var hand_btn: Button
 var bar_buttons := {}         # texto inicial -> Button (usado pelo tutorial)
 var _fallback_dialog: FileDialog
 
@@ -103,7 +104,8 @@ func _ready() -> void:
 	stage.screw_dragged.connect(func(id, pt): ScrewOps.move(project, stage.clip, stage.frame, project.screw_by_id(id), pt); stage.queue_redraw())
 	panel.base_tool_requested.connect(_base_tool)
 	panel.show_tool(Stage.Mode.MOVE)
-	stage.selection_changed.connect(func(id): timeline.selected_piece = id; timeline.queue_redraw(); _sync_panel(); _refresh_status())
+	stage.selection_changed.connect(func(id): timeline.selection.clear(); timeline.selected_piece = id; timeline.queue_redraw(); _sync_panel(); _refresh_status())
+	stage.view_dragged.connect(_drag_view)
 	stage.edited.connect(timeline.queue_redraw)
 	stage.edit_begin.connect(func(l): history.begin(project, l))
 	stage.edit_end.connect(_commit)
@@ -147,14 +149,17 @@ func _build_bar(bar: Container) -> void:
 	_btn(bar, "Painel", func(): panel.visible = not panel.visible)
 	_btn(bar, "Tempo", func(): timeline.visible = not timeline.visible)
 	mode_btn = _btn(bar, "Mover", _cycle_mode)
+	hand_btn = _btn(bar, "Mão: não", toggle_hand)
 	cut_btn = _btn(bar, "Corte: tira", func():
 		cut_removes = not cut_removes
 		cut_btn.text = "Corte: tira" if cut_removes else "Corte: copia")
 	_btn(bar, "Girar+", func(): _rotate(0.2))
 	_btn(bar, "Girar-", func(): _rotate(-0.2))
 	_btn(bar, "+Chave", timeline_call.bind("add_key_pose"))
-	_btn(bar, "Copiar", timeline_call.bind("copy_keys"))
-	_btn(bar, "Colar", timeline_call.bind("paste_keys"))
+	_btn(bar, "Copiar", copy_selected)
+	_btn(bar, "Recortar", cut_selected)
+	_btn(bar, "Colar", paste_copied)
+	_btn(bar, "Inverter", flip_selected.bind(true))
 	_btn(bar, "Apagar", timeline_call.bind("delete_keys"))
 	interp_btn = _btn(bar, "Curva: Degrau", func():
 		var applied := timeline.cycle_mode()
@@ -232,6 +237,24 @@ func zoom_stage(k: float, at: Vector2) -> void:
 	status.text = "Zoom %d%%" % roundi(_zoom * 100)
 
 
+var _pan_from := Vector2.ZERO
+
+
+## Por posição, não por passo: no celular o mesmo dedo chega como toque e como mouse.
+func _drag_view(start: bool, at: Vector2) -> void:
+	if start:
+		_pan_from = at - _pan
+	else:
+		_pan = at - _pan_from
+		_fit_stage()
+
+
+func toggle_hand() -> void:
+	stage.hand = not stage.hand
+	hand_btn.text = "Mão: sim" if stage.hand else "Mão: não"
+	status.text = "Mão: arraste para mover a vista. H volta a mexer nas peças." if stage.hand else "Mão desligada"
+
+
 func reset_zoom() -> void:
 	_zoom = 1.0
 	_pan = Vector2.ZERO
@@ -239,7 +262,15 @@ func reset_zoom() -> void:
 	status.text = "Zoom 100%"
 
 
-## Mouse no palco: roda = zoom, botão do meio = arrastar a vista.
+## Clicar fora de um campo de texto termina a digitação: os atalhos voltam a valer.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		var f := get_viewport().gui_get_focus_owner()
+		if f is LineEdit and not f.get_global_rect().has_point(event.position):
+			f.release_focus()
+
+
+## Mouse no palco: roda = zoom, botão do meio ou direito = arrastar a vista.
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -249,7 +280,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if mb.pressed and inside: zoom_stage(1.15, mb.position)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if mb.pressed and inside: zoom_stage(1.0 / 1.15, mb.position)
-			MOUSE_BUTTON_MIDDLE:
+			MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT:
 				_panning = mb.pressed and inside
 	elif event is InputEventMouseMotion and _panning:
 		_pan += (event as InputEventMouseMotion).relative
@@ -486,6 +517,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if k.is_command_or_control_pressed():
 			if not k.echo and k.keycode == KEY_Z: _redo() if k.shift_pressed else _undo()
 			elif not k.echo and k.keycode == KEY_Y: _redo()
+			elif not k.echo and k.keycode == KEY_C: build_box.copy_block()
+			elif not k.echo and k.keycode == KEY_X: build_box.cut_block()
+			elif not k.echo and k.keycode == KEY_V: build_box.paste_block()
 		elif not k.echo or k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 			build_box.key(k.keycode)
 		return
@@ -514,8 +548,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				if k.shift_pressed: _redo()
 				else: _undo()
 			KEY_Y: _redo()
-			KEY_C: timeline.copy_keys()
-			KEY_V: timeline.paste_keys()
+			KEY_C: copy_selected()
+			KEY_X: cut_selected()
+			KEY_V: paste_copied()
 			KEY_S: _save()
 	else:
 		match k.keycode:
@@ -526,6 +561,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_K: timeline.add_key_pose()
 			KEY_O: _toggle_onion()
 			KEY_F: reset_zoom()
+			KEY_H: toggle_hand()
+			KEY_I: flip_selected(not k.shift_pressed)
 			KEY_J: open_play()
 			KEY_B: open_build()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
@@ -540,14 +577,16 @@ const SHORTCUTS := """Espaço: Play / Parar
 Setas esquerda e direita: trocar de frame
 Home / End: primeiro e último frame
 K: criar chave        Delete: apagar chaves
-Ctrl+C / Ctrl+V: copiar e colar chaves
+Ctrl+C / Ctrl+X / Ctrl+V: copiar, recortar e colar a peça (ou as chaves escolhidas)
 Ctrl+Z / Ctrl+Y: desfazer e refazer
+I: inverter para o outro lado        Shift+I: de ponta-cabeça
 Ctrl+S: salvar
 1 Mover   2 Âncora   3 Cortar
 4 Deformar   5 Amolecer   6 Endurecer
 O: onion skin        J: modo de jogo        B: construir
 Roda do mouse no palco: zoom
-Botão do meio: arrastar a vista        F: ajustar à tela
+Arrastar no vazio, ou com o botão direito: mover a vista
+H: Mão, arrasta a vista em qualquer lugar        F: ajustar à tela
 Roda na linha do tempo: rolar (Ctrl: zoom, Shift: lados)
 Arraste imagens ou um .animador para a janela para abrir"""
 
@@ -698,6 +737,7 @@ func load_project_file(bytes: PackedByteArray) -> void:
 		status.text = res["error"]
 		return
 	project.assign(res["project"])
+	_detach_copy()
 	history.clear() # as imagens do projeto anterior não existem mais
 	stage.selected = ""
 	timeline.selected_piece = ""
@@ -744,6 +784,11 @@ func _piece_command(cmd: String) -> void:
 		"animate": _choose_animation()
 		"duplicate": _duplicate_piece()
 		"duplicate_tree": _duplicate_tree()
+		"copy": _copy_piece()
+		"cut": _cut_piece()
+		"paste": _paste_piece()
+		"flip": flip_selected(true)
+		"flip_v": flip_selected(false)
 		"split": _split_layers()
 		"delete": _delete_piece()
 
@@ -808,6 +853,129 @@ func _duplicate_piece() -> void:
 		return
 	_commit()
 	_after_pieces(res["id"])
+
+
+# ---------- copiar, recortar, colar e inverter ----------
+var _copied := {}          # ver CopyOps.copy
+var _copied_keys := false  # o último Copiar foi de chaves
+var _pastes := 0           # cada colagem cai um pouco mais para o lado
+
+
+## Chaves escolhidas na linha do tempo têm preferência; senão, a peça.
+func copy_selected() -> void:
+	if _busy():
+		return
+	if timeline.selection.is_empty():
+		_copy_piece()
+		return
+	timeline.copy_keys()
+	_copied_keys = not timeline.clipboard.is_empty()
+	status.text = "Chaves copiadas. Vá para outro frame e cole." if _copied_keys else "Não há chaves aí"
+
+
+func cut_selected() -> void:
+	if _busy():
+		return
+	if timeline.selection.is_empty():
+		_cut_piece()
+		return
+	copy_selected()
+	if _copied_keys:
+		timeline.delete_keys()
+		status.text = "Chaves recortadas. Vá para outro frame e cole."
+
+
+func paste_copied() -> void:
+	if _busy():
+		return
+	if _copied_keys:
+		timeline.paste_keys()
+	else:
+		_paste_piece()
+
+
+func _copy_piece() -> bool:
+	var data := CopyOps.copy(project, stage.clip, stage.frame, project_dir, stage.selected)
+	if data.has("error"):
+		status.text = data["error"]
+		return false
+	_copied = data
+	_copied_keys = false
+	_pastes = 1
+	var n: int = data["pieces"].size()
+	status.text = "Copiada: %s%s" % [(project.pieces[stage.selected] as Piece).name, "" if n == 1 else " e as %d presas a ela" % (n - 1)]
+	return true
+
+
+func _cut_piece() -> void:
+	var id := stage.selected
+	if project.pieces.has(id) and CopyOps.locked(project, LayerOps.tree(project, id)):
+		status.text = "Há peças em camada travada"
+		return
+	if not _copy_piece():
+		return
+	_pastes = 0 # a primeira colagem volta ao mesmo lugar
+	var n := (project.pieces[id] as Piece).name
+	_edit("Recortar", func(): CopyOps.remove(project, id))
+	timeline.selection.clear()
+	_after_pieces("")
+	status.text = "Recortada: %s. Ctrl+V cola, Ctrl+Z desfaz." % n
+
+
+func _paste_piece() -> void:
+	if _copied.is_empty():
+		status.text = "Nada copiado ainda"
+		return
+	var layer := ""
+	for l in project.layers:
+		if not l.locked:
+			layer = l.id
+	if project.pieces.has(stage.selected) and not project.is_piece_locked(stage.selected):
+		layer = (project.pieces[stage.selected] as Piece).layer_id
+	if layer == "":
+		status.text = "Todas as camadas estão travadas"
+		return
+	history.begin(project, "Colar")
+	var res := CopyOps.paste(project, stage.clip, stage.frame, project_dir, _copied, _pastes * 20.0, layer)
+	if res.has("error"):
+		_rollback()
+		status.text = res["error"]
+		return
+	_pastes += 1
+	_commit()
+	_after_pieces(res["id"])
+	status.text = "Colada: " + (project.pieces[res["id"]] as Piece).name
+
+
+func flip_selected(sideways: bool) -> void:
+	if _busy():
+		return
+	if playing:
+		_toggle_play()
+	history.begin(project, "Inverter")
+	var res := CopyOps.flip(project, stage.clip, stage.frame, project_dir, stage.selected, sideways)
+	if res.has("error"):
+		_rollback()
+		status.text = res["error"]
+		return
+	_commit()
+	_after_pieces(stage.selected)
+	status.text = "Invertida: %s%s" % [(project.pieces[stage.selected] as Piece).name, "" if res["count"] == 1 else " e as presas a ela"]
+
+
+## Uma operação falhou no meio: volta ao estado de antes, sem entrada no histórico.
+func _rollback() -> void:
+	history.rollback(project)
+	_after_restore()
+
+
+## Projeto trocado: os ids da cópia não valem mais nele.
+func _detach_copy() -> void:
+	timeline.clipboard = {}
+	_copied_keys = false
+	if not _copied.is_empty():
+		_copied["parent"] = "?" if _copied["parent"] != "" else ""
+		_copied["outer"] = {}
 
 
 func _duplicate_tree() -> void:
@@ -1447,6 +1615,7 @@ func start_tutorial(lesson := "") -> void:
 
 
 func _use_project(dir: String, h: History, p: AnimProject) -> void:
+	_detach_copy()
 	project_dir = dir
 	history = h
 	stage.dir_name = dir

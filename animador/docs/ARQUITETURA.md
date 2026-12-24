@@ -127,3 +127,8 @@ Regra do projeto: peças, sprites e modelos novos ficam dentro da silhueta base.
 - `io/native_video.gd` (`NativeVideo`): abre o `animador_video` ao lado do programa e manda os frames RGBA pela entrada
   padrão; o motivo de uma falha vem no código de saída. Só esse arquivo é executado; o caminho não vem do projeto.
 - `pc/video.c`: codificador, sem rede; confere todos os argumentos e limita o arquivo a 256 MB, como na web.
+
+## Copiar e inverter
+- `anim/copy_ops.gd` (`CopyOps`): a cópia fica só na memória do programa. Inverter grava imagens novas e deixa as antigas
+  para o desfazer; `cleanup_orphans` apaga o que sobrou ao abrir o projeto.
+- O palco escolhe peças pelo que está desenhado (`BitMap` por imagem, feito uma vez), não pelo retângulo.
