@@ -30,6 +30,14 @@ static func save(project: AnimProject, dir_name: String) -> Error:
 	return DirAccess.rename_absolute(tmp, dir + "/project.json")
 
 
+## O projeto na tela é diferente do que está gravado? Vazio e nunca salvo não conta.
+static func changed(project: AnimProject, dir_name: String) -> bool:
+	var path := project_dir(dir_name) + "/project.json"
+	if not FileAccess.file_exists(path):
+		return not project.pieces.is_empty() or not project.blocks.is_empty() or project.photo != "" or project.base != null
+	return FileAccess.get_file_as_string(path) != JSON.stringify(project.to_dict())
+
+
 static func load_project(dir_name: String) -> Dictionary:
 	var path := project_dir(dir_name) + "/project.json"
 	if not FileAccess.file_exists(path):

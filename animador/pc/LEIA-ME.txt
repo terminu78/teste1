@@ -1,0 +1,18 @@
+﻿ANIMADOR DE PEÇAS PARA WINDOWS
+
+1. Extraia a pasta inteira do .zip (não abra o programa de dentro do .zip).
+2. Abra AnimadorDePecas.exe. Não precisa instalar nada nem de internet.
+
+Deixe o animador_video.exe na mesma pasta: é ele que gera GIF e MP4.
+
+Se aparecer "O Windows protegeu o computador", é porque o programa não tem
+assinatura digital paga. Clique em "Mais informações" e "Executar assim mesmo".
+
+PROJETOS
+Seu projeto fica neste computador, separado do que está no navegador.
+Para trazer o do navegador: lá, Arquivo > Baixar projeto; aqui, Arquivo >
+Abrir projeto. GIF, MP4 e cópias do projeto são salvos em Downloads.
+Os dados ficam em %APPDATA%\Godot\app_userdata\Animador de Peças
+
+Feito com Godot Engine (licença MIT): https://godotengine.org/license
+Vídeo MP4: OpenH264, da Cisco (licença BSD, em OPENH264-LICENCA.txt)

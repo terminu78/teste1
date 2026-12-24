@@ -135,7 +135,7 @@ func start() -> void:
 	_info.text = "Preparando..."
 	exporter = FrameExporter.new()
 	add_child(exporter)
-	exporter.progress.connect(func(d, t): _info.text = "Exportando %d de %d. Deixe esta aba aberta." % [d, t])
+	exporter.progress.connect(func(d, t): _info.text = ("Exportando %d de %d. Deixe esta aba aberta." if OS.has_feature("web") else "Exportando %d de %d") % [d, t])
 	var res := await exporter.run(stage, {"format": format.selected, "scale": _scales[scale_box.selected],
 		"background": BACKGROUNDS[back.selected if back.selected < BACKGROUNDS.size() else 0][1], "loop_sway": loop, "scene": back.selected >= BACKGROUNDS.size()})
 	exporter.queue_free()
@@ -148,7 +148,7 @@ func start() -> void:
 		_info.text = res["error"]
 		return
 	result = res
-	_go.text = "Baixar de novo"
+	_go.text = "Baixar de novo" if OS.has_feature("web") else "Salvar outra cópia"
 	_info.text = "%s (%s)" % [FrameExporter.deliver(res), String.humanize_size(res["size"] if res.has("js") else res["bytes"].size())]
 
 

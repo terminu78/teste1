@@ -956,4 +956,10 @@ func _build(ed: Control) -> void:
 	await _hold(KEY_ESCAPE, false)
 	await process_frame
 	await process_frame
+	check(ProjectIO.changed(proj, ed.project_dir), "sabe que não foi salvo")
+	ed.ask_quit()
+	check(ed._menu_box != null, "pergunta antes de fechar")
+	ed._close_menu()
+	ed._save()
+	check(not ProjectIO.changed(proj, ed.project_dir), "salvo: fecha sem perguntar")
 	check(ed.build_box == null and ed.stage.sim_pose.is_empty() and ed.timeline.visible and ed.bar_scroll.visible, "sai e o editor volta")

@@ -1,7 +1,8 @@
 class_name FrameExporter
 extends Node
 ## Exporta a animação: GIF, MP4, PNGs num .zip, folha de sprites ou o frame
-## atual. GIF e MP4 são codificados pelo navegador (web/video.js).
+## atual. GIF e MP4 são codificados pelo navegador (web/video.js) ou, no
+## computador, pelo animador_video (NativeVideo).
 ## Desenha com o mesmo Stage do editor, sem fundo, guias nem seleção, e com a
 ## física e o balanço calculados em passos fixos: o resultado é sempre igual,
 ## qualquer que seja a velocidade do aparelho.
@@ -33,10 +34,10 @@ static func output_size(canvas: Vector2i, scale: float) -> Vector2i:
 	return Vector2i((Vector2(canvas) * scale).round()).max(Vector2i.ONE)
 
 
-## GIF e MP4 dependem de web/video.js.
+## GIF e MP4 dependem de web/video.js ou do animador_video.
 static func has_video() -> bool:
 	if not OS.has_feature("web"):
-		return false
+		return NativeVideo.path() != ""
 	var win := JavaScriptBridge.get_interface("window")
 	return win != null and win.animadorVideo != null
 
@@ -235,10 +236,12 @@ func _zip(loop_sway: bool) -> Dictionary:
 
 func _video(mp4: bool, size: Vector2i, transparent: bool, loop_sway: bool) -> Dictionary:
 	if not has_video():
-		return {"error": "GIF e MP4 só na versão web"}
+		return {"error": "Para GIF e MP4, o animador_video precisa estar na pasta do programa"}
 	var err := _start(loop_sway)
 	if err != "":
 		return {"error": err}
+	if not OS.has_feature("web"):
+		return await _native(mp4, size, transparent)
 	var js: JavaScriptObject = JavaScriptBridge.get_interface("window").animadorVideo
 	var kind := "mp4" if mp4 else "gif"
 	var r: Array = await _js_wait(func(cb): js.start(kind, size.x, size.y, _clip.fps, _clip.length, transparent, cb))
@@ -265,6 +268,31 @@ func _video(mp4: bool, size: Vector2i, transparent: bool, loop_sway: bool) -> Di
 		js.cancel()
 		return {"error": str(r[0])}
 	return {"name": "%s.%s" % [_base_name(), kind], "js": true, "size": int(r[1])}
+
+
+func _native(mp4: bool, size: Vector2i, transparent: bool) -> Dictionary:
+	var kind := "mp4" if mp4 else "gif"
+	var enc := NativeVideo.new()
+	var err := enc.start(kind, size, _clip.fps, _clip.length, transparent)
+	for f in _clip.length:
+		if err != "" or cancelled:
+			break
+		if f > 0:
+			_advance(f)
+		var img := await _render(f)
+		err = enc.frame(img) if img != null else "Falha ao desenhar o frame %d" % f
+		progress.emit(f + 1, _clip.length)
+	while err == "" and not cancelled and enc.running():
+		await get_tree().process_frame
+	if err == "" and not cancelled:
+		err = enc.result_error()
+	if err != "" or cancelled:
+		enc.close()
+		return {"error": err}
+	var bytes := enc.take()
+	if bytes.is_empty():
+		return {"error": "Falha ao gravar o arquivo"}
+	return {"name": "%s.%s" % [_base_name(), kind], "mime": "video/mp4" if mp4 else "image/gif", "bytes": bytes}
 
 
 ## Chama `fn(callback)` e espera o JavaScript responder.

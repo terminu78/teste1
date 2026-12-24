@@ -122,3 +122,8 @@ Regra do projeto: peças, sprites e modelos novos ficam dentro da silhueta base.
 - `ui/build_mode.gd`: ferramentas e guias; a personagem aparece no tamanho e no lugar em que vai jogar.
 - `ui/pixel_view.gd`: a folha é desenhada pequena num SubViewport e ampliada; cada pixel é a média de até 4x4
   amostras. O mesmo nó serve ao palco e à exportação. Só redesenha quando o palco muda.
+
+## Versão para computador
+- `io/native_video.gd` (`NativeVideo`): abre o `animador_video` ao lado do programa e manda os frames RGBA pela entrada
+  padrão; o motivo de uma falha vem no código de saída. Só esse arquivo é executado; o caminho não vem do projeto.
+- `pc/video.c`: codificador, sem rede; confere todos os argumentos e limita o arquivo a 256 MB, como na web.

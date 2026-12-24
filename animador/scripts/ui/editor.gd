@@ -122,6 +122,8 @@ func _ready() -> void:
 	_fit_stage()
 	_refresh_status()
 	set_process(false)
+	if OS.has_feature("pc") and not OS.has_feature("editor"):
+		get_tree().auto_accept_quit = false
 	if auto_tutorial and project.pieces.is_empty() and not _pref("tutorial_seen"):
 		start_tutorial.call_deferred()
 
@@ -540,7 +542,7 @@ Home / End: primeiro e último frame
 K: criar chave        Delete: apagar chaves
 Ctrl+C / Ctrl+V: copiar e colar chaves
 Ctrl+Z / Ctrl+Y: desfazer e refazer
-Ctrl+S: salvar no navegador
+Ctrl+S: salvar
 1 Mover   2 Âncora   3 Cortar
 4 Deformar   5 Amolecer   6 Endurecer
 O: onion skin        J: modo de jogo        B: construir
@@ -564,6 +566,30 @@ func _step(delta: int) -> void:
 func _toggle_onion() -> void:
 	stage.onion_on = not stage.onion_on
 	stage.queue_redraw()
+
+
+## Computador: fechar a janela com mudanças não salvas pergunta antes.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not get_tree().auto_accept_quit:
+		ask_quit()
+
+
+func ask_quit() -> void:
+	if _in_tutorial() or not ProjectIO.changed(project, project_dir):
+		get_tree().quit()
+		return
+	_menu("Há mudanças que ainda não foram salvas.", [
+		["Salvar e sair", _save_and_quit],
+		["Sair sem salvar", func(): get_tree().quit()],
+		["Cancelar", _close_menu]])
+
+
+func _save_and_quit() -> void:
+	_close_menu()
+	if ProjectIO.save(project, project_dir) == OK:
+		get_tree().quit()
+	else:
+		_say("Erro ao salvar: o programa continua aberto")
 
 
 func _save() -> void:
@@ -621,7 +647,7 @@ func open_file_menu() -> void:
 	if _in_tutorial():
 		return
 	if not _busy():
-		_menu("O projeto fica guardado neste navegador. Baixe uma cópia para ter um backup ou continuar em outro aparelho.",
+		_menu("O projeto fica guardado neste %s. Baixe uma cópia para ter um backup ou continuar em outro aparelho." % ("navegador" if OS.has_feature("web") else "computador"),
 			[["Baixar projeto (.animador)", func(): _close_menu(); download_project()],
 			["Abrir projeto", func(): _close_menu(); _pick_project()],
 			["Fechar", _close_menu]])

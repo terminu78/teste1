@@ -76,3 +76,10 @@ Detalhes e roadmap: `docs/ARQUITETURA.md`.
 `GODOT=/caminho/do/godot tools/export_web.sh` gera o site em `<repo>/docs`, a única
 pasta publicada pelo GitHub Pages. Tudo roda no navegador: a página não envia dados
 (política CSP só permite o próprio site). Os projetos ficam no armazenamento do Safari.
+
+## Programa para Windows
+`tools/export_windows.sh` gera `build/AnimadorDePecas-Windows.zip` (Windows 10/11 de 64 bits; o cabeçalho do script diz o
+que é preciso). O GIF e o MP4 são feitos pelo `animador_video.exe` (`pc/video.c`), que precisa ficar ao lado do programa:
+o GIF é idêntico ao da web e o MP4 usa o OpenH264. Para testar os dois no Linux, compile `pc/video.c` e rode
+`tests/export_tests.gd` com `ANIMADOR_VIDEO=/caminho/do/binário`. O projeto do programa é separado do que está no
+navegador: use Arquivo para levar de um para o outro. Fechar com mudanças não salvas pergunta antes.
