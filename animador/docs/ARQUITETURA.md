@@ -132,3 +132,13 @@ Regra do projeto: peças, sprites e modelos novos ficam dentro da silhueta base.
 - `anim/copy_ops.gd` (`CopyOps`): a cópia fica só na memória do programa. Inverter grava imagens novas e deixa as antigas
   para o desfazer; `cleanup_orphans` apaga o que sobrou ao abrir o projeto.
 - O palco escolhe peças pelo que está desenhado (`BitMap` por imagem, feito uma vez), não pelo retângulo.
+
+## GIF, vídeo e preparo automático
+
+- `GifReader`/`GifImport` e `VideoImport` devolvem a mesma coisa: quadros PNG + tempos. A peça guarda os quadros em `frames` e a trilha `i` diz qual aparece.
+- Vídeo no Windows: `animador_video read` (`pc/read_video.c`), processo separado que usa o Media Foundation do sistema (carregado só da pasta do sistema) e grava os quadros num arquivo temporário. Na web: `<video>` + canvas em `web/import.js`, um quadro por vez. Limites: 300 quadros e 48 milhões de pontos somados (metade na web).
+- `SceneSplit` (cores + movimento) separa; `SceneBuild` recorta e refaz o cenário com os quadros em que cada ponto aparece longe da personagem.
+- `LimbFinder` acha mãos e cotovelos andando por dentro da silhueta; `AutoRig.cut_out` corta.
+- `PoseTrack` segue as peças, do quadril para as pontas, a partir da pose do quadro vizinho: cor, contorno e área da figura ainda sem peça. `AutoAnimate` ensaia 5 quadros de partida numa cópia do projeto e fica com o de maior semelhança. Só as chaves que a interpolação não faz são gravadas.
+- `Piece.origin` liga a personagem à peça com os quadros: é o que permite "Seguir de novo daqui".
+- `MyModels`: cada modelo é um `.animador` pequeno em `user://modelos`, lido pela mesma validação de `ProjectFile`.

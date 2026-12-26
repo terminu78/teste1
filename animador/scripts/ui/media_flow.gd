@@ -61,6 +61,8 @@ func auto_prepare(id: String) -> void:
 		ed.status.text = res["error"]
 		return
 	ed._commit()
+	ed._after_restore()
+	ed._after_pieces(id)
 	await _animate(id, null, -1)
 
 

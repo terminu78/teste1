@@ -72,6 +72,18 @@ Arquivo: baixa ou abre o projeto inteiro (.animador). Atalhos de teclado e mouse
 
 Detalhes e roadmap: `docs/ARQUITETURA.md`.
 
+## GIF e vídeo: abrir, separar e editar
+
+Importar aceita GIF, MP4, WebM e MOV, além de imagens. No vídeo você escolhe o começo, a duração (até 60 s) e os quadros por segundo (até 300 quadros).
+
+- **Preparar para edição (automático)**: separa personagem e cenário, corta a personagem em peças ligadas e cria as chaves de cada quadro. No fim mostra a semelhança com o original.
+- **Ajuste manual**: *Conferir as juntas e refazer*; *Corrigir o recorte do cenário* (toques de "é personagem" / "é cenário"); ou pare num quadro, acerte a peça e use *Seguir de novo daqui* (aba Peças). *Comparar com o original* põe o original transparente por cima.
+- **Passo a passo**: *Separar personagem e cenário* (U), *Dividir em partes do corpo*, *Distorcer a imagem* com pinos (D).
+- **Guardar como modelo** (aba Peças): a personagem, uma parte só ou o cenário vão para Modelos > Meus. *Tirar de um GIF ou vídeo*, na tela Modelos, faz tudo de uma vez a partir de um arquivo exportado.
+- **Só esta peça**: copia, recorta e inverte sem as peças presas a ela. Ctrl+V cola onde está o mouse.
+
+O automático acerta mais com o corpo aberto e as cores do cenário diferentes das da personagem. Braço que passa na frente ou atrás do corpo e giro do corpo costumam pedir correção.
+
 ## Vista, copiar e inverter
 - **Mover a vista**: arraste com o botão esquerdo (ou um dedo) no vazio, ou com o botão direito ou do meio em qualquer
   lugar. **Mão** (tecla H) faz o botão esquerdo mover a vista mesmo em cima das peças. No jogo, com zoom, arrastar olha

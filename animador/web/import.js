@@ -27,6 +27,11 @@
       v.addEventListener('error', () => { clearTimeout(t); no(new Error('vídeo')); }, { once: true });
       act();
     });
+    let ready;
+    const shown = () => new Promise((ok) => {
+      setTimeout(ok, 400);
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => ok());
+    });
     try {
       v.muted = v.playsInline = true;
       v.preload = 'auto';
@@ -46,7 +51,8 @@
       g.imageSmoothingQuality = 'high';
       for (let i = 0; i < n; i++) {
         const t = Math.min(from + i / fps + 0.002, Math.max(0, length - 0.001));
-        if (Math.abs(v.currentTime - t) > 1e-4) await wait('seeked', () => { v.currentTime = t; });
+        await wait('seeked', () => { ready = shown(); v.currentTime = t; });
+        await ready; // 'seeked' chega antes de o quadro novo poder ser copiado
         g.clearRect(0, 0, c.width, c.height);
         g.drawImage(v, 0, 0, c.width, c.height);
         const go = new Promise((ok) => { next = ok; });

@@ -3,7 +3,9 @@
 1. Extraia a pasta inteira do .zip (não abra o programa de dentro do .zip).
 2. Abra AnimadorDePecas.exe. Não precisa instalar nada nem de internet.
 
-Deixe o animador_video.exe na mesma pasta: é ele que gera GIF e MP4.
+Deixe o animador_video.exe na mesma pasta: é ele que gera GIF e MP4
+e que abre vídeos. Para WebM, o Windows precisa das "Extensões de Mídia da Web"
+e "Extensões de Vídeo VP9" (grátis na Microsoft Store; muitos PCs já têm).
 
 Se aparecer "O Windows protegeu o computador", é porque o programa não tem
 assinatura digital paga. Clique em "Mais informações" e "Executar assim mesmo".
