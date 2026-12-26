@@ -183,6 +183,10 @@ func _build_pieces() -> void:
 	only_btn = one
 	_button(attrs, "Separar personagem e cenário", func(): piece_command.emit("scene"))
 	_button(attrs, "Dividir em partes do corpo", func(): piece_command.emit("body"))
+	_button(attrs, "Preparar para edição (automático)", func(): piece_command.emit("prepare"))
+	_button(attrs, "Seguir de novo daqui", func(): piece_command.emit("follow"))
+	_button(attrs, "Comparar com o original", func(): piece_command.emit("origin"))
+	_button(attrs, "Guardar como modelo", func(): piece_command.emit("keep"))
 	_button(attrs, "Distorcer a imagem", func(): piece_command.emit("distort"))
 	_button(attrs, "Duplicar com as presas a ela", func(): piece_command.emit("duplicate_tree"))
 	_dup = _button(bar, "Duplicar", func(): piece_command.emit("duplicate"))

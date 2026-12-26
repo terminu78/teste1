@@ -929,6 +929,7 @@ func _init() -> void:
 	await _links_and_live(ed)
 	await _play(ed)
 	await _build(ed)
+	await _media(ed)
 	await _tutorial(ed)
 	print("UI RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
 	quit(1 if fails else 0)
@@ -1088,3 +1089,62 @@ func _build(ed: Control) -> void:
 	ed._save()
 	check(not ProjectIO.changed(proj, ed.project_dir), "salvo: fecha sem perguntar")
 	check(ed.build_box == null and ed.stage.sim_pose.is_empty() and ed.timeline.visible and ed.bar_scroll.visible, "sai e o editor volta")
+
+
+## GIF -> preparar sozinho -> guardar como modelo -> usar de novo; menu e botões reais.
+func _media(ed: Control) -> void:
+	var maker: GDScript = load("res://tests/media_tests.gd")
+	var files: Array[String] = []
+	var starts := PackedFloat32Array()
+	ed.open_import()
+	check(ed._menu_box != null, "menu importar")
+	ed._close_menu()
+	for i in 6:
+		files.append("images/%s.png" % ed.project.new_id("q"))
+		ProjectIO.save_image(ed.project_dir, files[-1], maker.figure(-0.1 * i, 0.0))
+		starts.append(i / 12.0)
+	var n: int = ed.project.pieces.size()
+	ed.add_frames("boneco.gif", {"frames": files, "starts": starts, "time": 0.5, "size": Vector2i(200, 220), "fps": 12, "cut": false}, "GIF")
+	check(ed._menu_box != null and ed.project.pieces.size() == n + 1, "GIF na folha, com a pergunta")
+	var src: String = ed.stage.selected
+	ed._close_menu()
+	await ed.media.auto_prepare(src)
+	check(ed.progress_box == null and ed._menu_box != null, "preparado: %s" % ed.status.text)
+	var root: String = ed.stage.selected
+	check(ed.media.origin_of(root) == src and not (ed.project.pieces[src] as Piece).visible, "peças ligadas ao original")
+	ed._close_menu()
+	ed.media.toggle_origin()
+	check((ed.project.pieces[src] as Piece).visible, "compara com o original")
+	ed._undo()
+	ed._select_piece(root)
+	ed.stage.set_frame(2)
+	await ed.media.follow_again()
+	check(ed.status.text.begins_with("Chaves refeitas"), "segue de novo: " + ed.status.text)
+	var had := MyModels.list().size()
+	ed._select_piece(root)
+	ed.media.save_menu(root)
+	ed.media.ask_name(root, false)
+	check(ed._menu_box != null, "pergunta o nome")
+	ed.media._save(root, false, "Teste da tela")
+	ed._close_menu()
+	check(MyModels.list().size() == had + 1, "modelo guardado")
+	ed.open_models()
+	check(ed._models_box != null, "tela de modelos com os meus")
+	n = ed.project.pieces.size()
+	var id: String = MyModels.list()[0]["id"]
+	ed.media.add_model(id)
+	check(ed._models_box == null and ed.project.pieces.size() > n + 5, "meu modelo na folha")
+	ed.media.ask_remove(id, "Teste da tela")
+	check(ed._menu_box != null and MyModels.list().size() == had + 1, "pergunta antes de excluir")
+	ed._close_menu()
+	MyModels.remove(id)
+	ed._undo()
+	ed.media.open_video("a.mp4", "nada.mp4")
+	check(ed._busy(), "pergunta o trecho do vídeo")
+	ed.media._box.chosen.emit(ed.media._box.cut())
+	for i in 5:
+		await process_frame
+	check(not ed._busy(), "vídeo que não existe: avisa (%s)" % ed.status.text)
+	while ed.history.can_undo() and ed.project.pieces.has(src):
+		ed._undo()
+	await ed.media.redo_split(src) # peça que não existe mais: nada acontece

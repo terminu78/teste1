@@ -14,6 +14,7 @@ var view: Control
 var stage: Stage
 var timeline: Timeline
 var panel: SidePanel
+var media := MediaFlow.new(self)
 var world: PhysicsWorld      # só existe durante a reprodução com física
 var baker: PhysicsBaker
 var _bake_box: Control
@@ -797,6 +798,7 @@ func _piece_command(cmd: String) -> void:
 	match cmd:
 		"import":
 			_import_as = "piece"
+			media.to_models = false
 			_open_picker()
 		"model": open_models()
 		"block": _add_piece()
@@ -810,6 +812,20 @@ func _piece_command(cmd: String) -> void:
 		"flip_v": flip_selected(false)
 		"split": _split_layers()
 		"scene": open_split()
+		"prepare":
+			var pic := _picture()
+			if pic == "":
+				status.text = "Escolha antes a imagem, o GIF ou o vídeo"
+			else:
+				media.auto_prepare(pic)
+		"follow": media.follow_again()
+		"origin": media.toggle_origin()
+		"keep":
+			if project.pieces.has(stage.selected):
+				if not _busy():
+					media.save_menu(stage.selected)
+			else:
+				status.text = "Escolha antes o que vai guardar"
 		"body": choose_body()
 		"distort": toggle_distort()
 		"delete": _delete_piece()
@@ -1496,8 +1512,9 @@ func _say(t: String) -> void:
 func open_import() -> void:
 	if _busy():
 		return
+	media.to_models = false
 	_menu("O que você quer importar?", [
-		["GIF animado", func(): _close_menu(); _import_as = "piece"; _open_picker()],
+		["GIF animado ou vídeo", func(): _close_menu(); _import_as = "piece"; _open_picker()],
 		["Peça ou personagem", func(): _close_menu(); _import_as = "piece"; _open_picker()],
 		["Imagem de fundo", func(): _close_menu(); pick_photo()],
 		["Fechar", _close_menu]])
@@ -1741,23 +1758,42 @@ func open_models() -> void:
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(grid)
 	var cards := []
-	for f in [["Todas", ""], ["Frente", "frente"], ["Lado", "lado"], ["Costas", "costas"]]:
+	for f in [["Todas", ""], ["Meus", "meus"], ["Frente", "frente"], ["Lado", "lado"], ["Costas", "costas"]]:
 		var want: String = f[1]
 		_btn(filter, f[0], func():
 			for c in cards:
-				(c[0] as Button).visible = want == "" or (c[1] as String).begins_with(want)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				(c[0] as Control).visible = want == "" or (c[1] as String).begins_with(want)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn(filter, "Tirar de um GIF ou vídeo", func():
+		close_models()
+		media.to_models = true
+		_import_as = "piece"
+		_open_picker()).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for m in MyModels.list():
+		var own: String = m["id"]
+		var title: String = m["name"]
+		var card := VBoxContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(card)
+		cards.append([card, "meus"])
+		_model_card(_btn(card, title + ("\nCenário" if m["scene"] else "\nMeu modelo"), func(): media.add_model(own)), MyModels.thumb(own)).custom_minimum_size.y = 190
+		_btn(card, "Excluir", func(): media.ask_remove(own, title)).custom_minimum_size.y = 46
 	for m in ModelLibrary.list():
 		var id: String = m["id"]
 		var view: String = m.get("view", "")
 		var b := _btn(grid, m["name"] + ("\n" + ViewGuess.SHORT[view] if view != "" else ""), func(): add_model(id))
 		cards.append([b, view])
-		b.icon = ModelLibrary.thumb(id)
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size = Vector2(150, 240)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_stylebox_override("normal", _model_style())
+		_model_card(b, ModelLibrary.thumb(id))
+
+
+func _model_card(b: Button, pic: Texture2D) -> Button:
+	b.icon = pic
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(150, 240)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_stylebox_override("normal", _model_style())
+	return b
 
 
 ## Fundo claro: as silhuetas são pretas.
@@ -1836,7 +1872,7 @@ func _base_command(cmd: String) -> void:
 			if stage.selected == "" or (project.pieces[stage.selected] as Piece).image == "":
 				_base_message("Escolha antes a imagem que vai ser cortada")
 			else:
-				await _long_task("Cortando...", cut_body.bind(stage.selected, true))
+				await _cut_by_base(stage.selected)
 		"fit": await _long_task("Encaixando as peças...", _fit_pieces)
 		"make": await _long_task("Criando as peças...", _make_pieces)
 
@@ -2001,7 +2037,7 @@ func _open_picker() -> void:
 	if OS.has_feature("web"):
 		_open_web_picker()
 		return
-	_pick_files("Importar imagem", "*.png,*.jpg,*.jpeg,*.webp,*.gif", "Imagens", import_paths)
+	_pick_files("Importar imagem", "*.png,*.jpg,*.jpeg,*.webp,*.gif,*.mp4,*.webm,*.m4v,*.mov", "Imagens, GIF e vídeo", import_paths)
 
 
 func _pick_files(title: String, filter: String, kind: String, cb: Callable) -> void:
@@ -2038,6 +2074,11 @@ func _on_web_picked(args: Array) -> void:
 	var items := []
 	for i in range(0, args.size() - 1, 2):
 		var buf: Variant = args[i + 1]
+		if VideoImport.is_video(str(args[i])) and (buf is int or buf is float):
+			if _import_as == "piece":
+				media.open_video(str(args[i]), int(buf))
+				return
+			continue
 		var bytes := PackedByteArray()
 		if buf is JavaScriptObject and JavaScriptBridge.is_js_buffer(buf):
 			bytes = JavaScriptBridge.js_buffer_to_packed_byte_array(buf)
@@ -2052,11 +2093,22 @@ func import_paths(paths: PackedStringArray) -> void:
 		if path.get_extension().to_lower() == ProjectFile.EXT:
 			_open_project_path(path)
 			return
+	for path in paths:
+		if VideoImport.is_video(path) and _import_as == "piece":
+			_open_video_path(path)
+			return
 	var items := []
 	for path in paths:
 		items.append([path, func(id): return ProjectIO.import_image(project_dir, path, id),
 			func(): return ProjectIO.read_gif(path)])
 	_import(items)
+
+
+func _open_video_path(path: String) -> void:
+	if OS.has_feature("web"): # o navegador precisa receber o arquivo direto
+		status.text = "Para abrir um vídeo aqui, use o botão de importar imagem"
+		return
+	media.open_video(path, path)
 
 
 ## Cria uma peça por imagem válida (uma única entrada no histórico).
@@ -2114,6 +2166,11 @@ func _import(items: Array) -> void:
 	else:
 		history.cancel()
 	status.text = "Importadas: %d  rejeitadas: %d" % [added, rejected]
+	if media.to_models:
+		if added == 1:
+			media.auto_prepare(last)
+		else:
+			media.to_models = false
 
 
 # ---------- GIF, separar e distorcer ----------
@@ -2142,11 +2199,17 @@ func _import_gif(path: String, bytes: PackedByteArray) -> void:
 	await get_tree().process_frame
 	var res := await GifImport.read(project, project_dir, bytes, step)
 	_close_progress()
+	add_frames(path, res, "GIF")
+
+
+## Põe na folha os quadros lidos (GifImport ou VideoImport) e pergunta o que fazer.
+func add_frames(path: String, res: Dictionary, kind: String) -> void:
 	if res.has("error"):
+		media.to_models = false
 		status.text = res["error"]
 		return
 	var fresh := project.pieces.is_empty()
-	history.begin(project, "Importar GIF")
+	history.begin(project, "Importar " + kind)
 	var p := GifImport.add(project, stage.clip, res, path.get_file().get_basename(), panel.active_layer, _front_z(panel.active_layer))
 	if p == null:
 		_rollback()
@@ -2158,9 +2221,13 @@ func _import_gif(path: String, bytes: PackedByteArray) -> void:
 	reset_zoom()
 	var n: int = res["frames"].size()
 	var id := p.id
-	status.text = "GIF aberto: %d quadros%s" % [n, ", só o começo dele" if res["cut"] else ""]
-	_menu("GIF aberto com %d quadros%s. O que você quer fazer?" % [n, "; a folha e o FPS agora são os dele" if fresh else ""], [
-		["Separar personagem e cenário", func(): _close_menu(); _select_piece(id); open_split()],
+	status.text = "%s aberto: %d quadros%s" % [kind.left(1).to_upper() + kind.substr(1), n, ", só um trecho dele" if res["cut"] else ""]
+	if media.to_models:
+		media.auto_prepare(id)
+		return
+	_menu("Abri %d quadros%s. O que você quer fazer?" % [n, "; a folha e o FPS agora são os dele" if fresh else ""], [
+		["Preparar para edição (automático)", func(): _close_menu(); media.auto_prepare(id)],
+		["Separar personagem e cenário, passo a passo", func(): _close_menu(); _select_piece(id); open_split()],
 		["Usar como está", _close_menu]])
 
 
@@ -2259,7 +2326,8 @@ func _body_base(id: String) -> void:
 	if b == null:
 		status.text = "Não encontrei uma silhueta nessa imagem"
 		return
-	_warp_base(b, _body_world(id))
+	LimbFinder.improve(b)
+	b.map(_body_world(id))
 	_set_base(b)
 	_select_piece(id)
 	show_panel_tab(1)
@@ -2267,11 +2335,18 @@ func _body_base(id: String) -> void:
 	_base_message("Arraste as juntas amarelas para o lugar certo e toque em \"Cortar a imagem escolhida pela base\".")
 
 
-static func _warp_base(b: BaseShape, m: Transform2D) -> void:
-	for i in b.polys.size():
-		b.polys[i] = m * b.polys[i]
-	for k in b.joints:
-		b.joints[k] = m * (b.joints[k] as Vector2)
+## Juntas conferidas: num GIF dá para já criar as chaves de todos os quadros.
+func _cut_by_base(id: String) -> void:
+	var p: Piece = project.pieces[id]
+	if p.frames.size() < 2:
+		await _long_task("Cortando...", cut_body.bind(id, true))
+		return
+	var t := stage.clip.track(id, "i")
+	var at := clampi(int(t.sample(stage.frame, 0.0)), 0, p.frames.size() - 1) if t != null else 0
+	_menu("Cortar pelas juntas que estão na folha:", [
+		["Cortar e criar as chaves de todos os quadros", func(): _close_menu(); _set_mode(Stage.Mode.MOVE); media.animate(id, BaseShape.from_dict(project.base.to_dict()), at)],
+		["Só cortar este quadro", func(): _close_menu(); await _long_task("Cortando...", cut_body.bind(id, true))],
+		["Cancelar", _close_menu]])
 
 
 func cut_body(id: String, by_base: bool) -> void:
@@ -2281,9 +2356,11 @@ func cut_body(id: String, by_base: bool) -> void:
 	if img != null and absf(world.determinant()) > 0.000001:
 		if by_base:
 			b = BaseShape.from_dict(project.base.to_dict())
-			_warp_base(b, world.affine_inverse())
+			b.map(world.affine_inverse())
 		else:
 			b = BaseOps.from_image(img)
+			if b != null:
+				LimbFinder.improve(b)
 	if b == null:
 		_base_message("Não encontrei uma silhueta nessa imagem")
 		return

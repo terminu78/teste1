@@ -10,6 +10,7 @@ var layer_id := ""
 var parent_id := ""
 var image := ""            # "images/<arquivo>.png" ou "" (retângulo de teste)
 var frames: Array[String] = [] # GIF: um arquivo por quadro (o primeiro é `image`); a chave "i" escolhe
+var origin := ""                 # peça com os quadros de onde a personagem foi tirada
 var pins := PackedVector2Array() # pinos do modo Distorcer, em pixels da imagem
 var size := Vector2(100, 100)
 var pos := Vector2.ZERO
@@ -51,6 +52,8 @@ func to_dict() -> Dictionary:
 		d["view"] = view
 	if glued:
 		d["glued"] = true
+	if origin != "":
+		d["origin"] = origin
 	if auto:
 		d["auto"] = true
 	if mesh != null:
@@ -71,6 +74,7 @@ static func from_dict(d: Variant) -> Piece:
 	if not Limits.valid_image_path(img):
 		return null
 	p.image = img
+	p.origin = d["origin"] if Limits.valid_id(d.get("origin", "")) else ""
 	var fr: Variant = d.get("frames", [])
 	if not fr is Array or fr.size() > Limits.MAX_GIF_FRAMES:
 		return null

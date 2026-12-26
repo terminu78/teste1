@@ -38,6 +38,11 @@ func _ready() -> void:
 	box.add_child(b)
 
 
+func say(text: String) -> void:
+	_label.text = text
+	_bar.value = 0.0
+
+
 func cancel() -> void:
 	_stop = true
 

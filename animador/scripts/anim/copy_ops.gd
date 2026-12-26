@@ -84,6 +84,7 @@ static func paste(project: AnimProject, clip: AnimClip, frame: float, dir: Strin
 			if ProjectIO.write_bytes(dir, own[-1], bytes) != OK:
 				return {"error": "Falha ao gravar a imagem"}
 		p.set_images(own)
+		p.origin = ""
 		if project.layer_by_id(p.layer_id) == null or project.layer_by_id(p.layer_id).locked:
 			p.layer_id = layer
 		if old == root:

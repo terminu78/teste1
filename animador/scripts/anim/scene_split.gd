@@ -53,7 +53,10 @@ func start(n: int, dims: Vector2i, loader: Callable, step: Callable) -> bool:
 	_find_clear()
 	_make_plate()
 	await step.call(0.8)
-	learn()
+	if not clear:
+		learn()
+	else:
+		_body = mask(0)
 	return await step.call(1.0)
 
 
@@ -391,7 +394,12 @@ func mask(f: int) -> PackedFloat32Array:
 		return _done[f]
 	var out: PackedFloat32Array
 	var fixed: PackedByteArray = marks.get(f, PackedByteArray())
-	if count == 1:
+	if clear and fixed.is_empty():
+		out = PackedFloat32Array()
+		out.resize(w * h)
+		for i in out.size():
+			out[i] = 1.0 if _small[f][i * 4 + 3] > 63 else -1.0
+	elif count == 1:
 		out = _body
 	elif not still or clear:
 		out = _divide(_small[f], _hint, fixed, false)
@@ -457,6 +465,10 @@ func paint_region(f: int, at: Vector2, kind: int) -> void:
 ## Imagem LA8 do tamanho real: alfa 255 = personagem. A faixa em volta da borda é
 ## decidida ponto a ponto pela cor.
 func full_mask(f: int, img: Image) -> Image:
+	if clear and not marks.has(f): # o recorte já veio pronto
+		var own := BitMap.new()
+		own.create_from_image_alpha(img, 0.25)
+		return bit_image(own)
 	var m := mask(f)
 	var la := PackedByteArray()
 	la.resize(m.size() * 2)

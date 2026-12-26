@@ -1,10 +1,11 @@
 /* Codificador de GIF e MP4 da versão para computador.
  * Uso: animador_video gif|mp4 <saída> <largura> <altura> <fps> <frames> <transparente 0|1>
+ *      animador_video read ... (ver read_video.c)
  * Lê os frames RGBA crus da entrada padrão, um atrás do outro. Não usa a rede.
  * O GIF é o mesmo algoritmo de web/video.js; o MP4 usa o OpenH264, da Cisco
  * (licença BSD, em pc/OPENH264-LICENCA.txt).
  * Saída: 0 = pronto, 2 = pedido inválido, 3 = faltou frame, 4 = não gravou,
- *        5 = grande demais, 6 = falha no vídeo */
+ *        5 = grande demais, 6 = falha no vídeo, 7 = formato não aceito */
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -19,6 +20,7 @@
 #include <io.h>
 #endif
 #include "codec_api.h"
+#include "read_video.h"
 
 enum { BAD = 2, SHORT_INPUT, NO_WRITE, TOO_BIG, BROKEN };
 #define MAX_BYTES (256u * 1024 * 1024)
@@ -403,7 +405,25 @@ static int number(const char *s, int lo, int hi) {
 	return *s && !*e && v >= lo && v <= hi ? (int)v : -1;
 }
 
+/* leitura de vídeo: ver read_video.c */
+static int read_main(char **argv) {
+	ReadJob q = { number(argv[4], 0, 86400000), number(argv[5], 1, 600000), number(argv[6], 1, 60), number(argv[7], 1, 2000), number(argv[8], 1, 100000000) };
+	int r;
+	if (q.start < 0 || q.span < 0 || q.fps < 0 || q.frames < 0 || q.points < 0) return BAD;
+#ifdef _WIN32
+	int wn = 0;
+	wchar_t **wide = CommandLineToArgvW(GetCommandLineW(), &wn);
+	if (!wide || wn != 9 || !(out = _wfopen(wide[3], L"wb"))) return NO_WRITE;
+	r = read_video(wide[2], out, q);
+#else
+	if (!(out = fopen(argv[3], "wb"))) return NO_WRITE;
+	r = read_video(argv[2], out, q);
+#endif
+	return fclose(out) != 0 && !r ? NO_WRITE : r;
+}
+
 int main(int argc, char **argv) {
+	if (argc == 9 && !strcmp(argv[1], "read")) return read_main(argv);
 	if (argc != 8) return BAD;
 	Job j = { number(argv[3], 1, MAX_SIDE), number(argv[4], 1, MAX_SIDE), number(argv[5], 1, 120), number(argv[6], 1, MAX_FRAMES), number(argv[7], 0, 1) };
 	if (j.w < 0 || j.h < 0 || j.fps < 0 || j.count < 0 || j.transparent < 0) return BAD;

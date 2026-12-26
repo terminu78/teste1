@@ -70,6 +70,13 @@ func rect() -> Rect2:
 	return r
 
 
+func map(m: Transform2D) -> void:
+	for i in polys.size():
+		polys[i] = m * polys[i]
+	for n in joints:
+		joints[n] = m * (joints[n] as Vector2)
+
+
 func transform(k: float, off: Vector2) -> void:
 	for i in polys.size():
 		polys[i] = Transform2D(0.0, Vector2(k, k), 0.0, off) * polys[i]

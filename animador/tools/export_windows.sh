@@ -13,8 +13,9 @@ touch build/.gdignore
 cross=x86_64-w64-mingw32
 make -C "$OPENH264" -j"$(nproc)" OS=mingw_nt ARCH=x86_64 CC=$cross-gcc CXX=$cross-g++ AR=$cross-ar libopenh264.a >/dev/null
 $cross-gcc -O2 -Wall -Wextra -I"$OPENH264/codec/api/wels" -c -o build/video.o pc/video.c
-$cross-g++ -s -static -mwindows -o "$dir/animador_video.exe" build/video.o "$OPENH264/libopenh264.a" -lshell32
-rm build/video.o
+$cross-gcc -O2 -Wall -Wextra -c -o build/read_video.o pc/read_video.c
+$cross-g++ -s -static -mwindows -o "$dir/animador_video.exe" build/video.o build/read_video.o "$OPENH264/libopenh264.a" -lshell32 -lole32
+rm build/video.o build/read_video.o
 cp "$TEMPLATE" build/modelo.exe
 if [ -n "${RCEDIT:-}" ]; then
 	${WINE:-wine} "$RCEDIT" build/modelo.exe --set-icon pc/icone.ico --set-version-string FileDescription "Animador de Peças" \

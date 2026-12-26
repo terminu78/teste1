@@ -8,6 +8,61 @@
   const MAX_FILES = 20;
   const MAX_PROJECT = 256 * 1024 * 1024;
 
+  const isVideo = (name, type) => /\.(mp4|webm|m4v|mov)$/i.test(name) || /^video\//.test(type || '');
+  let videos = []; // só o da última escolha: guardar o arquivo não gasta memória
+
+  // Entrega os quadros um por um: callback(buffer RGBA, largura, altura, i, total, tem mais),
+  // e espera animadorNext(true) para buscar o seguinte. callback(null) = não abriu.
+  let next = null;
+  window.animadorNext = (go) => { const f = next; next = null; if (f) f(go); };
+  window.animadorFrames = async (id, start, seconds, fps, maxFrames, maxPoints, callback) => {
+    const file = videos[id];
+    if (!file) return callback(null);
+    const v = document.createElement('video');
+    const url = URL.createObjectURL(file);
+    const c = document.createElement('canvas');
+    const wait = (event, act) => new Promise((ok, no) => {
+      const t = setTimeout(() => no(new Error('tempo')), 15000);
+      v.addEventListener(event, () => { clearTimeout(t); ok(); }, { once: true });
+      v.addEventListener('error', () => { clearTimeout(t); no(new Error('vídeo')); }, { once: true });
+      act();
+    });
+    try {
+      v.muted = v.playsInline = true;
+      v.preload = 'auto';
+      await wait('loadeddata', () => { v.src = url; v.load(); });
+      if (!isFinite(v.duration)) { // WebM gravado pelo navegador: a duração só aparece indo ao fim
+        await wait('seeked', () => { v.currentTime = 1e7; });
+      }
+      const length = isFinite(v.duration) ? v.duration : v.currentTime;
+      const from = start < length ? start : 0;
+      const span = Math.min(seconds, length - from);
+      const n = Math.max(1, Math.min(maxFrames, Math.ceil(span * fps - 1e-3)));
+      const more = length - from > span + 0.5 || Math.ceil(span * fps - 1e-3) > n;
+      const k = Math.min(1, Math.sqrt(maxPoints / (v.videoWidth * v.videoHeight * n)), 4096 / Math.max(v.videoWidth, v.videoHeight));
+      c.width = Math.max(1, Math.floor(v.videoWidth * k));
+      c.height = Math.max(1, Math.floor(v.videoHeight * k));
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.imageSmoothingQuality = 'high';
+      for (let i = 0; i < n; i++) {
+        const t = Math.min(from + i / fps + 0.002, Math.max(0, length - 0.001));
+        if (Math.abs(v.currentTime - t) > 1e-4) await wait('seeked', () => { v.currentTime = t; });
+        g.clearRect(0, 0, c.width, c.height);
+        g.drawImage(v, 0, 0, c.width, c.height);
+        const go = new Promise((ok) => { next = ok; });
+        callback(g.getImageData(0, 0, c.width, c.height).data.buffer, c.width, c.height, i, n, more);
+        if (!await go) break;
+      }
+    } catch (e) {
+      callback(null);
+    } finally {
+      v.removeAttribute('src');
+      v.load();
+      URL.revokeObjectURL(url);
+      c.width = c.height = 0;
+    }
+  };
+
   async function toPng(file) {
     if (file.size > MAX_BYTES) return null;
     if (/\.gif$/i.test(file.name) || file.type === 'image/gif') // animado: o app lê os quadros
@@ -69,11 +124,16 @@
     document.body.append(box);
   }
 
-  window.animadorPick = (callback) => ask('Escolher imagens ou GIF', 'image/png,image/jpeg,image/webp,image/gif', true, // o iPhone converte HEIC em JPEG
+  window.animadorPick = (callback) => ask('Escolher imagens, GIF ou vídeo', 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime', true, // o iPhone converte HEIC em JPEG
     async (all, show) => {
       const files = all.slice(0, MAX_FILES), out = [];
+      videos = files.filter((f) => isVideo(f.name, f.type)).slice(0, 1);
       for (let i = 0; i < files.length; i++) { // uma por vez: menos memória
         show(`Lendo ${i + 1} de ${files.length}...`);
+        if (isVideo(files[i].name, files[i].type)) { // um vídeo por vez; o app pergunta o trecho
+          if (files[i] === videos[0]) out.push(files[i].name, 0);
+          continue;
+        }
         out.push(files[i].name, await toPng(files[i]));
       }
       return () => callback(...out);

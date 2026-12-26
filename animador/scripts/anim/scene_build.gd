@@ -52,6 +52,7 @@ static func build(project: AnimProject, dir: String, id: String, s: SceneSplit, 
 	var who: Array[String] = []
 	var holes: Array[BitMap] = []
 	var back := Image.create(s.size.x, s.size.y, false, Image.FORMAT_RGBA8) # cenário visto em algum quadro
+	var clean := Image.create(s.size.x, s.size.y, false, Image.FORMAT_RGBA8)
 	for f in s.count:
 		var img := s._full(f)
 		var mask := s.full_mask(f, img)
@@ -70,10 +71,15 @@ static func build(project: AnimProject, dir: String, id: String, s: SceneSplit, 
 				var now := _outside(img, bm)
 				now.blend_rect(back, full, Vector2i.ZERO)
 				back = now
+				if s.count > 1: # visto com folga de qualquer contorno dela: é o que vale mais
+					now = _outside(img, null, _wide(s, f))
+					now.blend_rect(clean, full, Vector2i.ZERO)
+					clean = now
 		if not await step.call(0.3 + (0.35 if moves else 0.65) * (f + 1) / s.count):
 			return {"error": "Cancelado"}
 	var scenes: Array[String] = []
 	if with_scene:
+		back.blend_rect(clean, full, Vector2i.ZERO)
 		back = fill(back, Vector2i(s.w, s.h))
 		for f in (s.count if moves else 1):
 			var out := back
@@ -99,25 +105,58 @@ static func build(project: AnimProject, dir: String, id: String, s: SceneSplit, 
 	return {"id": id, "scene": with_scene, "moves": moves}
 
 
-static func _outside(img: Image, hole: BitMap) -> Image:
+## A área da personagem com folga larga. Feita no tamanho reduzido: crescer a máscara
+## inteira custaria caro.
+static func _wide(s: SceneSplit, f: int) -> Image:
+	var m := s.mask(f)
+	var r := 1 + s.w / 60
+	var d := PackedByteArray()
+	d.resize(m.size())
+	for i in m.size():
+		if m[i] > 0.0:
+			var x := i % s.w
+			for y in range(maxi(0, i / s.w - r), mini(s.h, i / s.w + r + 1)):
+				if d[y * s.w + x] == 0:
+					d[y * s.w + x] = 255
+	var out := PackedByteArray()
+	out.resize(m.size() * 2)
+	for y in s.h:
+		var last := -999
+		for x in s.w: # da esquerda, e depois da direita
+			if d[y * s.w + x]: last = x
+			if x - last <= r: out[(y * s.w + x) * 2 + 1] = 255
+		last = 99999
+		for x in range(s.w - 1, -1, -1):
+			if d[y * s.w + x]: last = x
+			if last - x <= r: out[(y * s.w + x) * 2 + 1] = 255
+	var img := Image.create_from_data(s.w, s.h, false, Image.FORMAT_LA8, out)
+	img.resize(s.size.x, s.size.y, Image.INTERPOLATE_NEAREST)
+	return img
+
+
+static func _outside(img: Image, hole: BitMap, mask: Image = null) -> Image:
 	var out := Image.create(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8)
 	out.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i.ZERO)
 	var none := Image.create(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8)
-	out.blit_rect_mask(none, SceneSplit.bit_image(hole), Rect2i(Vector2i.ZERO, img.get_size()), Vector2i.ZERO)
+	out.blit_rect_mask(none, mask if mask != null else SceneSplit.bit_image(hole), Rect2i(Vector2i.ZERO, img.get_size()), Vector2i.ZERO)
 	return out
 
 
 ## Cenário na camada do fundo, travada: não atrapalha ao mexer na personagem.
-static func _add_scene(project: AnimProject, src: Piece, files: Array[String]) -> bool:
-	var layer: Layer = null
+## A camada do cenário, atrás de todas; cria se não houver (null = limite de camadas).
+static func scene_layer(project: AnimProject) -> Layer:
 	for l in project.layers:
 		if l.name == LAYER:
-			layer = l
-	if layer == null:
-		layer = project.add_layer(LAYER)
-		if layer != null:
-			project.layers.erase(layer)
-			project.layers.insert(0, layer)
+			return l
+	var layer := project.add_layer(LAYER)
+	if layer != null:
+		project.layers.erase(layer)
+		project.layers.insert(0, layer)
+	return layer
+
+
+static func _add_scene(project: AnimProject, src: Piece, files: Array[String]) -> bool:
+	var layer := scene_layer(project)
 	var p := Piece.from_dict(src.to_dict())
 	p.id = project.new_id("p")
 	p.name = LAYER
