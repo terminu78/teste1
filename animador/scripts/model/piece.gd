@@ -9,6 +9,8 @@ var name := "Peça"
 var layer_id := ""
 var parent_id := ""
 var image := ""            # "images/<arquivo>.png" ou "" (retângulo de teste)
+var frames: Array[String] = [] # GIF: um arquivo por quadro (o primeiro é `image`); a chave "i" escolhe
+var pins := PackedVector2Array() # pinos do modo Distorcer, em pixels da imagem
 var size := Vector2(100, 100)
 var pos := Vector2.ZERO
 var rot := 0.0
@@ -36,6 +38,13 @@ func to_dict() -> Dictionary:
 		"inh_rot": inherit_rotation, "physics": physics,
 		"loose": loose, "stiff": stiffness,
 	}
+	if not frames.is_empty():
+		d["frames"] = frames
+	if not pins.is_empty():
+		var flat := []
+		for v in pins:
+			flat.append_array([snappedf(v.x, 0.01), snappedf(v.y, 0.01)])
+		d["pins"] = flat
 	if slot != "":
 		d["slot"] = slot
 	if view != "":
@@ -62,6 +71,20 @@ static func from_dict(d: Variant) -> Piece:
 	if not Limits.valid_image_path(img):
 		return null
 	p.image = img
+	var fr: Variant = d.get("frames", [])
+	if not fr is Array or fr.size() > Limits.MAX_GIF_FRAMES:
+		return null
+	for f in fr:
+		if not Limits.valid_image_path(f) or f == "":
+			return null
+		p.frames.append(f)
+	if not p.frames.is_empty() and p.image != p.frames[0]:
+		return null
+	var pn: Variant = d.get("pins", [])
+	if not pn is Array or pn.size() > Limits.MAX_PINS * 2 or pn.size() % 2 != 0:
+		return null
+	for i in range(0, pn.size(), 2):
+		p.pins.append(Limits.vec2([pn[i], pn[i + 1]], Vector2.ZERO))
 	p.size = Limits.vec2(d.get("size"), Vector2(100, 100)).clamp(Vector2.ONE, Vector2(Limits.MAX_IMAGE_DIM, Limits.MAX_IMAGE_DIM))
 	p.pos = Limits.vec2(d.get("pos"), Vector2.ZERO)
 	p.rot = Limits.num(d.get("rot"), 0.0, -1000.0, 1000.0)
@@ -83,3 +106,20 @@ static func from_dict(d: Variant) -> Piece:
 			return null
 	p.stiffness = Limits.num(d.get("stiff"), 0.0, 0.0, 1.0)
 	return p
+
+
+## Todos os arquivos de imagem da peça.
+func images() -> Array[String]:
+	if not frames.is_empty():
+		return frames
+	var one: Array[String] = []
+	if image != "":
+		one.append(image)
+	return one
+
+
+## Troca os arquivos mantendo a ordem dos quadros.
+func set_images(list: Array[String]) -> void:
+	if not frames.is_empty():
+		frames = list
+	image = list[0] if not list.is_empty() else ""

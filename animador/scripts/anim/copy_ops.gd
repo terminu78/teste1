@@ -9,20 +9,22 @@ static func locked(project: AnimProject, ids: Array[String]) -> bool:
 	return ids.any(func(k): return project.is_piece_locked(k))
 
 
-## Retorna a cópia, ou {"error"}.
-static func copy(project: AnimProject, clip: AnimClip, frame: float, dir: String, id: String) -> Dictionary:
+## Retorna a cópia, ou {"error"}. `alone` = só a peça, sem as presas a ela.
+static func copy(project: AnimProject, clip: AnimClip, frame: float, dir: String, id: String, alone := false) -> Dictionary:
 	if not project.pieces.has(id):
 		return {"error": "Escolha uma peça para copiar"}
-	var ids := LayerOps.tree(project, id)
+	var ids: Array[String] = [id]
+	if not alone:
+		ids = LayerOps.tree(project, id)
 	var pieces := []
 	for k in ids:
 		var p: Piece = project.pieces[k]
-		var bytes := PackedByteArray()
-		if p.image != "":
-			bytes = ProjectIO.read_bytes(dir, p.image)
-			if bytes.is_empty():
+		var files := []
+		for rel in p.images():
+			files.append(ProjectIO.read_bytes(dir, rel))
+			if files[-1].is_empty():
 				return {"error": "Falha ao ler a imagem de " + p.name}
-		pieces.append({"piece": p.to_dict(), "image": bytes})
+		pieces.append({"piece": p.to_dict(), "images": files})
 	var tracks := []
 	for c in project.clips:
 		var per := {}
@@ -34,7 +36,7 @@ static func copy(project: AnimProject, clip: AnimClip, frame: float, dir: String
 		tracks.append(per)
 	var screws := []
 	for s in project.screws:
-		if ids.has(s.hub):
+		if ids.has(s.hub) and not alone:
 			screws.append(s.to_dict())
 	var outer := project.screw_of(id)
 	return {"root": id, "pieces": pieces, "tracks": tracks, "screws": screws,
@@ -51,7 +53,10 @@ static func remove(project: AnimProject, id: String) -> void:
 
 
 ## Cola deslocada `by` unidades da folha. `layer` = usada se a original não existe mais.
-static func paste(project: AnimProject, clip: AnimClip, frame: float, dir: String, data: Dictionary, by: float, layer: String) -> Dictionary:
+## Com `to`, o meio do conjunto fica nesse ponto da folha.
+static func paste(project: AnimProject, clip: AnimClip, frame: float, dir: String, data: Dictionary, by: float, layer: String, to := Vector2.INF) -> Dictionary:
+	if to.is_finite():
+		by = 0.01 # colada longe da original: solta, na frente; o lugar exato vem no fim
 	var list: Array = data["pieces"]
 	if project.pieces.size() + list.size() > Limits.MAX_PIECES:
 		return {"error": "Limite de peças atingido"}
@@ -73,10 +78,12 @@ static func paste(project: AnimProject, clip: AnimClip, frame: float, dir: Strin
 		var p := Piece.from_dict(e["piece"])
 		var old := p.id
 		p.id = project.new_id("p")
-		if p.image != "":
-			p.image = "images/%s.png" % p.id
-			if ProjectIO.write_bytes(dir, p.image, e["image"]) != OK:
+		var own: Array[String] = []
+		for bytes in e["images"]:
+			own.append("images/%s.png" % project.new_id("q"))
+			if ProjectIO.write_bytes(dir, own[-1], bytes) != OK:
 				return {"error": "Falha ao gravar a imagem"}
+		p.set_images(own)
 		if project.layer_by_id(p.layer_id) == null or project.layer_by_id(p.layer_id).locked:
 			p.layer_id = layer
 		if old == root:
@@ -134,7 +141,31 @@ static func paste(project: AnimProject, clip: AnimClip, frame: float, dir: Strin
 			s.hung.append(map[root])
 		else:
 			_add_screw(project, o, map, func(k): return k == root)
+	if to.is_finite():
+		var pose := _pose(project, clip, frame)
+		var box := Rect2()
+		for k in map.values():
+			var p: Piece = project.pieces[k]
+			var r := (pose[k] as Transform2D) * Rect2(-p.pivot, p.size)
+			box = r if not box.has_area() else box.merge(r)
+		shift(project, top, to - box.get_center(), pose)
 	return {"id": map[root], "count": list.size()}
+
+
+## Desloca a peça, com todo o caminho dela, em unidades da folha.
+static func shift(project: AnimProject, p: Piece, by: Vector2, pose: Dictionary) -> void:
+	if pose.has(p.parent_id):
+		var m: Transform2D = pose[p.parent_id]
+		if absf(m.determinant()) < 0.000001:
+			return
+		by = m.affine_inverse().basis_xform(by)
+	p.pos += by
+	for c in project.clips:
+		for axis in ["x", "y"]:
+			var t := c.track(p.id, axis)
+			if t != null:
+				for i in t.values.size():
+					t.values[i] += by.x if axis == "x" else by.y
 
 
 static func _add_screw(project: AnimProject, d: Dictionary, map: Dictionary, keep: Callable) -> void:
@@ -174,36 +205,42 @@ static func swap_side(slot: String) -> String:
 ## Espelha a peça, com as presas a ela, em torno da âncora: imagens, malhas, chaves e
 ## parafusos. Nada fica com escala negativa, então física, jogo e animações prontas
 ## continuam iguais. Solta, vira como num espelho, inclusive o caminho que ela faz;
-## presa, vira no próprio eixo e continua no lugar.
-static func flip(project: AnimProject, clip: AnimClip, frame: float, dir: String, id: String, sideways := true) -> Dictionary:
+## presa, vira no próprio eixo e continua no lugar. `alone` = só a imagem dela vira; as
+## peças presas a ela não se mexem.
+static func flip(project: AnimProject, clip: AnimClip, frame: float, dir: String, id: String, sideways := true, alone := false) -> Dictionary:
 	if not project.pieces.has(id):
 		return {"error": "Escolha uma peça para inverter"}
-	var ids := LayerOps.tree(project, id)
+	var ids: Array[String] = [id]
+	if not alone:
+		ids = LayerOps.tree(project, id)
 	if locked(project, ids):
 		return {"error": "Há peças em camada travada"}
 	var root: Piece = project.pieces[id]
-	var free := root.parent_id == "" or not project.pieces.has(root.parent_id)
+	var free := not alone and (root.parent_id == "" or not project.pieces.has(root.parent_id))
+	var pivot := root.pivot
 	var view := ViewGuess.of_character(project, id)
 	var m := Vector2(-1, 1) if sideways else Vector2(1, -1)
 	var turn: float = 0.0 if free else (_pose(project, clip, frame)[id] as Transform2D).x.angle() * 2.0
 	for k in ids: # primeiro as imagens: se uma falhar, nada mudou no projeto
 		var p: Piece = project.pieces[k]
-		if p.image == "":
-			continue
-		var img := ProjectIO.load_image(dir, p.image)
-		if img == null:
-			return {"error": "Falha ao ler a imagem de " + p.name}
-		if sideways:
-			img.flip_x()
-		else:
-			img.flip_y()
-		var rel := "images/%s.png" % project.new_id("p") # arquivo novo: desfazer usa o antigo
-		if ProjectIO.save_image(dir, rel, img) != OK:
-			return {"error": "Falha ao gravar a imagem"}
-		p.image = rel
+		var turned: Array[String] = []
+		for rel in p.images():
+			var img := ProjectIO.load_image(dir, rel)
+			if img == null:
+				return {"error": "Falha ao ler a imagem de " + p.name}
+			if sideways:
+				img.flip_x()
+			else:
+				img.flip_y()
+			turned.append("images/%s.png" % project.new_id("q")) # arquivo novo: desfazer usa o antigo
+			if ProjectIO.save_image(dir, turned[-1], img) != OK:
+				return {"error": "Falha ao gravar a imagem"}
+		p.set_images(turned)
 	for k in ids:
 		var p: Piece = project.pieces[k]
 		p.pivot = _mirror(p.pivot, p.size, m)
+		for i in p.pins.size():
+			p.pins[i] = _mirror(p.pins[i], p.size, m)
 		p.auto = false # se a base mudar, não volta ao desenho antigo
 		var add := 0.0 if p.inherit_rotation else turn
 		var still := k == id and not free # presa: posição e giro não mudam
@@ -233,6 +270,12 @@ static func flip(project: AnimProject, clip: AnimClip, frame: float, dir: String
 							"x": t.values[i] = at.x + (t.values[i] - at.x) * m.x
 							"y": t.values[i] = at.y + (t.values[i] - at.y) * m.y
 	for s in project.screws:
+		if alone: # o parafuso fica no mesmo lugar da folha
+			if s.hub == id:
+				s.at += root.pivot - pivot
+			if s.pins.has(id):
+				s.pins[id] += root.pivot - pivot
+			continue
 		if ids.has(s.hub):
 			s.at = _mirror(s.at, (project.pieces[s.hub] as Piece).size, m)
 		for k in s.pins:

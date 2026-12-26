@@ -66,11 +66,19 @@ static func import_image(dir_name: String, src_path: String, piece_id: String) -
 	return import_bytes(dir_name, _read_limited(src_path, Limits.MAX_IMAGE_FILE_BYTES), piece_id)
 
 
+## Bytes de um GIF escolhido no computador (vazio = não abriu).
+static func read_gif(path: String) -> PackedByteArray:
+	return _read_limited(path, Limits.MAX_GIF_BYTES)
+
+
 ## Igual a import_image, para dados que já estão na memória (seletor da web).
 static func import_bytes(dir_name: String, bytes: PackedByteArray, piece_id: String) -> Dictionary:
 	if not Limits.valid_id(piece_id) or bytes.size() > Limits.MAX_IMAGE_FILE_BYTES:
 		return {}
 	var img := ImageSniffer.decode(bytes)
+	if GifReader.is_gif(bytes): # aqui só o primeiro quadro; animado, ver GifImport
+		var gif := GifReader.new()
+		img = gif.next() if gif.open(bytes) == "" else null
 	if img == null:
 		return {}
 	var longest := maxi(img.get_width(), img.get_height())
@@ -80,9 +88,31 @@ static func import_bytes(dir_name: String, bytes: PackedByteArray, piece_id: Str
 	img.convert(Image.FORMAT_RGBA8)
 	var rel := "images/%s.png" % piece_id
 	DirAccess.make_dir_recursive_absolute(project_dir(dir_name) + "/images")
+	_touch(dir_name, rel)
 	if img.save_png(project_dir(dir_name) + "/" + rel) != OK:
 		return {}
 	return {"path": rel, "size": Vector2i(img.get_width(), img.get_height())}
+
+
+## Número que muda quando o arquivo muda: quem guarda texturas só recarrega essas.
+static var _count := 0
+static var _touched := {}
+static var _all := 0
+
+static func stamp(dir_name: String, rel: String) -> int:
+	return maxi(_touched.get(dir_name + "/" + rel, 0), _all)
+
+
+static func _touch(dir_name: String, rel: String) -> void:
+	_count += 1
+	_touched[dir_name + "/" + rel] = _count
+
+
+## Pastas trocadas de lugar: qualquer imagem pode ter mudado.
+static func touch_all() -> void:
+	_count += 1
+	_all = _count
+	_touched.clear()
 
 
 static func load_image(dir_name: String, rel: String) -> Image:
@@ -95,6 +125,7 @@ static func save_image(dir_name: String, rel: String, img: Image) -> Error:
 	if rel.is_empty() or not Limits.valid_image_path(rel) or img == null:
 		return ERR_INVALID_PARAMETER
 	DirAccess.make_dir_recursive_absolute(project_dir(dir_name) + "/images")
+	_touch(dir_name, rel)
 	return img.save_png(project_dir(dir_name) + "/" + rel)
 
 
@@ -132,6 +163,7 @@ static func write_bytes(dir_name: String, rel: String, bytes: PackedByteArray) -
 		return FileAccess.get_open_error()
 	f.store_buffer(bytes)
 	f.close()
+	_touch(dir_name, rel)
 	return OK
 
 
@@ -139,7 +171,8 @@ static func write_bytes(dir_name: String, rel: String, bytes: PackedByteArray) -
 static func cleanup_orphans(project: AnimProject, dir_name: String) -> int:
 	var used := {}
 	for id in project.pieces:
-		used[(project.pieces[id] as Piece).image.trim_prefix("images/")] = true
+		for rel in (project.pieces[id] as Piece).images():
+			used[rel.trim_prefix("images/")] = true
 	used[project.photo.trim_prefix("images/")] = true
 	var d := DirAccess.open(project_dir(dir_name) + "/images")
 	if d == null:

@@ -70,6 +70,8 @@ static func cut(project: AnimProject, dir_name: String, id: String, rect: Rect2i
 	var src: Piece = project.pieces[id]
 	if src.image.is_empty():
 		return {"error": "A peça não tem imagem"}
+	if not src.frames.is_empty():
+		return _cut_frames(project, dir_name, src, rect, remove_from_source)
 	if project.pieces.size() >= Limits.MAX_PIECES:
 		return {"error": "Limite de peças atingido"}
 	var img := ProjectIO.load_image(dir_name, src.image)
@@ -105,6 +107,69 @@ static func cut(project: AnimProject, dir_name: String, id: String, rect: Rect2i
 	if not project.add_piece(np):
 		return {"error": "Não foi possível adicionar a peça"}
 	return {"id": np.id}
+
+
+## O mesmo corte em todos os quadros. A peça original ganha arquivos novos, e o
+## desfazer usa os antigos.
+static func _cut_frames(project: AnimProject, dir: String, src: Piece, rect: Rect2i, remove_from_source: bool) -> Dictionary:
+	rect = rect.abs().intersection(Rect2i(Vector2i.ZERO, Vector2i(src.size)))
+	if rect.size.x < 2 or rect.size.y < 2:
+		return {"error": "Seleção pequena demais"}
+	var cuts: Array[String] = []
+	var rest: Array[String] = []
+	var any := false
+	for rel in src.frames:
+		var img := ProjectIO.load_image(dir, rel)
+		if img == null:
+			return {"error": "Não foi possível ler a imagem"}
+		img.convert(Image.FORMAT_RGBA8)
+		var part := img.get_region(rect)
+		any = any or part.get_used_rect().has_area()
+		cuts.append("images/%s.png" % project.new_id("q"))
+		if ProjectIO.save_image(dir, cuts[-1], part) != OK:
+			return {"error": "Falha ao gravar a imagem"}
+		if remove_from_source:
+			img.fill_rect(rect, Color(0, 0, 0, 0))
+			rest.append("images/%s.png" % project.new_id("q"))
+			if ProjectIO.save_image(dir, rest[-1], img) != OK:
+				return {"error": "Falha ao gravar a imagem"}
+	if not any:
+		return {"error": "A região está vazia (transparente)"}
+	var np := Piece.new()
+	np.id = project.new_id("p")
+	np.name = Limits.clean_name(src.name + " (recorte)", "Recorte")
+	np.layer_id = src.layer_id
+	np.parent_id = src.id
+	np.frames = cuts
+	np.image = cuts[0]
+	np.size = Vector2(rect.size)
+	np.pivot = np.size * 0.5
+	np.pos = Vector2(rect.position) + np.pivot - src.pivot
+	np.z = src.z + 1
+	if not project.add_piece(np):
+		return {"error": "Não foi possível adicionar a peça"}
+	if remove_from_source:
+		src.set_images(rest)
+	copy_frames(project, src.id, np.id)
+	return {"id": np.id}
+
+
+## A peça nova troca de quadro junto com a outra.
+static func copy_frames(project: AnimProject, from: String, to: String) -> void:
+	for c in project.clips:
+		var t := c.track(from, "i")
+		if t != null:
+			for i in t.times.size():
+				c.set_key(to, "i", t.times[i], t.values[i])
+
+
+# ---------- quadros ----------
+## Arquivo de imagem que a peça mostra neste frame.
+static func image_at(clip: AnimClip, p: Piece, frame: float) -> String:
+	if p.frames.is_empty():
+		return p.image
+	var t: Track = clip.tracks.get(p.id, {}).get("i") if clip != null else null
+	return p.image if t == null else p.frames[clampi(int(t.sample(floorf(frame), 0.0)), 0, p.frames.size() - 1)]
 
 
 # ---------- opacidade ----------
@@ -230,11 +295,13 @@ static func copy_piece(project: AnimProject, dir_name: String, id: String, offse
 	var np := Piece.from_dict(src.to_dict())
 	np.id = project.new_id("p")
 	np.name = Limits.clean_name(src.name.left(Limits.MAX_NAME - 8) + " (cópia)", "Cópia")
-	if src.image != "": # imagem própria: cortar uma não muda a outra
-		np.image = "images/%s.png" % np.id
-		var bytes := ProjectIO.read_bytes(dir_name, src.image)
-		if bytes.is_empty() or ProjectIO.write_bytes(dir_name, np.image, bytes) != OK:
+	var own: Array[String] = []
+	for rel in src.images(): # imagem própria: cortar uma não muda a outra
+		own.append("images/%s.png" % project.new_id("q"))
+		var bytes := ProjectIO.read_bytes(dir_name, rel)
+		if bytes.is_empty() or ProjectIO.write_bytes(dir_name, own[-1], bytes) != OK:
 			return {"error": "Falha ao copiar a imagem"}
+	np.set_images(own)
 	np.pos += Vector2(offset, offset)
 	np.glued = false if offset != 0.0 else src.glued
 	if not project.add_piece(np):

@@ -298,6 +298,34 @@ static func make(project: AnimProject, dir_name: String, b: BaseShape, layer_id:
 	return {"id": placed.values()[0]["id"], "count": placed.size()}
 
 
+## Corta uma imagem nas juntas: cada parte vira uma peça com o desenho dela, já ligada.
+## `b` está nas coordenadas da imagem; `world` leva da imagem para a folha.
+static func cut_out(project: AnimProject, dir_name: String, b: BaseShape, img: Image, world: Transform2D, layer_id: String) -> Dictionary:
+	if project.pieces.size() + BaseShape.SLOTS.size() > Limits.MAX_PIECES:
+		return {"error": "Limite de peças atingido"}
+	var f := measure(b)
+	var keys := BaseShape.SLOTS.keys()
+	var made := {}
+	for k in keys:
+		var tex := _part(b, f, keys, k, 1.0, img)
+		if tex.is_empty() or not (tex["image"] as Image).get_used_rect().has_area():
+			continue
+		made[k] = [tex, "images/%s.png" % project.new_id("i")]
+		if ProjectIO.save_image(dir_name, made[k][1], tex["image"]) != OK:
+			return {"error": "Falha ao gravar a imagem"}
+	if made.size() < 3:
+		return {"error": "Não reconheci um corpo nesta imagem. Ajuste as juntas na aba Base."}
+	var placed := {}
+	for k in made:
+		var p := _new_piece(project, k, layer_id)
+		p.image = made[k][1]
+		p.size = Vector2(made[k][0]["image"].get_size())
+		var at := _pivot(b, k)
+		placed[k] = {"id": p.id, "pivot": at - made[k][0]["rect"].position, "xf": world * Transform2D(0.0, at)}
+	_link(project, placed)
+	return {"id": placed.values()[0]["id"], "count": placed.size()}
+
+
 static func _pivot(b: BaseShape, slot: String, zone: Array = []) -> Vector2:
 	if slot in ["quadril", "corpo"] or (slot == "tronco" and zone.has("quadril")):
 		return b.joint("hips")
@@ -403,7 +431,8 @@ static func _discs(slot: String) -> Array:
 	return out
 
 
-static func _part(b: BaseShape, f: Field, keys: Array, slot: String, res: float) -> Dictionary:
+## Com `skin` (imagem nas mesmas coordenadas da base), a peça sai com o desenho dela.
+static func _part(b: BaseShape, f: Field, keys: Array, slot: String, res: float, skin: Image = null) -> Dictionary:
 	var me := keys.find(slot)
 	var twin := keys.find(f.twins.get(slot, ""))
 	var lo := Vector2i(f.w, f.h)
@@ -430,6 +459,8 @@ static func _part(b: BaseShape, f: Field, keys: Array, slot: String, res: float)
 			discs.append(BaseOps.circle(c, rad))
 			area = area.merge(Rect2(c - Vector2.ONE * rad, Vector2.ONE * rad * 2.0))
 	area = area.grow(f.cell * 1.5)
+	if skin != null:
+		area.position = area.position.floor() # ponto por ponto com a imagem
 	var size := Vector2i((area.size * res).ceil())
 	area.size = Vector2(size) / res
 	# região: célula -> pixel, com borda suave
@@ -448,17 +479,31 @@ static func _part(b: BaseShape, f: Field, keys: Array, slot: String, res: float)
 	var cr := b.color.r8
 	var cg := b.color.g8
 	var cb := b.color.b8
+	var own := PackedByteArray()
+	if skin != null:
+		var cut := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+		cut.blit_rect(skin, Rect2i(Vector2i(area.position), size), Vector2i.ZERO) # fora da imagem fica vazio
+		if area.position.x < 0.0 or area.position.y < 0.0:
+			var skip := Vector2i(-area.position.min(Vector2.ZERO))
+			cut.fill(Color(0, 0, 0, 0))
+			cut.blit_rect(skin, Rect2i(Vector2i(area.position) + skip, size - skip), skip)
+		own = cut.get_data()
 	for i in shape.size():
-		var a := shape[i]
+		var a := shape[i] if own.is_empty() else own[i * 4 + 3]
 		if a > 0:
 			var g := clampi((region[i] - 96) * 4, 0, 255)
 			if not joint.is_empty():
 				g = maxi(g, joint[i])
 			a = mini(a, g)
 		var o := i * 4
-		out[o] = cr
-		out[o + 1] = cg
-		out[o + 2] = cb
+		if own.is_empty():
+			out[o] = cr
+			out[o + 1] = cg
+			out[o + 2] = cb
+		else:
+			out[o] = own[o]
+			out[o + 1] = own[o + 1]
+			out[o + 2] = own[o + 2]
 		out[o + 3] = a
 	return {"image": Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, out), "rect": area}
 

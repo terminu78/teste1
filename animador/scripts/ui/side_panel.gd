@@ -109,6 +109,8 @@ var _piece_parent: OptionButton
 var _piece_kind: OptionButton
 var _piece_visible: CheckBox
 var _opacity_key: Button
+var only_btn: CheckBox
+var alone := false         # copiar, recortar e inverter só a peça escolhida
 var _dup: Button
 var _del: Button
 var _renaming := ""        # peça cujo nome está sendo digitado
@@ -172,6 +174,16 @@ func _build_pieces() -> void:
 		for c in r:
 			var cmd: String = c[1]
 			_button(line, c[0], func(): piece_command.emit(cmd))
+	var one := CheckBox.new()
+	one.text = "Só esta peça, sem as presas a ela"
+	one.custom_minimum_size.y = 48
+	one.focus_mode = Control.FOCUS_NONE
+	one.toggled.connect(func(on): alone = on)
+	attrs.add_child(one)
+	only_btn = one
+	_button(attrs, "Separar personagem e cenário", func(): piece_command.emit("scene"))
+	_button(attrs, "Dividir em partes do corpo", func(): piece_command.emit("body"))
+	_button(attrs, "Distorcer a imagem", func(): piece_command.emit("distort"))
 	_button(attrs, "Duplicar com as presas a ela", func(): piece_command.emit("duplicate_tree"))
 	_dup = _button(bar, "Duplicar", func(): piece_command.emit("duplicate"))
 	_del = _button(bar, "Excluir", func(): piece_command.emit("delete"))
@@ -358,6 +370,7 @@ func _build_base() -> void:
 	_base_need.append(_button(box, "Encaixar as peças na base", func(): base_command.emit("fit")))
 	_base_make = _button(box, "", func(): base_command.emit("make"))
 	_base_need.append(_base_make)
+	_base_need.append(_button(box, "Cortar a imagem escolhida pela base", func(): base_command.emit("cut")))
 	_slot = _option(box, "Esta peça", func(v): _change("Parte do corpo", func(): AutoRig.set_slot(project, piece_id, v)))
 
 

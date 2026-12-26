@@ -98,7 +98,7 @@ static func entries(b: PackedByteArray) -> Dictionary:
 	var at := b.decode_u32(end + 16)
 	var out := {}
 	var total := 0
-	if n > Limits.MAX_PIECES + 16:
+	if n > Limits.MAX_IMAGES + 16:
 		return {}
 	for i in n:
 		if at + 46 > end or b.decode_u32(at) != 0x02014b50:
@@ -119,9 +119,9 @@ static func entries(b: PackedByteArray) -> Dictionary:
 static func _images(project: AnimProject) -> Array:
 	var set := {}
 	for id in project.pieces:
-		var rel: String = (project.pieces[id] as Piece).image
-		if rel != "" and Limits.valid_image_path(rel):
-			set[rel] = true
+		for rel in (project.pieces[id] as Piece).images():
+			if Limits.valid_image_path(rel):
+				set[rel] = true
 	if project.photo != "":
 		set[project.photo] = true
 	return set.keys()
@@ -152,6 +152,7 @@ static func _swap(from: String, to: String) -> bool:
 			DirAccess.rename_absolute(ProjectIO.project_dir(old), b)
 		return false
 	_wipe(old)
+	ProjectIO.touch_all()
 	return true
 
 

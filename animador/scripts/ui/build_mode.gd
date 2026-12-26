@@ -255,7 +255,8 @@ func cut_block() -> void:
 		delete_selected()
 
 
-func paste_block() -> void:
+## `at` = onde pôr o meio do bloco (folha); sem ele, ao lado da original.
+func paste_block(at := Vector2.INF) -> void:
 	if _copied.is_empty() or _dragging or _draft != null:
 		return
 	if project.blocks.size() >= Limits.MAX_BLOCKS:
@@ -264,8 +265,11 @@ func paste_block() -> void:
 	var c := Block.from_dict(_copied)
 	edit_begin.emit("Colar bloco")
 	c.id = project.new_id("b")
-	c.move(Vector2(GRID * 2, -GRID * 2) * _pastes)
-	_pastes += 1
+	if at.is_finite():
+		c.move(_place(at - c.rect().get_center()))
+	else:
+		c.move(Vector2(GRID * 2, -GRID * 2) * _pastes)
+		_pastes += 1
 	project.blocks.append(c)
 	selected = c.id
 	edit_end.emit()

@@ -145,6 +145,8 @@ func _build_bar(bar: Container) -> void:
 	_btn(bar, "Importar", open_import)
 	_btn(bar, "Exportar", open_export)
 	_btn(bar, "Modelos", open_models)
+	_btn(bar, "Distorcer", toggle_distort)
+	_btn(bar, "Separar", open_split)
 	_btn(bar, "Tutorial", open_lessons)
 	_btn(bar, "Painel", func(): panel.visible = not panel.visible)
 	_btn(bar, "Tempo", func(): timeline.visible = not timeline.visible)
@@ -308,6 +310,8 @@ func _set_frame(f: float) -> void:
 	timeline.frame = int(stage.frame)
 	timeline.queue_redraw()
 	panel.sync_frame()
+	if distort_box != null:
+		distort_box.refresh()
 	_refresh_status()
 
 
@@ -323,6 +327,8 @@ func _select_piece(id: String) -> void:
 func _sync_panel() -> void:
 	panel.piece_id = stage.selected
 	panel.refresh()
+	if distort_box != null:
+		distort_box.refresh()
 
 
 func _refresh_status() -> void:
@@ -519,7 +525,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			elif not k.echo and k.keycode == KEY_Y: _redo()
 			elif not k.echo and k.keycode == KEY_C: build_box.copy_block()
 			elif not k.echo and k.keycode == KEY_X: build_box.cut_block()
-			elif not k.echo and k.keycode == KEY_V: build_box.paste_block()
+			elif not k.echo and k.keycode == KEY_V: build_box.paste_block(_mouse_point())
 		elif not k.echo or k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 			build_box.key(k.keycode)
 		return
@@ -532,10 +538,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			end_live(true)
 		return
 	if _busy():
-		if k.keycode == KEY_ESCAPE and _menu_box != null:
+		if progress_box != null:
+			if k.keycode == KEY_ESCAPE:
+				progress_box.cancel()
+		elif split_box != null:
+			if not k.echo:
+				split_box.key(k.keycode, k.is_command_or_control_pressed())
+		elif k.keycode == KEY_ESCAPE and _menu_box != null:
 			_close_menu()
 		elif k.keycode == KEY_ESCAPE and format_box != null:
 			format_box.close()
+		return
+	if distort_box != null and not k.is_command_or_control_pressed() and not k.echo and distort_box.key(k.keycode):
 		return
 	if not k.is_command_or_control_pressed() and k.keycode in [KEY_LEFT, KEY_RIGHT]: # segurar repete
 		_step(-1 if k.keycode == KEY_LEFT else 1)
@@ -550,7 +564,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_Y: _redo()
 			KEY_C: copy_selected()
 			KEY_X: cut_selected()
-			KEY_V: paste_copied()
+			KEY_V: paste_copied(_mouse_point())
 			KEY_S: _save()
 	else:
 		match k.keycode:
@@ -564,6 +578,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_H: toggle_hand()
 			KEY_I: flip_selected(not k.shift_pressed)
 			KEY_J: open_play()
+			KEY_D: toggle_distort()
+			KEY_P: open_split()
+			KEY_U: panel.only_btn.button_pressed = not panel.only_btn.button_pressed
 			KEY_B: open_build()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 				var m: int = k.keycode - KEY_1
@@ -579,6 +596,8 @@ Home / End: primeiro e último frame
 K: criar chave        Delete: apagar chaves
 Ctrl+C / Ctrl+X / Ctrl+V: copiar, recortar e colar a peça (ou as chaves escolhidas)
 Ctrl+Z / Ctrl+Y: desfazer e refazer
+Ctrl+V cola onde está o mouse        U: só esta peça (sem as presas a ela)
+D: distorcer a imagem        P: separar personagem e cenário
 I: inverter para o outro lado        Shift+I: de ponta-cabeça
 Ctrl+S: salvar
 1 Mover   2 Âncora   3 Cortar
@@ -639,7 +658,7 @@ func _save() -> void:
 
 ## Alguma tela por cima do editor.
 func _busy() -> bool:
-	return _working or play_box != null or build_box != null or live_box != null or baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
+	return _working or split_box != null or progress_box != null or play_box != null or build_box != null or live_box != null or baker != null or export_box != null or _models_box != null or _menu_box != null or format_box != null
 
 
 # ---------- menu simples (texto + botões) ----------
@@ -790,6 +809,9 @@ func _piece_command(cmd: String) -> void:
 		"flip": flip_selected(true)
 		"flip_v": flip_selected(false)
 		"split": _split_layers()
+		"scene": open_split()
+		"body": choose_body()
+		"distort": toggle_distort()
 		"delete": _delete_piece()
 
 
@@ -885,17 +907,23 @@ func cut_selected() -> void:
 		status.text = "Chaves recortadas. Vá para outro frame e cole."
 
 
-func paste_copied() -> void:
+## Ponto da folha debaixo do mouse, ou INF se ele não está sobre o palco.
+func _mouse_point() -> Vector2:
+	var at := get_viewport().get_mouse_position()
+	return stage.get_global_transform_with_canvas().affine_inverse() * at if view.get_global_rect().has_point(at) else Vector2.INF
+
+
+func paste_copied(at := Vector2.INF) -> void:
 	if _busy():
 		return
 	if _copied_keys:
 		timeline.paste_keys()
 	else:
-		_paste_piece()
+		_paste_piece(at)
 
 
 func _copy_piece() -> bool:
-	var data := CopyOps.copy(project, stage.clip, stage.frame, project_dir, stage.selected)
+	var data := CopyOps.copy(project, stage.clip, stage.frame, project_dir, stage.selected, panel.alone)
 	if data.has("error"):
 		status.text = data["error"]
 		return false
@@ -909,20 +937,25 @@ func _copy_piece() -> bool:
 
 func _cut_piece() -> void:
 	var id := stage.selected
-	if project.pieces.has(id) and CopyOps.locked(project, LayerOps.tree(project, id)):
+	var only := panel.alone
+	if project.pieces.has(id) and (project.is_piece_locked(id) if only else CopyOps.locked(project, LayerOps.tree(project, id))):
 		status.text = "Há peças em camada travada"
 		return
 	if not _copy_piece():
 		return
 	_pastes = 0 # a primeira colagem volta ao mesmo lugar
 	var n := (project.pieces[id] as Piece).name
-	_edit("Recortar", func(): CopyOps.remove(project, id))
+	_edit("Recortar", func():
+		if only:
+			PieceOps.remove(project, id, stage.frame) # as presas a ela ficam no lugar
+		else:
+			CopyOps.remove(project, id))
 	timeline.selection.clear()
 	_after_pieces("")
 	status.text = "Recortada: %s. Ctrl+V cola, Ctrl+Z desfaz." % n
 
 
-func _paste_piece() -> void:
+func _paste_piece(at := Vector2.INF) -> void:
 	if _copied.is_empty():
 		status.text = "Nada copiado ainda"
 		return
@@ -936,12 +969,12 @@ func _paste_piece() -> void:
 		status.text = "Todas as camadas estão travadas"
 		return
 	history.begin(project, "Colar")
-	var res := CopyOps.paste(project, stage.clip, stage.frame, project_dir, _copied, _pastes * 20.0, layer)
+	var res := CopyOps.paste(project, stage.clip, stage.frame, project_dir, _copied, _pastes * 20.0, layer, at)
 	if res.has("error"):
 		_rollback()
 		status.text = res["error"]
 		return
-	_pastes += 1
+	_pastes += 0 if at.is_finite() else 1
 	_commit()
 	_after_pieces(res["id"])
 	status.text = "Colada: " + (project.pieces[res["id"]] as Piece).name
@@ -953,7 +986,7 @@ func flip_selected(sideways: bool) -> void:
 	if playing:
 		_toggle_play()
 	history.begin(project, "Inverter")
-	var res := CopyOps.flip(project, stage.clip, stage.frame, project_dir, stage.selected, sideways)
+	var res := CopyOps.flip(project, stage.clip, stage.frame, project_dir, stage.selected, sideways, panel.alone)
 	if res.has("error"):
 		_rollback()
 		status.text = res["error"]
@@ -1103,6 +1136,7 @@ var live_box: Control
 func open_live() -> void:
 	if _busy() or playing:
 		return
+	close_distort()
 	if project.pieces.is_empty():
 		status.text = "Adicione uma personagem primeiro"
 		return
@@ -1240,6 +1274,7 @@ func open_play() -> void:
 
 ## Só o palco e os botões do topo (jogo e construção), ou o editor de volta.
 func _clear_screen(on: bool) -> void:
+	close_distort()
 	if on:
 		_play_seen = [panel.visible, timeline.visible, stage.frame]
 	panel.visible = _play_seen[0] and not on
@@ -1439,7 +1474,7 @@ func _import_photo(items: Array) -> void:
 	stage.forget("images/%s.png" % id)
 	var info: Dictionary = items[0][1].call(id)
 	if info.is_empty():
-		_say("Não consegui abrir essa imagem. Use PNG, JPG ou WebP de até 16 MB.")
+		_say("Não consegui abrir essa imagem. Use PNG, JPG, WebP ou GIF de até 16 MB.")
 		return
 	_edit("Imagem de fundo", func():
 		project.photo = info["path"]
@@ -1462,6 +1497,7 @@ func open_import() -> void:
 	if _busy():
 		return
 	_menu("O que você quer importar?", [
+		["GIF animado", func(): _close_menu(); _import_as = "piece"; _open_picker()],
 		["Peça ou personagem", func(): _close_menu(); _import_as = "piece"; _open_picker()],
 		["Imagem de fundo", func(): _close_menu(); pick_photo()],
 		["Fechar", _close_menu]])
@@ -1515,8 +1551,10 @@ func _cycle_mode() -> void:
 
 
 func _set_mode(m: int) -> void:
+	if m != Stage.Mode.PIN:
+		close_distort()
 	stage.mode = m as Stage.Mode
-	mode_btn.text = ["Mover", "Âncora", "Cortar", "Deformar", "Amolecer", "Endurecer", "Base", "Parafuso", "Cola"][m]
+	mode_btn.text = ["Mover", "Âncora", "Cortar", "Deformar", "Amolecer", "Endurecer", "Base", "Parafuso", "Cola", "Distorcer"][m]
 	panel.show_tool(m)
 	panel.show_link_tool({Stage.Mode.SCREW: "screw" if _reach_one else "through", Stage.Mode.GLUE: "glue"}.get(m, ""))
 	panel.show_base_tool(stage.base_tool if m == Stage.Mode.BASE else "")
@@ -1615,6 +1653,7 @@ func start_tutorial(lesson := "") -> void:
 
 
 func _use_project(dir: String, h: History, p: AnimProject) -> void:
+	close_distort()
 	_detach_copy()
 	project_dir = dir
 	history = h
@@ -1793,6 +1832,11 @@ func _base_command(cmd: String) -> void:
 			_edit("Tirar base", func(): project.base = null)
 			_set_mode(Stage.Mode.MOVE)
 			_sync_panel()
+		"cut":
+			if stage.selected == "" or (project.pieces[stage.selected] as Piece).image == "":
+				_base_message("Escolha antes a imagem que vai ser cortada")
+			else:
+				await _long_task("Cortando...", cut_body.bind(stage.selected, true))
 		"fit": await _long_task("Encaixando as peças...", _fit_pieces)
 		"make": await _long_task("Criando as peças...", _make_pieces)
 
@@ -1957,7 +2001,7 @@ func _open_picker() -> void:
 	if OS.has_feature("web"):
 		_open_web_picker()
 		return
-	_pick_files("Importar imagem", "*.png,*.jpg,*.jpeg,*.webp", "Imagens", import_paths)
+	_pick_files("Importar imagem", "*.png,*.jpg,*.jpeg,*.webp,*.gif", "Imagens", import_paths)
 
 
 func _pick_files(title: String, filter: String, kind: String, cb: Callable) -> void:
@@ -1997,7 +2041,7 @@ func _on_web_picked(args: Array) -> void:
 		var bytes := PackedByteArray()
 		if buf is JavaScriptObject and JavaScriptBridge.is_js_buffer(buf):
 			bytes = JavaScriptBridge.js_buffer_to_packed_byte_array(buf)
-		items.append([str(args[i]), func(id): return ProjectIO.import_bytes(project_dir, bytes, id)])
+		items.append([str(args[i]), func(id): return ProjectIO.import_bytes(project_dir, bytes, id), func(): return bytes])
 	_import(items)
 
 
@@ -2010,7 +2054,8 @@ func import_paths(paths: PackedStringArray) -> void:
 			return
 	var items := []
 	for path in paths:
-		items.append([path, func(id): return ProjectIO.import_image(project_dir, path, id)])
+		items.append([path, func(id): return ProjectIO.import_image(project_dir, path, id),
+			func(): return ProjectIO.read_gif(path)])
 	_import(items)
 
 
@@ -2024,6 +2069,19 @@ func _import(items: Array) -> void:
 		return
 	if _import_as != "piece":
 		_import_guide(items)
+		return
+	var gifs := []
+	for item in items: # item[2] = bytes, para saber se é animação
+		if item.size() > 2 and (item[0] as String).get_extension().to_lower() == "gif":
+			var bytes: PackedByteArray = item[2].call()
+			if GifReader.is_gif(bytes):
+				gifs.append([item[0], bytes])
+	if not gifs.is_empty():
+		items = items.filter(func(q): return (q[0] as String).get_extension().to_lower() != "gif")
+		if not items.is_empty():
+			_import(items)
+		for g in gifs:
+			await _import_gif(g[0], g[1])
 		return
 	history.begin(project, "Importar imagem")
 	var added := 0
@@ -2056,3 +2114,238 @@ func _import(items: Array) -> void:
 	else:
 		history.cancel()
 	status.text = "Importadas: %d  rejeitadas: %d" % [added, rejected]
+
+
+# ---------- GIF, separar e distorcer ----------
+var progress_box: ProgressBox
+var split_box: SplitBox
+var distort_box: DistortMode
+
+
+func _open_progress(text: String) -> Callable:
+	if playing:
+		_toggle_play()
+	progress_box = ProgressBox.new(text)
+	add_child(progress_box)
+	return progress_box.step
+
+
+func _close_progress() -> void:
+	progress_box.queue_free()
+	progress_box = null
+
+
+func _import_gif(path: String, bytes: PackedByteArray) -> void:
+	if _busy():
+		return
+	var step := _open_progress("Abrindo o GIF...")
+	await get_tree().process_frame
+	var res := await GifImport.read(project, project_dir, bytes, step)
+	_close_progress()
+	if res.has("error"):
+		status.text = res["error"]
+		return
+	var fresh := project.pieces.is_empty()
+	history.begin(project, "Importar GIF")
+	var p := GifImport.add(project, stage.clip, res, path.get_file().get_basename(), panel.active_layer, _front_z(panel.active_layer))
+	if p == null:
+		_rollback()
+		status.text = "Limite de peças atingido"
+		return
+	_commit()
+	_after_restore()
+	_after_pieces(p.id)
+	reset_zoom()
+	var n: int = res["frames"].size()
+	var id := p.id
+	status.text = "GIF aberto: %d quadros%s" % [n, ", só o começo dele" if res["cut"] else ""]
+	_menu("GIF aberto com %d quadros%s. O que você quer fazer?" % [n, "; a folha e o FPS agora são os dele" if fresh else ""], [
+		["Separar personagem e cenário", func(): _close_menu(); _select_piece(id); open_split()],
+		["Usar como está", _close_menu]])
+
+
+## Peça que vai ser separada ou dividida: a escolhida, ou a única com imagem.
+func _picture() -> String:
+	if project.pieces.has(stage.selected):
+		return stage.selected if (project.pieces[stage.selected] as Piece).image != "" else ""
+	var found := project.piece_order.filter(func(k): return (project.pieces[k] as Piece).image != "")
+	return found[0] if found.size() == 1 else ""
+
+
+func open_split() -> void:
+	if _busy():
+		return
+	var id := _picture()
+	if id == "":
+		status.text = "Escolha antes a imagem ou o GIF que vai ser separado"
+		return
+	if project.is_piece_locked(id):
+		status.text = "Camada travada"
+		return
+	_set_mode(Stage.Mode.MOVE)
+	_select_piece(id)
+	var p: Piece = project.pieces[id]
+	var files := p.images().duplicate()
+	var s := SceneSplit.new()
+	var loader := func(i: int) -> Image: return ProjectIO.load_image(project_dir, files[i])
+	var step := _open_progress("Procurando a personagem...")
+	await get_tree().process_frame
+	var ok := await s.start(files.size(), Vector2i(p.size), loader, step)
+	_close_progress()
+	if not ok or not project.pieces.has(id):
+		return
+	split_box = SplitBox.new(s, loader)
+	split_box.cancelled.connect(_close_split)
+	split_box.finished.connect(_finish_split.bind(id))
+	add_child(split_box)
+
+
+func _close_split() -> void:
+	if split_box != null:
+		split_box.queue_free()
+		split_box = null
+
+
+func _finish_split(with_scene: bool, id: String) -> void:
+	var s := split_box.split
+	var step := _open_progress("Recortando...")
+	await get_tree().process_frame
+	history.begin(project, "Separar personagem e cenário")
+	var res := await SceneBuild.build(project, project_dir, id, s, with_scene, step)
+	_close_progress()
+	if res.has("error"): # a tela continua aberta, com as marcas
+		_rollback()
+		split_box.info.text = res["error"]
+		return
+	_close_split()
+	_commit()
+	_after_restore()
+	_after_pieces(id)
+	status.text = "Separado. O cenário ficou numa camada travada, atrás." if res["scene"] else "Personagem recortada"
+	_menu(status.text + " E agora?", [
+		["Distorcer a personagem", func(): _close_menu(); toggle_distort()],
+		["Dividir em partes do corpo", func(): _close_menu(); choose_body()],
+		["Pronto", _close_menu]])
+
+
+## Corta a imagem nas juntas: cabeça, tronco, braços e pernas viram peças ligadas.
+func choose_body() -> void:
+	if _busy():
+		return
+	var id := _picture()
+	if id == "":
+		status.text = "Escolha antes a imagem da personagem"
+		return
+	_select_piece(id)
+	var note := " Num GIF vale o quadro que está na tela, parado." if not (project.pieces[id] as Piece).frames.is_empty() else ""
+	_menu("Corto a imagem nas juntas e ligo as partes. Funciona melhor com o corpo aberto, sem braço na frente do tronco, e o fundo já separado." + note, [
+		["Cortar agora", func(): _close_menu(); await _long_task("Cortando...", cut_body.bind(id, false))],
+		["Conferir as juntas antes", func(): _close_menu(); await _long_task("Lendo a silhueta...", _body_base.bind(id))],
+		["Cancelar", _close_menu]])
+
+
+func _body_image(id: String) -> Image:
+	return ProjectIO.load_image(project_dir, stage.image_of(project.pieces[id], stage.clip, stage.frame))
+
+
+## Da imagem da peça para a folha, no frame atual.
+func _body_world(id: String) -> Transform2D:
+	return (CopyOps._pose(project, stage.clip, stage.frame)[id] as Transform2D) * Transform2D(0.0, -(project.pieces[id] as Piece).pivot)
+
+
+func _body_base(id: String) -> void:
+	var img := _body_image(id)
+	var b := BaseOps.from_image(img) if img != null else null
+	if b == null:
+		status.text = "Não encontrei uma silhueta nessa imagem"
+		return
+	_warp_base(b, _body_world(id))
+	_set_base(b)
+	_select_piece(id)
+	show_panel_tab(1)
+	_base_tool("joint")
+	_base_message("Arraste as juntas amarelas para o lugar certo e toque em \"Cortar a imagem escolhida pela base\".")
+
+
+static func _warp_base(b: BaseShape, m: Transform2D) -> void:
+	for i in b.polys.size():
+		b.polys[i] = m * b.polys[i]
+	for k in b.joints:
+		b.joints[k] = m * (b.joints[k] as Vector2)
+
+
+func cut_body(id: String, by_base: bool) -> void:
+	var img := _body_image(id)
+	var world := _body_world(id)
+	var b: BaseShape = null
+	if img != null and absf(world.determinant()) > 0.000001:
+		if by_base:
+			b = BaseShape.from_dict(project.base.to_dict())
+			_warp_base(b, world.affine_inverse())
+		else:
+			b = BaseOps.from_image(img)
+	if b == null:
+		_base_message("Não encontrei uma silhueta nessa imagem")
+		return
+	img.convert(Image.FORMAT_RGBA8)
+	var p: Piece = project.pieces[id]
+	history.begin(project, "Dividir em partes")
+	var res := AutoRig.cut_out(project, project_dir, b, img, world, p.layer_id)
+	if res.has("error"):
+		_rollback()
+		_base_message(res["error"])
+		return
+	p.visible = false # a imagem inteira fica guardada, escondida
+	_commit()
+	_set_mode(Stage.Mode.MOVE)
+	_after_pieces(res["id"])
+	_base_message("%d partes, já ligadas. A imagem inteira está na lista, escondida. Ctrl+Z desfaz." % res["count"])
+
+
+func toggle_distort() -> void:
+	if distort_box != null:
+		_set_mode(Stage.Mode.MOVE)
+		return
+	if _busy():
+		return
+	if playing:
+		_toggle_play()
+	var id := _picture()
+	if id != "":
+		_select_piece(id)
+	distort_box = DistortMode.new(project, stage)
+	distort_box.finished.connect(func(): _set_mode(Stage.Mode.MOVE))
+	distort_box.edit_begin.connect(func(l): history.begin(project, l))
+	distort_box.edit_end.connect(_commit)
+	distort_box.changed.connect(func(): timeline.queue_redraw(); panel.refresh())
+	distort_box.piece_picked.connect(_select_piece)
+	distort_box.message.connect(func(t): status.text = t)
+	view.add_child(distort_box)
+	stage.distort = distort_box
+	_set_mode(Stage.Mode.PIN)
+	compact_panel()
+	_inset = 140.0
+	status.position.y = _inset + 4
+	_fit_stage()
+	var p: Piece = project.pieces.get(stage.selected)
+	if p == null:
+		status.text = "Clique na peça que você quer distorcer"
+	elif p.pins.is_empty() and p.image != "" and not project.is_piece_locked(p.id):
+		distort_box.auto_pins()
+	else:
+		status.text = "Arraste um pino para mexer a imagem; clique nela para pôr outro"
+
+
+func close_distort() -> void:
+	if distort_box == null:
+		return
+	stage.distort = null
+	distort_box.process_mode = Node.PROCESS_MODE_DISABLED
+	distort_box.queue_free()
+	distort_box = null
+	_inset = 0.0
+	status.position.y = 4
+	if stage.mode == Stage.Mode.PIN:
+		stage.mode = Stage.Mode.MOVE
+		mode_btn.text = "Mover"
+	_fit_stage()

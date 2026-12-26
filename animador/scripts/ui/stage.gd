@@ -15,7 +15,7 @@ signal screw_selected(id: String)
 signal screw_dragged(id: String, point: Vector2)
 signal view_dragged(start: bool, at: Vector2)                  # arrastar a vista com o botão esquerdo ou o dedo
 
-enum Mode { MOVE, ANCHOR, CUT, DEFORM, SOFTEN, HARDEN, BASE, SCREW, GLUE }
+enum Mode { MOVE, ANCHOR, CUT, DEFORM, SOFTEN, HARDEN, BASE, SCREW, GLUE, PIN }
 var mode := Mode.MOVE
 var hand := false          # ferramenta Mão: arrastar sempre move a vista
 var _viewing := false      # este arrasto está movendo a vista
@@ -39,6 +39,7 @@ var onion_on := true
 var sim_pose := {}
 
 var play: PlayWorld        # modo de jogo: quem dá a pose e a animação de cada peça
+var distort: DistortMode   # modo Distorcer: recebe os toques e desenha os pinos
 var live: PhysicsWorld     # gravação ao vivo: os toques puxam as peças
 var focus_layer := ""      # trabalhar só nesta camada: as outras ficam apagadas
 var show_links := true
@@ -54,6 +55,8 @@ var _background := Color(0.86, 0.87, 0.9)
 var _xf := {}
 var _order: Array[String] = []
 var _tex := {}  # rel -> Texture2D
+var _ver := {}  # rel -> ProjectIO.stamp de quando foi lida
+var _tex_dir := ""
 var _dragging := false
 var _drag_offset := Vector2.ZERO
 var _cut_a := Vector2.ZERO  # coordenadas da imagem da peça selecionada
@@ -88,6 +91,8 @@ func setup_export(source: Stage, background: Color, scene := true) -> void:
 	_scene_on = scene
 	_background = background
 	_tex = source._tex
+	_ver = source._ver
+	_tex_dir = source._tex_dir
 	setup(source.project, source.clip, source.dir_name)
 
 
@@ -96,17 +101,16 @@ func refresh_structure() -> String:
 	_order = project.draw_order()
 	refresh_look()
 	for id in project.pieces:
-		var rel: String = (project.pieces[id] as Piece).image
-		if rel != "" and not _tex.has(rel):
-			_tex[rel] = ProjectIO.load_texture(dir_name, rel)
+		for rel in (project.pieces[id] as Piece).images():
+			_load(rel)
 	queue_redraw()
 	return err
 
 
 ## Cenário, pixelização ou tamanho da folha mudou.
 func refresh_look() -> void:
-	if project.photo != "" and not _tex.has(project.photo):
-		_tex[project.photo] = ProjectIO.load_texture(dir_name, project.photo)
+	if project.photo != "":
+		_load(project.photo)
 	if project.pixel > 1:
 		if _pixels == null:
 			_pixels = PixelView.new()
@@ -134,6 +138,7 @@ func _dress(b: Backdrop) -> void:
 func forget(path: String) -> void:
 	_tex.erase(path)
 	_solid.erase(path)
+	_ver.erase(path)
 
 
 func photo() -> Texture2D:
@@ -173,8 +178,10 @@ func _draw() -> void:
 		if mode >= Mode.DEFORM and mode < Mode.BASE and p.mesh != null:
 			_draw_mesh_overlay(p)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
-	if show_links or mode >= Mode.SCREW:
+	if show_links and mode != Mode.PIN or mode in [Mode.SCREW, Mode.GLUE]:
 		_draw_links()
+	if distort != null:
+		distort.draw_guides()
 
 
 ## As peças, sem guias, em `ci` (o próprio palco ou a versão pixelizada).
@@ -367,7 +374,7 @@ func _draw_all(ci: CanvasItem, base: Color, at := -1.0) -> void:
 		var tint := Color(base, base.a * alpha)
 		ci.draw_set_transform_matrix(_xf[id])
 		var r := Rect2(-p.pivot, p.size)
-		var tex: Texture2D = _tex.get(p.image)
+		var tex: Texture2D = _tex.get(image_of(p, c, f))
 		if p.mesh != null:
 			var pts: PackedVector2Array
 			if at < 0.0 and sway.points.has(id):
@@ -383,6 +390,14 @@ func _draw_all(ci: CanvasItem, base: Color, at := -1.0) -> void:
 		else:
 			ci.draw_rect(r, Color.from_hsv(_hue(id), 0.55, 0.9) * tint, true)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## No jogo os movimentos prontos não trocam quadros: vale o GIF, em volta contínua.
+func image_of(p: Piece, c: AnimClip, f: float) -> String:
+	if play != null and not p.frames.is_empty() and c.track(p.id, "i") == null:
+		c = clip
+		f = fmod(Time.get_ticks_msec() * 0.001 * clip.fps, clip.length)
+	return PieceOps.image_at(c, p, f)
 
 
 func _hue(id: String) -> float:
@@ -418,14 +433,7 @@ func _is_drawn(id: String, at: Vector2) -> bool:
 	var p: Piece = project.pieces[id]
 	if p.image == "" or (p.mesh != null and not MeshOps.shape_at(clip, id, int(frame)).is_empty()):
 		return true # deformada: o desenho não está onde a imagem original diz
-	if not _solid.has(p.image): # uma vez por imagem; ocupa um bit por pixel
-		var img := ProjectIO.load_image(dir_name, p.image)
-		var made: BitMap = null
-		if img != null:
-			made = BitMap.new()
-			made.create_from_image_alpha(img, 0.1)
-		_solid[p.image] = made
-	var map: BitMap = _solid[p.image]
+	var map := solid(image_of(p, clip, frame))
 	if map == null:
 		return true
 	var reach := TOUCH / maxf(sqrt(absf((get_global_transform() * (_xf[id] as Transform2D)).determinant())), 0.0001)
@@ -438,10 +446,24 @@ func _is_drawn(id: String, at: Vector2) -> bool:
 	return false
 
 
+## Pontos desenhados da imagem (null = sem imagem).
+func solid(rel: String) -> BitMap:
+	if not _solid.has(rel): # uma vez por imagem; ocupa um bit por pixel
+		var img := ProjectIO.load_image(dir_name, rel)
+		var made: BitMap = null
+		if img != null:
+			made = BitMap.new()
+			made.create_from_image_alpha(img, 0.1)
+		_solid[rel] = made
+	return _solid[rel]
+
+
 ## Arrastar a vista: com a Mão, durante a simulação, no vazio ou fora da folha.
 func _drags_view(pt: Vector2) -> bool:
 	if hand or not sim_pose.is_empty():
 		return true
+	if mode == Mode.PIN:
+		return distort.outside(pt)
 	if mode == Mode.MOVE:
 		return pick(pt) == ""
 	return mode != Mode.BASE and not Rect2(Vector2.ZERO, project.canvas).has_point(pt) and _pick(pt, false) == ""
@@ -497,6 +519,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Mode.CUT: _input_cut(kind, pt)
 		Mode.BASE: _input_base(kind, pt)
 		Mode.SCREW, Mode.GLUE: _input_link(kind, pt)
+		Mode.PIN: distort.input(kind, pt)
 		_: _input_mesh(kind, pt)
 
 
@@ -610,9 +633,29 @@ func _input_mesh(kind: int, pt: Vector2) -> void:
 	queue_redraw()
 
 
+## Solta as imagens que mudaram no disco e as que ninguém usa mais.
 func invalidate_textures() -> void:
-	_tex.clear()
-	_solid.clear()
+	var used := {project.photo: true}
+	for id in project.pieces:
+		for rel in (project.pieces[id] as Piece).images():
+			used[rel] = true
+	for rel in _tex.keys():
+		if _tex_dir != dir_name or not used.has(rel) or _ver.get(rel, -1) != ProjectIO.stamp(dir_name, rel):
+			forget(rel)
+	_tex_dir = dir_name
+
+
+func _load(rel: String) -> void:
+	if _tex_dir != dir_name: # outro projeto: os mesmos nomes são outras imagens
+		_tex.clear()
+		_ver.clear()
+		_solid.clear()
+		_tex_dir = dir_name
+	var v := ProjectIO.stamp(dir_name, rel)
+	if not _tex.has(rel) or _ver.get(rel, -1) != v:
+		_tex[rel] = ProjectIO.load_texture(dir_name, rel)
+		_ver[rel] = v
+		_solid.erase(rel)
 
 
 func move_selected_to(global_pos: Vector2) -> void:

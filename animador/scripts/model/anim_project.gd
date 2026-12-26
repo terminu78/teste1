@@ -308,10 +308,14 @@ static func from_dict(d: Variant) -> Dictionary:
 		pr.layers.append(l)
 	if pr.layers.is_empty():
 		return {"project": null, "error": "Projeto sem camadas"}
+	var images := 0
 	for x in rp:
 		var p := Piece.from_dict(x)
 		if p == null or not pr.add_piece(p):
 			return {"project": null, "error": "Peça inválida ou duplicada"}
+		images += p.images().size()
+	if images > Limits.MAX_IMAGES:
+		return {"project": null, "error": "Projeto excede os limites"}
 	for id in pr.piece_order:
 		var p: Piece = pr.pieces[id]
 		var par := p.parent_id

@@ -10,6 +10,8 @@
 
   async function toPng(file) {
     if (file.size > MAX_BYTES) return null;
+    if (/\.gif$/i.test(file.name) || file.type === 'image/gif') // animado: o app lê os quadros
+      return file.arrayBuffer().catch(() => null);
     const url = URL.createObjectURL(file);
     try {
       const img = new Image();
@@ -67,7 +69,7 @@
     document.body.append(box);
   }
 
-  window.animadorPick = (callback) => ask('Escolher fotos', 'image/png,image/jpeg,image/webp', true, // o iPhone converte HEIC em JPEG
+  window.animadorPick = (callback) => ask('Escolher imagens ou GIF', 'image/png,image/jpeg,image/webp,image/gif', true, // o iPhone converte HEIC em JPEG
     async (all, show) => {
       const files = all.slice(0, MAX_FILES), out = [];
       for (let i = 0; i < files.length; i++) { // uma por vez: menos memória

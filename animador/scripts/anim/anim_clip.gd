@@ -2,7 +2,7 @@ class_name AnimClip
 extends RefCounted
 ## Uma animação: tracks[piece_id][prop] -> Track.
 ## Props: "x","y" (posição), "r" (rotação, rad), "sx","sy" (escala)
-## "o" (opacidade, 0 a 1) e "m" (forma da malha, DeformTrack).
+## "o" (opacidade, 0 a 1), "i" (qual quadro de Piece.frames, sempre em degrau) e "m" (forma da malha, DeformTrack).
 
 const PROPS := ["x", "y", "r", "sx", "sy"]
 const NUMERIC := ["x", "y", "r", "sx", "sy", "o"] # as que têm curva
@@ -32,7 +32,9 @@ func set_key(piece_id: String, prop: String, frame: int, value: Variant, mode: i
 		if frame < 0 or frame >= length or not value is PackedVector2Array:
 			return false
 		return (track(piece_id, "m", true) as DeformTrack).set_shape(frame, value, mode)
-	if not prop in NUMERIC or frame < 0 or frame >= length:
+	if prop == "i":
+		mode = Track.Interp.STEP
+	if not (prop in NUMERIC or prop == "i") or frame < 0 or frame >= length:
 		return false
 	return track(piece_id, prop, true).set_key(frame, value, mode)
 
@@ -82,7 +84,7 @@ static func from_dict(d: Variant) -> AnimClip:
 		if not Limits.valid_id(pid) or typeof(raw[pid]) != TYPE_DICTIONARY:
 			return null
 		for prop in raw[pid]:
-			if prop != "m" and not prop in NUMERIC:
+			if not prop in ["m", "i"] and not prop in NUMERIC:
 				return null
 			var tr: Track = DeformTrack.parse(raw[pid][prop]) if prop == "m" else Track.from_dict(raw[pid][prop])
 			if tr == null:

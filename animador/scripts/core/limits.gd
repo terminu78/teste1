@@ -8,6 +8,10 @@ const MAX_IMAGE_FILE_BYTES := 16 * 1024 * 1024
 const MAX_IMAGE_DIM := 4096
 const IMPORT_MAX_DIM := 2048 # imagens maiores são reduzidas ao importar
 const MAX_PIECES := 512
+const MAX_IMAGES := 2000        # imagens num projeto, contando os quadros
+const MAX_GIF_BYTES := 48 * 1024 * 1024
+const MAX_GIF_FRAMES := 300
+const MAX_PINS := 40            # pinos de distorção por peça
 const MAX_LAYERS := 64
 const MAX_SCREWS := 256
 const MAX_BLOCKS := 200
@@ -24,7 +28,7 @@ const MAX_EXPORT_SHEET_SIDE := 16384
 const MAX_PROJECT_FILE := 256 * 1024 * 1024 # .animador, compactado ou não
 const MAX_PROJECT_PIXELS := 256 * 1024 * 1024 # soma das imagens de um .animador
 const MAX_EXPORT_BYTES := 256 * 1024 * 1024 # o navegador guarda o arquivo na memória
-const IMAGE_EXTENSIONS := ["png", "webp", "jpg", "jpeg"]
+const IMAGE_EXTENSIONS := ["png", "webp", "jpg", "jpeg", "gif"]
 
 
 static func valid_id(s: Variant) -> bool:
