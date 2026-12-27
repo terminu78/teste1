@@ -33,6 +33,8 @@ const DASH_GRACE := 0.4 ## proteção depois de acertar o golpe dourado, para sa
 const SLIDE := 1300.0 ## atrito ao entrar no espacate correndo
 const SLOPE_SLIDE := 1500.0 ## espacate ladeira abaixo ganha velocidade
 const MAX_SLIDE := 640.0
+const WAX_GRIP := 0.16 ## piso encerado: quase não freia
+const WAX_SPEED := 1.25
 const CRAWL := 125.0 ## rastejando
 const STAND := Vector2(38, 112)
 const LOW := Vector2(38, 84) ## agachada: cabe nos túneis
@@ -484,6 +486,8 @@ func _read_actions(axis: Vector2) -> void:
 		_attack = 0.0
 		_ghost_t = 0.0
 		Sfx.play("dash")
+		if is_on_floor():
+			level.dust.puff(global_position, 5, -facing)
 	if _attack_buffer > 0.0 and _dash > 0.0 and _dash_hit <= 0.0:
 		_start_dash_attack()
 	if _attack_buffer > 0.0 and _attack_cd <= 0.0 and _dash <= 0.0:
@@ -512,6 +516,10 @@ func _read_actions(axis: Vector2) -> void:
 
 
 func _move(x: float, delta: float) -> void:
+	var wax := is_on_floor() and level.waxed(global_position)
+	var grip := WAX_GRIP if wax else 1.0
+	if wax and absf(velocity.x) > 200.0 and randf() < 0.25:
+		level.dust.puff(global_position, 1, -signf(velocity.x))
 	if _heal > 0.0:
 		x = 0.0
 		_heal -= delta
@@ -531,15 +539,17 @@ func _move(x: float, delta: float) -> void:
 			top = SPEED # no ar, sempre controle total
 		if is_on_floor(): # subida pesa, descida embala
 			top *= 1.0 + get_floor_normal().x * signf(x) * 0.35
+		if wax:
+			top *= WAX_SPEED
 		x = signf(x)
 		if _attack <= 0.0:
 			facing = x
 		if crawling:
 			top = CRAWL
 		var sliding := crawling and velocity.x * x > CRAWL # entra deslizando e depois rasteja
-		velocity.x = move_toward(velocity.x, x * top, (SLIDE if sliding else ACCEL if is_on_floor() else AIR_ACCEL) * delta)
+		velocity.x = move_toward(velocity.x, x * top, (SLIDE if sliding else ACCEL * grip if is_on_floor() else AIR_ACCEL) * delta)
 	elif _hurt <= 0.0:
-		velocity.x = move_toward(velocity.x, 0.0, ((SLIDE if crouching else FRICTION) if is_on_floor() else AIR_ACCEL) * delta)
+		velocity.x = move_toward(velocity.x, 0.0, ((SLIDE if crouching else FRICTION) * grip if is_on_floor() else AIR_ACCEL) * delta)
 	if crouching and not crawling and absf(get_floor_normal().x) > 0.1:
 		velocity.x = clampf(velocity.x + get_floor_normal().x * (SLOPE_SLIDE + SLIDE / absf(get_floor_normal().x)) * delta, -MAX_SLIDE, MAX_SLIDE)
 	if velocity.y >= 0.0:
@@ -683,6 +693,8 @@ func _after_move(delta: float) -> void:
 	_sprite.rotation = lerp_angle(_sprite.rotation, asin(slope) * (1.0 if crouching else 0.35), 0.25)
 	if is_on_floor() and not _was_floor:
 		Sfx.play("land")
+		if _fall_speed > 260.0:
+			level.dust.puff(global_position, 3 if _fall_speed < HARD_FALL else 8)
 		var base := get_last_slide_collision()
 		if base != null and base.get_collider() is Gondola:
 			(base.get_collider() as Gondola).weigh(_fall_speed)
@@ -728,7 +740,7 @@ func hurt(from: Vector2, cause: String, momentum := Vector2.ZERO) -> void:
 		velocity = Vector2(signf(global_position.x - from.x + 0.01) * 420.0, -430.0)
 		if momentum != Vector2.ZERO:
 			velocity.x = signf(momentum.x + 0.01) * clampf(absf(momentum.x) * 0.9, 260.0, 720.0)
-			if cause in ["pedra", "piano"] and not _low:
+			if cause in ["pedra", "piano", "carro"] and not _low:
 				go_limp(0.55) # atropelada
 		if rag.active:
 			rag.kick(velocity)

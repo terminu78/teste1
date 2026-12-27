@@ -240,6 +240,7 @@ func die() -> void:
 	_aura.visible = false
 	Sfx.play("roar", 1.3)
 	level.shake(20.0)
+	level.slow_motion(0.7)
 	for i in 8:
 		level.effect("poof", hit_rect().get_center() + Vector2(randf_range(-80, 80), randf_range(-150, 150)))
 	# desaba como boneca de pano, com o desenho dela tonta

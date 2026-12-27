@@ -5,6 +5,7 @@ extends Node2D
 signal entered
 
 var level: Level
+var text := "PARA CASA"
 var _swirl := Sprite2D.new()
 var _used := false
 var _tip := Hint.tip(-290.0)
@@ -15,7 +16,7 @@ func _ready() -> void:
 	_swirl.texture = Sprites.item("portal")
 	_swirl.position.y = -125
 	add_child(_swirl)
-	_tip.text = "PARA CASA"
+	_tip.text = text
 	add_child(_tip)
 	scale = Vector2(0.05, 0.05)
 	create_tween().tween_property(self, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

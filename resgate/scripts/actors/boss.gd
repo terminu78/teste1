@@ -174,6 +174,7 @@ func die() -> void:
 	sprite.play("stun")
 	Sfx.play("roar", 0.8)
 	level.shake(20.0)
+	level.slow_motion(0.7)
 	for i in 6:
 		level.effect("poof", hit_rect().get_center() + Vector2(randf_range(-80, 80), randf_range(-80, 80)))
 	fallen()

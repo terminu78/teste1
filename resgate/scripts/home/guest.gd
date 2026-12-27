@@ -11,15 +11,15 @@ const ANGER_TIME := 7.0
 ## Como cada um revida: [animação, arremesso ou "" se vai para cima, fala]. Ordem de Pantry.FRIENDS.
 const REVENGE := [["charge", "", "Isso é por ela, a gravata!"], ["dive", "", "PRU DE GUERRA!"], ["throw", "garrafa", "Devolvo reciclado!"], ["throw", "bola", "Contra-ataque!"],
 	["punch", "", "Surpresa!"], ["slam", "onda", "Aumenta o GRAVE!"], ["throw", "glitter", "Glitter não sai na lavagem!"],
-	["hit", "", "Greve!"], ["hit", "tampinha", "Mirei no orgulho!"], ["hit", "", "PÉIM em você!"]]
+	["hit", "", "Greve!"], ["hit", "tampinha", "Mirei no orgulho!"], ["hit", "", "PÉIM em você!"], ["throw", "chinelo", "OLHA O CHINELO!"]]
 ## Uma linha por amigo, na ordem de Pantry.FRIENDS.
 const OUCH := [
 	["Minha gravata!", "Bate no queijo, não em mim!"], ["PRU?!", "Minhas penas!"], ["Amassou a tampa!", "Isso é reciclável!"],
 	["Falta! Juiz!", "Dois lances livres!"], ["Surpresa pra mim.", "Quebrou a mola!"], ["Cuidado com o fone!", "Isso não tá no set!"],
 	["Miau?! Eu já pedi desculpa!", "Eu arranho, hein.", "Vai ter glitter no seu café."],
-	["Miau!", "Isso é hora extra!"], ["Miau!", "Eu tenho estilingue!"], ["PÉIM!", "Pra isso serve a panela."]]
+	["Miau!", "Isso é hora extra!"], ["Miau!", "Eu tenho estilingue!"], ["PÉIM!", "Pra isso serve a panela."], ["Eu sou mãe dele!", "Olha o respeito, menina!"]]
 const KISS := ["Eca. Tem queijo?", "Pru... que lindo.", "Isso eu não reciclo.", "CESTA!", "Por essa eu não esperava.", "Vou tocar uma lenta!",
-	"Arrumem um quarto.", "Não tô vendo nada!", "Avisa quando acabar.", "Minha panela! Meus olhos!"]
+	"Arrumem um quarto.", "Não tô vendo nada!", "Avisa quando acabar.", "Minha panela! Meus olhos!", "Pelo menos ele comeu hoje?"]
 
 var level: Level
 var home: Home
@@ -282,7 +282,7 @@ func feed(food: int) -> int:
 
 ## Mão parada na cabeça: a bruxa e os gatinhos ronronam. Falso se não é cabeça de gato.
 func pet(at: Vector2) -> bool:
-	if who < Pantry.WITCH or lifted or dizzy > 0.0 or at.y > global_position.y + _hop - tall() * 0.7:
+	if who < Pantry.WITCH or who == Pantry.MOTHER or lifted or dizzy > 0.0 or at.y > global_position.y + _hop - tall() * 0.7:
 		return false
 	_goal = position.x
 	_wait = 1.2
@@ -299,7 +299,7 @@ func pet(at: Vector2) -> bool:
 func lift() -> void:
 	lifted = true
 	Sfx.play("land", 1.8)
-	say((["Me solta! Eu sou MÁ!", "Bruxa voa de vassoura, não de braço!", "Cuidado com o vestido!"] if who == Pantry.WITCH else ["Me põe no chão!", "Uau, que vista.", "Isso não estava no convite."]).pick_random())
+	say((["Me solta! Eu sou MÁ!", "Bruxa voa de vassoura, não de braço!", "Cuidado com o vestido!"] if who == Pantry.WITCH else ["Me põe no chão, menina!", "Minha pressão!"] if who == Pantry.MOTHER else ["Me põe no chão!", "Uau, que vista.", "Isso não estava no convite."]).pick_random())
 
 
 ## Pendurado na mão: a altura do corpo segue a mão, o chão continua o mesmo.
@@ -396,7 +396,7 @@ func react(at: Vector2, delay: float) -> void:
 	if lifted or dizzy > 0.0:
 		return
 	var left := at.x < global_position.x
-	if who > Pantry.WITCH:
+	if who > Pantry.WITCH and who != Pantry.MOTHER:
 		left = not left
 	_face(left)
 	jump(260.0)

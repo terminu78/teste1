@@ -7,8 +7,8 @@ signal touch_changed
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
 const SODAS := ["D", "M", "N", "B", "?"] ## 5 refrigerantes em cada fase; todos levam ao final bom
-const PHASES := 3
-const SODA_TOTAL := 15
+const PHASES := 4
+const SODA_TOTAL := 20
 const LIVES := 3
 const MAX_LIVES := 9
 const MAX_BYTES := 4096
@@ -46,6 +46,7 @@ var love := 0 ## nível de dengo
 var purse := 0 ## moedas de casa
 var home := false ## já chegou em casa
 var witch_sorry := false ## a bruxa pediu desculpas
+var mother := false ## a sogra fez as pazes
 var friends := 0 ## quem está de visita, um bit por amigo de Pantry.FRIENDS
 var owned := 0 ## decoração comprada, um bit por item de Pantry.DECOR
 var decor: Array[int] = [] ## item em cada lugar de Pantry.SPOTS
@@ -88,6 +89,10 @@ func _ready() -> void:
 ## Mostra botões na tela só para quem toca; teclado ou controle os esconde.
 func _input(event: InputEvent) -> void:
 	var now := touch
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_F11 or (event.physical_keycode == KEY_ENTER and event.alt_pressed)):
+		full_screen()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		now = true
 	elif event is InputEventKey or event is InputEventJoypadButton or (event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION):
@@ -95,6 +100,11 @@ func _input(event: InputEvent) -> void:
 	if now != touch:
 		touch = now
 		touch_changed.emit()
+
+
+func full_screen() -> void:
+	var w := get_window()
+	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
 
 ## Corações dourados permanentes: um por sonho vencido.
@@ -259,6 +269,7 @@ func load_save() -> void:
 	purse = data.purse
 	home = data.home
 	witch_sorry = data.witch
+	mother = data.mother
 	friends = data.friends
 	owned = data.owned
 	wall = data.wall
@@ -281,7 +292,7 @@ func zoom_by(step: float) -> void:
 func encode() -> String:
 	var body := JSON.stringify({"music": music_on, "sfx": sfx_on, "checkpoint": checkpoint,
 		"deaths": deaths, "time": snappedf(time, 0.01), "best": snappedf(best_time, 0.01), "dreams": dreams, "lives": lives, "balloons": balloons, "phase": phase, "cans": sodas, "finished": 1 if finished else 0,
-		"given": given, "bond": bond, "love": love, "purse": purse, "home": 1 if home else 0, "witch": 1 if witch_sorry else 0, "friends": friends, "owned": owned, "wall": wall, "decor": decor, "squash": snappedf(squash, 0.01), "sway": snappedf(sway, 0.01), "zoom": snappedf(zoom, 0.01)})
+		"given": given, "bond": bond, "love": love, "purse": purse, "home": 1 if home else 0, "witch": 1 if witch_sorry else 0, "neide": 1 if mother else 0, "phases": PHASES, "friends": friends, "owned": owned, "wall": wall, "decor": decor, "squash": snappedf(squash, 0.01), "sway": snappedf(sway, 0.01), "zoom": snappedf(zoom, 0.01)})
 	return JSON.stringify({"version": SAVE_VERSION, "body": body, "sha256": body.sha256_text()})
 
 
@@ -305,14 +316,14 @@ func decode(text: String) -> Dictionary:
 			return {}
 	# campos novos: um save antigo não os tem
 	var extra := {"dreams": 0.0, "lives": float(LIVES), "balloons": 0.0, "phase": 0.0, "cans": 0.0, "sodas": 0.0, "finished": 0.0,
-		"given": 0.0, "bond": 0.0, "love": 0.0, "purse": 0.0, "home": 0.0, "witch": 0.0, "friends": 0.0, "owned": 0.0, "wall": 0.0, "squash": 0.5, "sway": 0.5, "zoom": ZOOM_REST}
-	if not d.has("cans"): # recorde de quando o jogo tinha menos fases
-		d.best = 0.0
+		"given": 0.0, "bond": 0.0, "love": 0.0, "purse": 0.0, "home": 0.0, "witch": 0.0, "neide": 0.0, "phases": 0.0, "friends": 0.0, "owned": 0.0, "wall": 0.0, "squash": 0.5, "sway": 0.5, "zoom": ZOOM_REST}
 	for key: String in extra:
 		var v: Variant = d.get(key, extra[key])
 		if not v is float or not is_finite(v):
 			return {}
 		extra[key] = v
+	if int(extra.phases) != PHASES: # recorde de quando o jogo tinha menos fases
+		d.best = 0.0
 	if not d.has("cans"): # antes eram 5 no jogo todo: D e M na fase 1, N, B e ? na fase 2
 		var before := clampi(int(extra.sodas), 0, 31)
 		extra.cans = float((before & 3) | (before >> 2) << 7)
@@ -333,12 +344,12 @@ func decode(text: String) -> Dictionary:
 	var party := 0
 	var seats := Pantry.PARTY
 	for i in Pantry.FRIENDS.size():
-		if int(clampf(extra.friends, 0.0, 65535.0)) >> i & 1 and seats > 0 and (i != Pantry.WITCH or extra.witch > 0.0):
+		if int(clampf(extra.friends, 0.0, 65535.0)) >> i & 1 and seats > 0 and (i != Pantry.WITCH or extra.witch > 0.0) and (i != Pantry.MOTHER or extra.neide > 0.0):
 			party |= 1 << i
 			seats -= 1
 	return {"given": clampi(int(extra.given), 0, cans) & clampi(int(extra.cans), 0, cans), "bond": clampi(int(extra.bond), 0, 31), "love": clampi(int(extra.love), 0, 999), "purse": clampi(int(extra.purse), 0, 9999),
-		"home": extra.home > 0.0, "witch": extra.witch > 0.0, "friends": party, "owned": own, "wall": clampi(int(extra.wall), 0, Pantry.WALLS.size() - 1), "decor": room, "squash": clampf(extra.squash, 0.0, 1.0), "sway": clampf(extra.sway, 0.0, 1.0), "zoom": clampf(extra.zoom, 0.0, 1.0),
-		"phase": clampi(int(extra.phase), 0, PHASES - 1), "sodas": clampi(int(extra.cans), 0, (1 << SODA_TOTAL) - 1), "finished": extra.finished > 0.0, "dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 4095), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
+		"home": extra.home > 0.0, "witch": extra.witch > 0.0, "mother": extra.neide > 0.0, "friends": party, "owned": own, "wall": clampi(int(extra.wall), 0, Pantry.WALLS.size() - 1), "decor": room, "squash": clampf(extra.squash, 0.0, 1.0), "sway": clampf(extra.sway, 0.0, 1.0), "zoom": clampf(extra.zoom, 0.0, 1.0),
+		"phase": clampi(int(extra.phase), 0, PHASES - 1), "sodas": clampi(int(extra.cans), 0, (1 << SODA_TOTAL) - 1), "finished": extra.finished > 0.0, "dreams": clampi(int(extra.dreams), 0, 31), "lives": clampi(int(extra.lives), 1, MAX_LIVES), "balloons": clampi(int(extra.balloons), 0, 65535), "music": d.music, "sfx": d.sfx, "checkpoint": clampi(int(d.checkpoint), -1, 99),
 		"deaths": clampi(int(d.deaths), 0, 99999), "time": clampf(d.time, 0.0, 359999.0), "best": clampf(d.best, 0.0, 359999.0)}
 
 

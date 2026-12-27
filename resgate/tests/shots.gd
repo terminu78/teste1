@@ -25,6 +25,10 @@ func _ready() -> void:
 		await _snap("e_fase", 60)
 		get_tree().quit()
 		return
+	if OS.has_environment("SO_SHOP"):
+		await _shop(m)
+		get_tree().quit()
+		return
 	if OS.has_environment("SO_AJUSTES"):
 		await _ajustes(m)
 		get_tree().quit()
@@ -708,6 +712,47 @@ func _ajustes(m: Node) -> void:
 	Game.zoom = 0.0
 	await _snap("j_longe", 90)
 	Game.zoom = Game.ZOOM_REST
+
+
+func _shop(m: Node) -> void:
+	Game.new_run()
+	Game.phase = 3
+	m.start_level()
+	var lv: Level = m.level
+	var p := lv.player
+	p.god = true
+	var at := {"p1": 10.0, "p2": 28.0, "p3": 55.0, "p4": 84.0, "p5": 117.0, "p6": 141.0, "p7": 157.0, "p8": 178.0, "p9": 196.0, "p10": 218.0, "p11": 242.0, "p12": 262.0}
+	for k: String in at:
+		var y := 14.0
+		while lv.is_solid(Vector2(at[k], y - 0.2) * 64):
+			y -= 1.0
+		p.global_position = Vector2(at[k], y) * 64
+		p.velocity = Vector2.ZERO
+		p.locked = false
+		if p.rag.active:
+			p._stand_up()
+		lv.snap_camera()
+		await _snap(k, 40 if k != "p6" else 170)
+	p.global_position = Vector2(271, 14) * 64
+	await _snap("p13", 40)
+	while m.hud.talking:
+		m.hud.advanced.emit()
+		await get_tree().process_frame
+	var b := lv.boss as Mother
+	for move: String in ["aim", "inhale", "swing", "crouch"]:
+		b.position = Vector2(283 * 64, b._floor)
+		p.global_position = Vector2(277, 14) * 64
+		b._shot = 1
+		b.sprite.play({"aim": "windup", "inhale": "inhale", "swing": "windup", "crouch": "slam"}[move])
+		b._to(move, 0.3)
+		await _snap("q_" + move, 34)
+	b._rain = 99.0
+	b._lunch()
+	await _snap("q_lunch", 58)
+	b.take_hit(Vector2.LEFT, 99)
+	await _snap("q_cry", 40)
+	p.global_position = lv.boyfriend.position - Vector2(100, 0)
+	await _snap("q_fim", 60)
 
 
 func _snap(n: String, wait: int) -> void:

@@ -5,6 +5,7 @@ const PINK := Color("ff8fb8")
 const TEAL := Color("4de3dc")
 const LILAC := Color("d9a6ff")
 const GOLD := Color("ffe24d")
+const ROSE := Color("ff9f7a")
 const DEATHS := {
 	"queda": ["Ótimo. Sujei o tênis.", "Achei o térreo."],
 	"espinho": ["Quem coloca espinho em telhado?", "Esse jeans era novo."],
@@ -22,6 +23,12 @@ const DEATHS := {
 	"glitter": ["Glitter não sai nunca. Nunca.", "Virei globo de discoteca."],
 	"bruxa": ["Gata de chapéu. Que original.", "Ela nem descruzou as pernas."],
 	"surpresa": ["Levei um soco de uma caixa.", "Surpresa. Que delícia."],
+	"sogra": ["Apanhei da sogra. Natal vai ser ótimo.", "Ela bate com bolsa. Isso é MEU."],
+	"chinelo": ["Chinelada. Voltei a ter seis anos.", "Ele VOLTA. O chinelo volta."],
+	"bronca": ["Ela nem parou para respirar.", "Morri de tanto ouvir."],
+	"marmita": ["Era lasanha. Estava boa.", "Doze potes. Nenhum com tampa certa."],
+	"manequim": ["Ele estava ali antes?", "Perdi pra um boneco em promoção."],
+	"carro": ["Atropelada na seção de congelados.", "Sempre pego o carrinho com a roda torta."],
 	"onda": ["Esse grave estava alto demais.", "Pior balada da minha vida."],
 }
 
@@ -29,6 +36,7 @@ const PHASES := [
 	{"file": "res://data/fase_01.txt", "theme": "", "music": "fase"},
 	{"file": "res://data/fase_02.txt", "theme": "parque", "music": "parque"},
 	{"file": "res://data/fase_03.txt", "theme": "lixao", "music": "lixao"},
+	{"file": "res://data/fase_04.txt", "theme": "shopping", "music": "shopping"},
 ]
 ## Sabores revelados só depois do final bom.
 const FLAVORS := {"D": "Dengo", "N": "Namoro", "B": "Beijo", "?": "Mistério"}
@@ -253,7 +261,10 @@ func start_level(intro := false) -> void:
 		a.wave_changed.connect(hud.wave)
 		a.announce()
 		Game.touch_changed.connect(a.announce)
-	if intro and Game.phase == 2:
+	if intro and Game.phase == 3:
+		_say([["ALTO-FALANTE", "Senhores clientes, o shopping está fechado. Menos para a sogra.", GOLD], ["NAMORADO (AO LONGE)", "Amor! Ela tá me fazendo provar CALÇA!", TEAL],
+			["ELA", "Isso é pior que a bruxa.", PINK]])
+	elif intro and Game.phase == 2:
 		_say([["BRUXA GATA", "Miau, querida. Ele está na gaiola. Combina com ele.", LILAC], ["NAMORADO", "Amor! Ela disse que eu sou petisco!", TEAL],
 			["ELA", "Gatinhos, tenho moedas. Quem quer trabalhar?", PINK]])
 	elif intro and Game.phase == 1:
@@ -459,7 +470,7 @@ func _ending(good: bool) -> void:
 	if _scene != cut:
 		return
 	if good:
-		_scene_menu("FINAL BOM", "Quinze refris, um namorado\ne uma foto para a geladeira.\nAgora cada sabor tem nome.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
+		_scene_menu("FINAL BOM", "Vinte refris, um namorado\ne uma foto para a geladeira.\nAgora cada sabor tem nome.\n\nTempo: %s   |   Derrotas: %d\nMelhor tempo: %s" % [Game.clock(Game.time), Game.deaths, Game.clock(Game.best_time)],
 			[["home", "Ir para casa"], ["title", "Menu"]])
 	else:
 		_scene_menu("FINAL RUIM", "Ela dormiu. Ele foi ao set\nde seis horas. Inteiro.\nOs refris esquentaram.", [["start", "Tentar de novo"], ["title", "Menu"]])
@@ -468,10 +479,13 @@ func _ending(good: bool) -> void:
 func _on_boss(boss: Boss) -> void:
 	Sfx.music("")
 	Sfx.play("roar")
-	hud.boss_name("BRUXA GATA" if boss is Witch else "DJ GUAXINIM")
+	hud.boss_name("BRUXA GATA" if boss is Witch else "DONA NEIDE, A SOGRA" if boss is Mother else "DJ GUAXINIM")
 	if boss is Witch:
 		await _say([["BRUXA GATA", "Cinco ondas e o cabelo intacto. Que irritante.", LILAC], ["ELA", "Devolve o meu namorado, gata de telhado.", PINK],
 			["BRUXA GATA", "Vou te cobrir de glitter. Isso não sai. NUNCA.", LILAC]])
+	elif boss is Mother:
+		await _say([["DONA NEIDE", "Três semanas sem ligar para a mãe! E a culpa é de QUEM?", ROSE], ["ELA", "Dele. A culpa é dele.", PINK],
+			["DONA NEIDE", "Não responde! Olha o chinelo!", ROSE]])
 	elif Game.phase == 1:
 		await _say([["DJ GUAXINIM", "Bem-vinda ao bis! Trouxe até paletó novo.", GOLD], ["ELA", "Está escrito \"garçom\" nas costas.", PINK]])
 	else:
@@ -479,7 +493,7 @@ func _on_boss(boss: Boss) -> void:
 			["ELA", "Eu aguentei três anos de violão dele. Sai da frente.", PINK]])
 	if not is_instance_valid(boss):
 		return
-	Sfx.music("bruxa" if boss is Witch else "chefe")
+	Sfx.music("bruxa" if boss is Witch else "sogra" if boss is Mother else "chefe")
 	boss.hp_changed.connect(hud.boss_bar)
 	hud.boss_bar(1.0)
 	boss.begin()
@@ -488,7 +502,7 @@ func _on_boss(boss: Boss) -> void:
 func _on_boss_down() -> void:
 	hud.boss_bar(0.0)
 	Sfx.music("")
-	hud.toast("Bruxa varrida." if level.boss is Witch else "Fim do set.", 2.2)
+	hud.toast("Bruxa varrida." if level.boss is Witch else "A sogra sentou. É o jeito dela de perder." if level.boss is Mother else "Fim do set.", 2.2)
 
 
 ## O jogador pode reiniciar ou sair no meio da cena.
@@ -507,6 +521,9 @@ func _on_rescue() -> void:
 		_witch_steals(current)
 		return
 	if Game.phase == 2:
+		_mother_steals(current)
+		return
+	if Game.phase == 3:
 		_last_rescue(current)
 		return
 	await _say([["NAMORADO", "Você veio!", TEAL], ["ELA", "Tinha um karaokê no caminho.", PINK],
@@ -536,9 +553,7 @@ func _on_rescue() -> void:
 	await _dim(0.5)
 	if _gone(current):
 		return
-	Game.next_phase()
-	start_level(true)
-	hud.toast("FASE 2: PARQUE DO GUAXINIM", 2.6)
+	_advance("FASE 2: PARQUE DO GUAXINIM")
 
 
 ## Fim da fase 2: a bruxa leva o namorado.
@@ -564,23 +579,69 @@ func _witch_steals(current: Level) -> void:
 	await _dim(0.5)
 	if _gone(current):
 		return
-	Game.next_phase()
-	start_level(true)
-	hud.toast("FASE 3: FERRO-VELHO DA BRUXA", 2.6)
+	_advance("FASE 3: FERRO-VELHO DA BRUXA")
 
 
-## Fim da fase 3: ele vai na frente pelo portal. A bruxa continua caída ali, para quem quiser smash.
+## Fim da fase 3: a sogra leva o namorado. O portal fica aberto e a bruxa, caída, para quem quiser smash.
+func _mother_steals(current: Level) -> void:
+	await _say([["NAMORADO", "Você veio! De novo! De novo!", TEAL], ["ELA", "Acabou. Casa. Sofá.", PINK], ["???", "FI-LHI-NHO!", ROSE], ["NAMORADO", "...Mãe?", TEAL]])
+	if _gone(current):
+		return
+	current.player.locked = true
+	current.player.facing = -1.0
+	Sfx.music("sogra")
+	var mom := current.thief(Mother.new())
+	await current.kidnap(mom)
+	if _gone(current):
+		return
+	await _say([["DONA NEIDE", "Magro! Sem casaco! E nem liga para a mãe! Vamos ao shopping. AGORA.", ROSE], ["NAMORADO", "Amor, ela trouxe a carteirinha de desconto!", TEAL], ["ELA", "De novo, amor?", PINK]])
+	if _gone(current):
+		return
+	current.player.locked = true
+	current.player.facing = 1.0
+	await current.carry_away(mom)
+	if _gone(current):
+		return
+	Sfx.music("")
+	current.player.locked = false
+	current.open_portal(29.2 * Level.T, "PARA O SHOPPING")
+	hud.toast("O portal leva atrás dela.\nA bruxa ficou no chão. Só dizendo.", 3.0)
+
+
+## Fim da fase 4: a sogra faz as pazes e ele vai na frente pelo portal.
 func _last_rescue(current: Level) -> void:
+	Game.mother = true
+	Game.save()
+	var mom := current.boss # chega perto para a conversa
+	mom.position.x = current.boyfriend.position.x - 300.0
+	mom.reset_physics_interpolation()
+	mom.face(1.0)
+	mom.sprite.play("idle")
+	current.effect("poof", mom.position - Vector2(0, 80))
+	await _say([["DONA NEIDE", "Eu só queria que ele ligasse...", ROSE], ["ELA", "Ele liga domingo. Eu garanto.", PINK], ["DONA NEIDE", "Gostei dela. Bate bem com a bolsa.", ROSE]])
+	if _gone(current):
+		return
 	if Game.soda_count() == Game.SODA_TOTAL:
-		await _say([["NAMORADO", "Você veio! De novo! De novo!", TEAL], ["ELA", "Trouxe seus refris.", PINK],
-			["NAMORADO", "Os QUINZE?! ...Casa comigo.", TEAL], ["GATINHOS", "Miau. (A gente quer hora extra.)", GOLD], ["ELA", "Anda. Tem um portal ali.", PINK]])
+		await _say([["NAMORADO", "Você veio! De novo! De novo! De novo!", TEAL], ["ELA", "Trouxe seus refris.", PINK],
+			["NAMORADO", "Os VINTE?! ...Casa comigo.", TEAL], ["DONA NEIDE", "Eu faço o bolo.", ROSE], ["ELA", "Anda. Tem um portal ali.", PINK]])
 	else:
 		await _say([["NAMORADO", "Você veio! Cadê meus refris?", TEAL], ["ELA", "Tenho %d de %d." % [Game.soda_count(), Game.SODA_TOTAL], PINK],
 			["NAMORADO", "...Dá pra voltar e buscar depois?", TEAL], ["ELA", "Entra no portal.", PINK]])
 	if _gone(current):
 		return
-	current.open_portal(29.2 * Level.T)
-	hud.toast("O portal leva para casa.\nA bruxa ficou no chão. Só dizendo.", 3.0)
+	current.open_portal(296.4 * Level.T)
+	hud.toast("O portal leva para casa.\nDona Neide agora atende o telefone.", 3.0)
+
+
+## Próxima fase, lembrando os refris que ficaram para trás.
+func _advance(head: String) -> void:
+	var here := 0
+	for i in Game.SODAS.size():
+		here += 1 if Game.has_soda(i) else 0
+	var last := Game.phase + 1
+	Game.next_phase()
+	start_level(true)
+	hud.toast("%s\nFase %d: %d de 5 refris" % [head, last, here], 3.0)
 
 
 func _through_portal() -> void:
@@ -588,8 +649,11 @@ func _through_portal() -> void:
 	await _dim(0.6)
 	if _gone(current):
 		return
-	Game.home = true
 	Game.earn(current.arena.coins if current.arena != null else 0)
+	if Game.phase < PHASES.size() - 1:
+		_advance("FASE 4: SHOPPING DE MADRUGADA")
+		return
+	Game.home = true
 	Game.finish_run()
 	if Game.soda_count() == Game.SODA_TOTAL and not Game.finished:
 		Game.finished = true
@@ -704,7 +768,7 @@ func _fill_home_menu(id: String, slot: int, focus := "") -> void:
 			note = "Até %d visitas por vez. Quem já está aqui vai embora." % Pantry.PARTY
 			for i in Pantry.FRIENDS.size():
 				var here: bool = Game.friends >> i & 1
-				var known := i != Pantry.WITCH or Game.witch_sorry
+				var known := Pantry.speaks(i)
 				options.append(["fone:%d" % i, ("Tchau, " if here else "") + (Pantry.FRIENDS[i].name if known else "??? (de mal)"), null, not known])
 		"cozinha":
 			head = "COZINHA"
@@ -764,7 +828,7 @@ func _on_home_choice(id: String, what: String, slot: int) -> void:
 	match id:
 		"fone":
 			var i := int(what)
-			if i == Pantry.WITCH and not Game.witch_sorry:
+			if not Pantry.speaks(i):
 				hud.toast("Ela desligou na sua cara.", 1.6)
 			elif Game.friends >> i & 1 == 0 and h.guests.size() >= Pantry.PARTY:
 				hud.toast("Casa cheia.", 1.4)

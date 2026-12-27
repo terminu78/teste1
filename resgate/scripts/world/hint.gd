@@ -25,6 +25,12 @@ const TEXTS := {
 	21: ["RODA-GIGANTE: a vista é linda\nE dá sede", "RODA-GIGANTE: a vista é linda\nE dá sede"],
 	22: ["GATINHOS: 1, 2 e 3 chamam\nEles trabalham por moedas", "GATINHOS: toque nas cartas\nEles trabalham por moedas"],
 	23: ["GLITTER: a bolsada devolve\nDe costas, ela apanha", "GLITTER: a bolsada devolve\nDe costas, ela apanha"],
+	24: ["SHOPPING: fechou às dez\nAs vitrines não sabem disso", "SHOPPING: fechou às dez\nAs vitrines não sabem disso"],
+	25: ["ESCADA ROLANTE: siga as setas\nOu brigue com elas", "ESCADA ROLANTE: siga as setas\nOu brigue com elas"],
+	26: ["MANEQUIM: só anda pelas suas costas\nEncare, e ele congela", "MANEQUIM: só anda pelas suas costas\nEncare, e ele congela"],
+	27: ["PISO ENCERADO: ela não freia\nPule antes do buraco", "PISO ENCERADO: ela não freia\nPule antes do buraco"],
+	28: ["CARRINHOS: ninguém está dirigindo\nPule, use o dash ou rebata", "CARRINHOS: ninguém está dirigindo\nPule, use o dash ou rebata"],
+	29: ["CHINELO baixo: pule. Alto: espacate\nA bolsada devolve para a dona", "CHINELO baixo: pule. Alto: espacate\nA bolsada devolve para a dona"],
 	6: ["CAFÉ: L ou E recupera vida\nBater enche o copo", "CAFÉ: botão amarelo cura\nBater enche o copo"],
 }
 

@@ -44,13 +44,13 @@ Se não, final ruim. O save já é gravado como fuga nova antes da cena: fechar 
 O recorte e os ossos vêm de `tools/recorta_desmaio.py`.
 
 ## Refrigerantes e finais
-São 5 em cada fase (D, M, N, B e ?), 15 no total. No mapa: `d`, `m`, `q`, `u` e `?`. Ficam guardados entre fugas
+São 5 em cada fase (D, M, N, B e ?), 20 no total. No mapa: `d`, `m`, `q`, `u` e `?`. Ficam guardados entre fugas
 e só se perdem no game over sem acordar (em casa, servem para dar à namorada).
 
 | Final | Como | Imagem |
 |---|---|---|
-| Bom | entrar no portal com os 15, na primeira vez | `art/cenas/final_bom.jpg` |
-| Casa | entrar no portal sem os 15: dá para voltar às fases e buscar | |
+| Bom | entrar no portal com os 20, na primeira vez | `art/cenas/final_bom.jpg` |
+| Casa | entrar no portal sem os 20: dá para voltar às fases e buscar | |
 | Ruim | game over sem acordar | `art/cenas/final_ruim.jpg` |
 
 Os sabores (`FLAVORS` em `scripts/main.gd`: Dengo, Namoro, Beijo, Mistério) só aparecem depois do primeiro
@@ -201,3 +201,11 @@ do namorado, do rastro, do vapor e da cidade ao fundo. Os golpes que não vieram
 física. `tools/build_fisica.cjs` desenha a lasca, a corrente e os gatinhos de abraçar
 (`tools/gatinho.cjs`) e chama esse recorte no fim. `crawl` é o desenho enviado `rastejar.png`,
 cortado em braços, pernas e tronco em `tools/heroina.cjs`.
+
+## Fase 4: shopping de madrugada
+Mapa em `data/fase_04.txt`, tema `shopping`, arte em `tools/build_shopping.cjs` (`so-bonecos` refaz só os personagens).
+Caracteres novos: `J` escada rolante a favor e `R` contra, `_` piso encerado (no ar, logo acima do chão), `f` manequim,
+`K` baia de carrinhos, `B` a sogra. O manequim (`mannequin.gd`) só anda pelas costas dela. A sogra (`mother.gd`) alterna chinelo
+que vai e volta, bronca, bolsada giratória e salto; na metade da vida chove marmita. Chinelo rebatido volta nela e a deixa tonta.
+Vencida, ela passa a atender o telefone de casa (`Pantry.MOTHER`). O final bom pede os 20 refrigerantes.
+F11 ou Alt+Enter liga a tela cheia no PC.

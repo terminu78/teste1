@@ -3,6 +3,7 @@ extends Node2D
 ## Desenha uma faixa da fase uma única vez; o motor guarda os comandos e
 ## descarta a faixa inteira quando ela sai da tela.
 
+const WET := preload("res://art/itens/molhado.png")
 const SPIKE := preload("res://art/itens/espinho.png") # referência fixa: o desenho guarda só o identificador
 
 var _level: Level
@@ -45,14 +46,21 @@ func _draw() -> void:
 						var h := (x * 73 + y * 151) % 11
 						id = 1 if y >= _level.height - 1 else (2 if h == 0 else (3 if h == 5 else 1))
 					draw_texture_rect_region(tiles, r, Rect2(id * 128, 0, 128, 128))
+					if _level.cell(x, y - 1) == "_": # piso encerado: brilho por cima do bloco
+						draw_rect(Rect2(x * T, y * T + 2, T, 16), Color("7fe3f5"))
+						draw_rect(Rect2(x * T, y * T + 2, T, 5), Color("e6fdff"))
+						draw_line(Vector2(x * T + 8, y * T + 12), Vector2(x * T + 34, y * T + 12), Color(1, 1, 1, 0.9), 4.0)
 				"-":
 					draw_texture_rect_region(tiles, r, Rect2(5 * 128, 0, 128, 128))
+				"_":
+					if _level.cell(x - 1, y) != "_":
+						draw_texture_rect(WET, Rect2(x * T - 26, (y + 1) * T - 63, 50, 63), false)
 				"^":
 					draw_texture_rect(SPIKE, r, false)
 	# prolonga os prédios para telas altas (celular em pé)
 	for x in range(_x0, _x1):
 		if _level.cell(x, _level.height - 1) == "#":
-			var deep := Color({"": "392d66", "sonho": "5a4a9c", "parque": "1d4b57", "lixao": "2a2440", "casa": "6a3b52"}[_level.theme])
+			var deep := Color({"": "392d66", "sonho": "5a4a9c", "parque": "1d4b57", "lixao": "2a2440", "casa": "6a3b52", "shopping": "4a1c36"}[_level.theme])
 			draw_rect(Rect2(x * T, _level.height * T, T, 900), deep)
 			var r := Rect2(x * T, (_level.height - 1) * T, T, T) # a última fileira some aos poucos nessa cor
 			var clear := Color(deep, 0.0)

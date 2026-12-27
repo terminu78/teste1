@@ -161,7 +161,7 @@ func _hit(i: int) -> void:
 			(t as Kitten).pet()
 		elif t == level.boyfriend:
 			_wobble(t, dir)
-		elif t is Prop and (t as Prop).kind in ["caixote", "pedra"]:
+		elif t is Prop and (t as Prop).kind in ["caixote", "pedra", "carro"]:
 			(t as Prop).friendly = true
 			(t as Prop).fling(Vector2(dir * 260.0, -260.0))
 		elif t.has_method("take_hit"):
@@ -232,7 +232,7 @@ func _carry(i: int, delta: float) -> void:
 		if at.distance_to(p.global_position) > 130.0:
 			_release(i)
 			return
-		p.linear_velocity = ((at - p.global_position) * 16.0).limit_length(520.0 if p.kind == "pedra" else 1100.0)
+		p.linear_velocity = ((at - p.global_position) * 16.0).limit_length(520.0 if p.kind in Prop.ROLLING else 1100.0)
 	elif t is Guest:
 		t.position.x = clampf(at.x, 1.6 * Level.T, (level.width - 1.6) * Level.T)
 		(t as Guest).hang(at.y + (t as Guest).tall() * 0.6)

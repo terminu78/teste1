@@ -15,9 +15,11 @@ const FRIENDS := [
 	{"name": "Gatinho do garfo", "set": "gato_garfo", "idle": "idle", "walk": "walk", "foot": Vector2(80, 160), "size": 0.62, "food": 2, "says": ["Hora extra é em sachê.", "Miau!"]},
 	{"name": "Gatinho do estilingue", "set": "gato_tampinha", "idle": "idle", "walk": "walk", "foot": Vector2(80, 160), "size": 0.62, "food": 4, "says": ["Sofá aprovado.", "Miau."]},
 	{"name": "Gatinho da panela", "set": "gato_panela", "idle": "idle", "walk": "walk", "foot": Vector2(80, 160), "size": 0.62, "food": 1, "says": ["Protegendo a geladeira.", "Miau?"]},
+	{"name": "Dona Neide", "set": "sogra", "idle": "idle", "walk": "run", "foot": Vector2(240, 462), "size": 0.4, "food": 5, "says": ["Trouxe marmita.", "Quem varreu essa sala?"]},
 ]
 const WITCH := 6
 const DJ := 5
+const MOTHER := 10
 const PARTY := 5 ## convidados ao mesmo tempo
 
 ## [desenho, nome, preço, na parede]. O 0 é vazio.
@@ -28,6 +30,11 @@ const COAT := 7
 const HAT := 13
 const SPOTS := [[7.5, 14, false], [21.0, 14, false], [10.5, 8, false], [20.0, 8, false], [26.5, 8, false], [8.0, 11, true], [21.0, 11, true], [5.2, 5, true], [18.0, 5, true], [24.0, 5, true]] ## [coluna, linha do pé, na parede]
 const WALLS := ["8763b2", "4f8f9c", "c9788a", "6f8f5a"]
+
+
+## Bruxa e sogra só atendem depois das pazes.
+static func speaks(i: int) -> bool:
+	return (i != WITCH or Game.witch_sorry) and (i != MOTHER or Game.mother)
 
 
 ## Prêmios só entram no catálogo depois de ganhos.

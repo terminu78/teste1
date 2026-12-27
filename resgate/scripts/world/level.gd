@@ -15,7 +15,7 @@ signal smash_wanted(who: Fallen)
 
 const T := 64
 const VIEW := Vector2(1280, 720)
-const TILES := {"": preload("res://art/blocos.png"), "sonho": preload("res://art/blocos_sonho.png"), "parque": preload("res://art/blocos_parque.png"), "lixao": preload("res://art/blocos_lixao.png"), "casa": preload("res://art/blocos_casa.png")}
+const TILES := {"": preload("res://art/blocos.png"), "sonho": preload("res://art/blocos_sonho.png"), "parque": preload("res://art/blocos_parque.png"), "lixao": preload("res://art/blocos_lixao.png"), "casa": preload("res://art/blocos_casa.png"), "shopping": preload("res://art/blocos_shopping.png")}
 const SODA := "dmqu?" ## caracteres dos refrigerantes, na ordem de Game.SODAS
 const DREAM_AIR := 0.55 ## gravidade no sonho
 const CHUNK := 16
@@ -42,6 +42,7 @@ var focus: Node2D ## a câmera segue isto em vez dela (o namorado, em casa)
 var beds: Array[Node2D] = []
 var sheep_count := 0
 var camera := Camera2D.new()
+var dust := Dust.new()
 
 var _rows: PackedStringArray = []
 var _lamps: Array[Sprite2D] = []
@@ -75,8 +76,10 @@ func build(text: String) -> void:
 		add_child(chunk)
 	for y in height:
 		for x in width:
-			if cell(x, y) == "R":
+			if cell(x, y) in ["R", "J"]:
 				var ramp := Ramp.new()
+				if theme == "shopping":
+					ramp.flow = 1.0 if cell(x, y) == "J" else -1.0
 				ramp.position = Vector2(x * T, (y + 1) * T)
 				add_child(ramp)
 				ramps.append(ramp)
@@ -109,7 +112,7 @@ func build(text: String) -> void:
 				"E": _mover(foot, Vector2(0, -T * 6))
 				"D": _gate_x = foot.x
 				"B":
-					boss = Boss.new()
+					boss = Mother.new() if theme == "shopping" else Boss.new()
 					boss.encore = theme == "parque"
 					_enemy(boss, foot)
 				"N": _boyfriend(foot)
@@ -142,12 +145,20 @@ func build(text: String) -> void:
 				"~":
 					if cell(x - 1, y) != "~":
 						_place(CloudStep.new(), Vector2((x + 1) * T, y * T))
+				"f": _enemy(Mannequin.new(), foot)
+				"<": _hint(24, foot)
+				"!": _hint(25, foot)
+				"@": _hint(26, foot)
+				"$": _hint(27, foot)
+				"&": _hint(28, foot)
+				"*": _hint(29, foot)
 				"b": _enemy(Cat.new(), foot)
 				"k": spawn("caixote", foot - Vector2(0, 36), Vector2.ZERO)
 				"O": _place(WreckingBall.new(), foot)
 				"K": _place(RockChute.new(), foot)
 				"H": _place(HangingPiano.new(), foot)
 				"1", "2", "3", "4", "5", "6", "7", "8", "9": _hint(int(cell(x, y)), foot)
+	add_child(dust)
 	player = Player.new()
 	player.level = self
 	player.position = start if Game.checkpoint < 0 or Game.checkpoint >= checkpoints.size() else checkpoints[Game.checkpoint]
@@ -310,6 +321,22 @@ func hit_stop(time: float) -> void:
 	_stopping = false
 
 
+## Golpe final de chefe: um instante em câmera lenta.
+func slow_motion(time: float) -> void:
+	if _stopping:
+		return
+	_stopping = true
+	Engine.time_scale = 0.3
+	await get_tree().create_timer(time, true, false, true).timeout
+	Engine.time_scale = 1.0
+	_stopping = false
+
+
+## Piso encerado sob estes pés?
+func waxed(p: Vector2) -> bool:
+	return cell(floori(p.x / T), floori((p.y - 20.0) / T)) == "_"
+
+
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
@@ -470,7 +497,7 @@ func kidnap(b: Boss) -> void:
 	create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(player, "global_position:x", boyfriend.global_position.x - 215.0, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	boyfriend.play("preso")
 	boyfriend.reparent(b)
-	boyfriend.position = Vector2(66, -92) if not b is Witch else Vector2(80, -115) # debaixo do braço
+	boyfriend.position = Vector2(80, -115) if b is Witch else Vector2(56, -80) if b is Mother else Vector2(66, -92) # debaixo do braço
 	boyfriend.rotation = 0.5
 	boyfriend.reset_physics_interpolation()
 
@@ -484,11 +511,14 @@ func thief(b: Boss) -> Boss:
 	return b
 
 
-## Abre a volta para casa e manda o namorado na frente.
-func open_portal(x: float) -> void:
+## Abre a volta para casa e manda o namorado na frente. Com outro texto, abre só a passagem.
+func open_portal(x: float, text := "PARA CASA") -> void:
 	var door := Portal.new()
-	_place(door, Vector2(x, boyfriend.global_position.y))
+	door.text = text
+	_place(door, Vector2(x, player.global_position.y if text != "PARA CASA" else boyfriend.global_position.y))
 	door.entered.connect(portal_entered.emit)
+	if text != "PARA CASA":
+		return
 	var tw := boyfriend.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tw.tween_interval(1.0)
 	tw.tween_property(boyfriend, "global_position:x", x, absf(x - boyfriend.global_position.x) / 230.0)

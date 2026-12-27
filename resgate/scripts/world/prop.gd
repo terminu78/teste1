@@ -9,12 +9,15 @@ const LOOSE_LAYER := 16 ## atravessa a heroína e fere por contato
 const PUSH := 165.0
 const MAX_ROLL := 440.0 ## teto da pedra: sempre dá tempo de reagir
 
+const ROLLING := ["pedra", "carro"]
+
 ## r: raio (0 = caixa) | hurt: velocidade mínima que fere a heroína (0 = nunca)
 ## power: dano nos inimigos | life: segundos até sumir (0 = fica)
 const KINDS := {
 	"caixote": {"r": 0.0, "size": Vector2(72, 72), "mass": 3.0, "bounce": 0.05, "friction": 0.75, "scale": 0.5, "hurt": 0.0, "power": 1, "life": 0.0},
 	"piano": {"r": 0.0, "size": Vector2(148, 118), "mass": 20.0, "bounce": 0.0, "friction": 0.9, "scale": 0.5, "hurt": 150.0, "power": 6, "life": 0.0},
 	"pedra": {"r": 34.0, "mass": 8.0, "bounce": 0.12, "friction": 0.9, "scale": 0.52, "hurt": 70.0, "power": 3, "life": 9.0},
+	"carro": {"r": 34.0, "mass": 7.0, "bounce": 0.1, "friction": 0.9, "scale": 0.62, "hurt": 70.0, "power": 3, "life": 9.0},
 	"bola": {"r": 20.0, "mass": 0.6, "bounce": 0.86, "friction": 0.3, "scale": 0.5, "hurt": 90.0, "power": 2, "life": 4.5},
 	"globo": {"r": 27.0, "mass": 1.0, "bounce": 0.8, "friction": 0.3, "scale": 0.52, "hurt": 90.0, "power": 2, "life": 3.6},
 	"lasca": {"r": 8.0, "mass": 0.3, "bounce": 0.4, "friction": 0.7, "scale": 0.5, "hurt": 0.0, "power": 0, "life": 1.3},
@@ -28,6 +31,7 @@ var _d: Dictionary
 var _age := 0.0
 var _slow := 0.0
 var _fall := 0.0
+var _lean := 0.0
 var _hits := {}
 var _home := Vector2.ZERO
 var _sprite := Sprite2D.new()
@@ -55,7 +59,7 @@ func _ready() -> void:
 	add_child(shape)
 	collision_layer = CRATE_LAYER if kind == "caixote" else LOOSE_LAYER
 	match kind:
-		"caixote", "pedra": collision_mask = 1 | 2 | CRATE_LAYER | LOOSE_LAYER
+		"caixote", "pedra", "carro": collision_mask = 1 | 2 | CRATE_LAYER | LOOSE_LAYER
 		"lasca": collision_mask = 1
 		_: collision_mask = 1 | 2 | CRATE_LAYER
 	if kind == "caixote":
@@ -96,7 +100,7 @@ func take_hit(from: Vector2, power := 1) -> void:
 			_hits.clear()
 		"piano":
 			drop()
-		"pedra":
+		"pedra", "carro":
 			if power > 1: # o golpe dourado quebra a pedra
 				shatter()
 				return
@@ -179,6 +183,11 @@ func _physics_process(delta: float) -> void:
 		_teach()
 	if freeze:
 		return
+	if kind == "carro": # só as rodas giram: o carrinho acompanha a ladeira
+		var tilt := atan(linear_velocity.y / linear_velocity.x) if absf(linear_velocity.x) > 40.0 else 0.0
+		_lean = lerp_angle(_lean, clampf(tilt, -0.6, 0.6), 0.2)
+		_sprite.global_rotation = _lean + sin(_age * 40.0) * 0.03
+		_sprite.flip_h = linear_velocity.x < 0.0
 	_age = 0.0 if held else _age + delta
 	if held:
 		_slow = 0.0
@@ -193,7 +202,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var v := linear_velocity
 	var speed := v.length()
-	if kind == "pedra":
+	if kind in ROLLING:
 		linear_velocity.x = clampf(v.x, -MAX_ROLL, MAX_ROLL)
 		_slow = _slow + delta if speed < 35.0 else 0.0
 	elif kind == "piano" and _fall > 200.0 and v.y < 60.0:
@@ -207,16 +216,16 @@ func _physics_process(delta: float) -> void:
 	if _d.life > 0.0:
 		var left: float = _d.life - _age
 		if left <= 0.0 or _slow > 0.7:
-			if kind == "pedra":
+			if kind in ROLLING:
 				shatter()
 			else:
 				if kind != "lasca":
 					level.effect("poof", global_position)
 				remove()
 			return
-		if kind != "pedra":
+		if kind not in ROLLING:
 			_sprite.modulate.a = clampf(left * 3.0, 0.0, 1.0)
-	if _d.power > 0 and speed > 170.0 and (friendly or kind in ["caixote", "pedra", "piano"]):
+	if _d.power > 0 and speed > 170.0 and (friendly or kind in ["caixote", "pedra", "carro", "piano"]):
 		_hit_enemies(signf(v.x))
 	if is_queued_for_deletion() or _d.hurt <= 0.0 or friendly or speed < _d.hurt:
 		return

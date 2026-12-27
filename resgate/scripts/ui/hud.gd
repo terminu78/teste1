@@ -322,7 +322,10 @@ func boss_name(text: String) -> void:
 
 func boss_bar(ratio: float) -> void:
 	_bar_box.visible = ratio > 0.0
-	_bar.value = ratio
+	if ratio >= 1.0:
+		_bar.value = ratio
+	else: # escorre em vez de saltar
+		create_tween().tween_property(_bar, "value", ratio, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
 ## O coração dourado novo cresce e assenta sobre o vermelho.

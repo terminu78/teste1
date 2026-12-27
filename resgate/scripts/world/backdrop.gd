@@ -6,7 +6,7 @@ const W := 1600.0
 
 var level: Level
 var drift := 0.0
-var theme := "" ## "", sonho, parque ou lixao
+var theme := "" ## "", sonho, parque, lixao ou shopping
 var _sky := TextureRect.new()
 var _far: TextureRect
 var _near: TextureRect

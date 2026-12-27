@@ -903,5 +903,105 @@
    "fps": 11,
    "loop": false
   }
+ },
+ "sogra": {
+  "idle": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 4,
+   "n": 6,
+   "fps": 8,
+   "loop": true
+  },
+  "run": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 4,
+   "n": 6,
+   "fps": 14,
+   "loop": true
+  },
+  "windup": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 2,
+   "n": 2,
+   "fps": 12,
+   "loop": true
+  },
+  "throw": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 4,
+   "n": 4,
+   "fps": 14,
+   "loop": false
+  },
+  "inhale": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 4,
+   "n": 4,
+   "fps": 8,
+   "loop": false
+  },
+  "shout": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 4,
+   "n": 4,
+   "fps": 14,
+   "loop": true
+  },
+  "spin": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 4,
+   "n": 6,
+   "fps": 18,
+   "loop": true
+  },
+  "jump": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 1,
+   "n": 1,
+   "fps": 8,
+   "loop": false
+  },
+  "slam": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 2,
+   "n": 2,
+   "fps": 8,
+   "loop": false
+  },
+  "stun": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 4,
+   "n": 4,
+   "fps": 8,
+   "loop": true
+  },
+  "cry": {
+   "cw": 480,
+   "ch": 480,
+   "cols": 4,
+   "n": 4,
+   "fps": 8,
+   "loop": true
+  }
+ },
+ "manequim": {
+  "pose": {
+   "cw": 240,
+   "ch": 320,
+   "cols": 5,
+   "n": 5,
+   "fps": 1,
+   "loop": false
+  }
  }
 }

@@ -34,6 +34,10 @@ func _ready() -> void:
 		await _playthrough(0)
 	if part in ["", "robo2"]:
 		await _playthrough(1)
+	if part in ["", "robo4"]:
+		await _playthrough(3)
+	if part in ["", "sogra"]:
+		await _mall()
 	if part in ["", "robo3"]:
 		await _survive()
 	if part in ["", "ondas"]:
@@ -54,7 +58,7 @@ func _save_tests() -> void:
 	check(Game.decode(good.replace("deaths\\\":3", "deaths\\\":0")).is_empty(), "save editado é recusado")
 	for bad in ["", "{", "[]", "null", "{\"version\":1}", good.left(40), "{\"version\":1,\"body\":7,\"sha256\":\"x\"}"]:
 		check(Game.decode(bad).is_empty(), "save inválido recusado: " + bad.left(22))
-	var odd := "{\"music\":true,\"sfx\":true,\"checkpoint\":9e9,\"deaths\":-5,\"time\":-1,\"best\":1e300,\"phase\":0,\"cans\":0}"
+	var odd := "{\"music\":true,\"sfx\":true,\"checkpoint\":9e9,\"deaths\":-5,\"time\":-1,\"best\":1e300,\"phase\":0,\"cans\":0,\"phases\":4}"
 	var d := Game.decode(JSON.stringify({"version": 1, "body": odd, "sha256": odd.sha256_text()}))
 	check(d.checkpoint == 99 and d.deaths == 0 and d.time == 0.0 and d.best == 359999.0, "valores fora do limite são contidos")
 	Game.save()
@@ -873,6 +877,10 @@ func _playthrough(phase: int) -> void:
 		check(Game.phase == 1 and Game.checkpoint == -1 and _main.level != null and _main.level.theme == "parque", "fim da fase 1 abre a fase 2")
 		check(Game.decode(Game._read(Game.SAVE_PATH)).get("phase") == 1, "a fase 2 fica no save")
 		return
+	if phase == 3:
+		check(_main.level != null and _main.level.home != null and Game.mother, "fim da fase 4 leva para casa, de bem com a sogra")
+		check(Game.best_time > 0.0 and Game.phase == 0 and not Game.finished, "sem os vinte, chega em casa sem final bom")
+		return
 	check(Game.phase == 2 and _main.level != null and _main.level.arena != null, "a bruxa leva o namorado e abre a fase 3")
 
 
@@ -1003,7 +1011,7 @@ func _endings() -> void:
 		else:
 			await _leap_for(p, 0)
 		check(Game.has_soda(spot[0]), "fase 3, %s: alcançável" % Game.SODAS[spot[0]])
-	check(Game.soda_count() == 15 and Game.missing_sodas().is_empty(), "quinze no total")
+	check(Game.soda_count() == 15 and Game.missing_sodas().size() == 1, "quinze até a fase 3")
 	lv.arena._enter_witch()
 	await _skip_talk()
 	lv.boss.begin()
@@ -1012,11 +1020,47 @@ func _endings() -> void:
 	check(lv.arena.freed and absf(lv.boyfriend.position.y - 14 * 64) < 2.0, "a gaiola desce e abre")
 	p.global_position = lv.boyfriend.position - Vector2(80, 0)
 	await frames(10)
+	check(await _to_portal(), "a sogra leva o namorado e deixa um portal")
+	check(not Game.home and Game.phase == 2, "ainda não é o fim")
+	await _walk_portal()
+	await frames(80)
 	await _skip_talk()
+	check(Game.phase == 3 and _main.level.theme == "shopping", "o portal leva ao shopping")
+	lv = _main.level
+	p = lv.player
+	p.god = true
+	_clear_foes(lv)
+	for spot: Array in [[0, 38.3, 11], [4, 205.4, 9], [2, 170.6, 8]]:
+		p.global_position = Vector2(spot[1] * 64, spot[2] * 64 - 2)
+		p.velocity = Vector2.ZERO
+		await _leap_for(p, spot[0])
+		check(Game.has_soda(spot[0]), "fase 4, %s: um pulo alcança" % Game.SODAS[spot[0]])
+	p.global_position = Vector2(127.5 * 64, 14 * 64)
+	p.velocity = Vector2.ZERO
+	Input.action_press("down")
+	_axis(1)
+	await frames(60)
+	_axis(0)
+	Input.action_release("down")
+	check(Game.has_soda(1), "fase 4, M: no corredor de serviço")
+	var ride: Gondola
+	for c in lv.get_children():
+		if c is Gondola:
+			ride = c
+	for i in 60 * 14:
+		await frames(1)
+		if absf(ride.position.x - 186.4 * 64) < 4.0:
+			break
+	p.global_position = ride.position
+	p.velocity = Vector2.ZERO
+	await _leap_for(p, 3)
+	check(Game.has_soda(3), "fase 4, B: um pulo do andaime alcança")
+	check(Game.soda_count() == 20 and Game.missing_sodas().is_empty(), "vinte no total")
+	await _end_mall()
 	await _walk_portal()
 	await frames(200)
-	check(_main._mode == "end" and _main._scene is Cutscene and _main.hud._menu.get_child_count() > 0, "os quinze levam ao final bom")
-	check(Game.sodas == 32767 and Game.home and Game.phase == 0 and Game.best_time > 0.0 and Game.finished, "final bom guarda os refris para dar em casa")
+	check(_main._mode == "end" and _main._scene is Cutscene and _main.hud._menu.get_child_count() > 0, "os vinte levam ao final bom")
+	check(Game.sodas == (1 << 20) - 1 and Game.home and Game.phase == 0 and Game.best_time > 0.0 and Game.finished, "final bom guarda os refris para dar em casa")
 	# desmaio
 	Game.new_run()
 	Game.phase = 1
@@ -1291,7 +1335,220 @@ func _survive() -> void:
 	_axis(0)
 	print("      robô 3: %d s, golpes sofridos=%d, gatinhos=%d, ondas=%s" % [t / 60, hits[0], called, " ".join(log)])
 	check(beaten, "bruxa derrotada")
-	check(_main.level.home != null and Game.best_time > 0.0 and Game.phase == 0 and not Game.finished, "sem os quinze, o portal leva para casa sem final bom")
+	check(Game.phase == 3 and _main.level.theme == "shopping" and not Game.home, "o portal da bruxa leva à fase 4")
+
+
+## Passa as falas e a cena do sequestro até o portal abrir.
+func _to_portal() -> bool:
+	for i in 900:
+		await frames(1)
+		if _main.hud.talking:
+			_main.hud.advanced.emit()
+		for c in _main.level.get_children():
+			if c is Portal:
+				await frames(4)
+				return true
+	return false
+
+
+## Da fase 4 direto ao resgate.
+func _end_mall() -> void:
+	var lv: Level = _main.level
+	var p := lv.player
+	p.god = true
+	p.locked = false
+	p.global_position = Vector2(271 * 64, 14 * 64)
+	await frames(8)
+	await _skip_talk()
+	await frames(4)
+	lv.boss.die()
+	await frames(60)
+	p.global_position = lv.boyfriend.position - Vector2(90, 0)
+	await _to_portal()
+
+
+## Peças do shopping e golpes da sogra.
+func _mall() -> void:
+	Game.sodas = 0
+	Game.new_run()
+	Game.phase = 3
+	_main.start_level()
+	var lv: Level = _main.level
+	var p := lv.player
+	check(lv._sodas.size() == 5 and lv.boss is Mother and lv.checkpoints.size() == 5, "shopping: 5 refris, 5 postes e a sogra")
+	_clear_foes(lv)
+	# manequim
+	var m := Mannequin.new()
+	lv._enemy(m, Vector2(60, 14) * 64)
+	p.global_position = Vector2(55, 14) * 64
+	p.facing = 1.0
+	await frames(90)
+	check(absf(m.position.x - 60 * 64) < 1.0 and m.harmless(), "manequim encarado fica parado")
+	p.facing = -1.0
+	await frames(70)
+	check(m.position.x < 58.5 * 64, "de costas, ele vem")
+	p.facing = 1.0
+	await frames(2)
+	var at := m.position.x
+	await frames(60)
+	check(absf(m.position.x - at) < 1.0, "virou, congelou")
+	p.facing = -1.0
+	var hp := p.hp
+	await frames(120)
+	check(p.hp < hp, "e pega quem não olha")
+	m.die()
+	# escadas rolantes
+	await _rest_at(p, Vector2(31.5 * 64, 14 * 64 - 170))
+	var x0 := p.global_position.x
+	await frames(40)
+	check(p.global_position.x > x0 + 40.0, "escada a favor leva para cima (%d px)" % (p.global_position.x - x0))
+	await _rest_at(p, Vector2(145.5 * 64, 14 * 64 - 190))
+	x0 = p.global_position.x
+	await frames(40)
+	check(p.global_position.x < x0 - 40.0, "escada contra leva para baixo (%d px)" % (p.global_position.x - x0))
+	x0 = p.global_position.x
+	_axis(1)
+	await frames(40)
+	_axis(0)
+	check(p.global_position.x > x0 + 40.0, "correndo, ela vence a escada")
+	# cera
+	var slid: Array[float] = []
+	for x: float in [52.0, 86.0]:
+		await _rest_at(p, Vector2(x * 64, 14 * 64 - 2))
+		p.velocity.x = 335.0
+		x0 = p.global_position.x
+		await frames(50)
+		slid.append(p.global_position.x - x0)
+	check(slid[1] > slid[0] * 4.0 and slid[1] < 5.0 * 64, "na cera ela escorrega (%d contra %d px)" % [slid[1], slid[0]])
+	# carrinho
+	p._inv = 0.0
+	p.hp = 5
+	await _rest_at(p, Vector2(150.5 * 64, 11 * 64 - 2))
+	var cart: Prop
+	for i in 60 * 5:
+		await frames(1)
+		for o in lv.props:
+			if o.kind == "carro":
+				cart = o
+		if cart != null:
+			break
+	check(cart != null, "a baia solta carrinho")
+	for i in 60 * 7:
+		await frames(1)
+		if p.hp < 5:
+			break
+	check(p.hp == 4 and p.rag.active, "o carrinho desce as escadas e atropela")
+	await frames(60)
+	cart = lv.spawn("carro", p.global_position + Vector2(200, -40), Vector2(-300, 0))
+	cart.take_hit(Vector2.RIGHT)
+	check(cart.linear_velocity.x > 300.0 and cart.friendly, "a bolsada devolve o carrinho")
+	cart.remove()
+	# sogra
+	p.hp = 5
+	p.wake()
+	p.global_position = Vector2(271 * 64, 14 * 64)
+	await frames(8)
+	await _skip_talk()
+	await frames(4)
+	var b := lv.boss as Mother
+	check(lv._fight and b._s != "wait", "a luta com a sogra começa")
+	p.god = false
+	for high: bool in [false, true]:
+		for dodge: bool in [false, true]:
+			b._calm(99.0)
+			b.position.x = 283.0 * 64
+			p.hp = 5
+			p._inv = 0.0
+			await _rest_at(p, Vector2(277 * 64, 14 * 64 - 2))
+			b.face(-1)
+			b.slippers = 1
+			lv.shoot(b.position + Vector2(-60, -100.0 if high else -34.0), Vector2(-Projectile.SLIPPER, 0), "chinelo")
+			if dodge and high:
+				Input.action_press("down")
+			for i in 200:
+				await frames(1)
+				if dodge and not high: # pula na ida e na volta
+					for q in lv._pool:
+						if q.active and absf(q.global_position.x - p.global_position.x) < 150.0 and p.is_on_floor() and (p.global_position.x - q.global_position.x) * q.vel.x > 0.0:
+							Input.action_press("jump")
+						elif p.velocity.y > 0.0:
+							Input.action_release("jump")
+				if b.slippers == 0:
+					break
+			Input.action_release("down")
+			Input.action_release("jump")
+			check((p.hp == 5) == dodge, "chinelo %s: %s" % ["alto" if high else "baixo", "dá para desviar" if dodge else "acerta quem fica parada"])
+			check(b.slippers == 0, "e volta para a mão")
+	b._calm(99.0)
+	hp = b.hp
+	b.slippers = 1
+	lv.shoot(b.position + Vector2(-200, -40), Vector2(-300, 0), "chinelo")
+	for q in lv._pool:
+		if q.active and q.kind == "chinelo":
+			q.take_hit(Vector2.RIGHT)
+			break
+	await frames(60)
+	check(b.hp == hp - 3 and b._s == "dizzy" and b.slippers == 0, "chinelo devolvido dói e deixa tonta")
+	for low: bool in [false, true]:
+		b.position.x = 283.0 * 64
+		p.hp = 5
+		p._inv = 0.0
+		await _rest_at(p, Vector2(278 * 64, 14 * 64 - 2))
+		b.face(-1)
+		if low:
+			Input.action_press("down")
+			await frames(10)
+		b.sprite.play("inhale")
+		b._to("inhale", 0.05)
+		await frames(100)
+		Input.action_release("down")
+		check((p.hp == 5) == low, "bronca %s" % ("passa por cima do espacate" if low else "acerta quem está em pé"))
+	b.position.x = 283.0 * 64
+	await _rest_at(p, Vector2(272 * 64, 14 * 64 - 2))
+	p.god = true
+	b.face(-1)
+	b._to("swing", 0.05)
+	await frames(60 * 2 + 20)
+	check(b._s == "dizzy" and b.harmless(), "a bolsada giratória termina em tontura")
+	b.hp = 10
+	b._rain = 0.0
+	b._to("idle", 0.0)
+	var pots := 0
+	for i in 110:
+		await frames(1)
+		pots = maxi(pots, lv._pool.filter(func(q: Projectile) -> bool: return q.active and q.kind == "marmita").size())
+	check(pots >= 2, "com raiva, chove marmita (%d no ar)" % pots)
+	for i in 60 * 40: # luta solta: nada trava, ninguém sai da arena
+		await frames(1)
+		if b.position.x < b.left or b.position.x > b.right or b.position.y > b._floor + 1.0:
+			check(false, "a sogra saiu da arena")
+			break
+	check(b.alive and b.slippers <= 2, "quarenta segundos de luta sem travar")
+	b.take_hit(Vector2.RIGHT, 50)
+	await frames(30)
+	check(not b.alive and b.sprite.animation == "cry" and not lv._fight, "derrotada, ela senta e chora")
+	check(Engine.time_scale == 1.0 or lv._stopping, "a câmera lenta do golpe final acaba")
+	# save
+	var was := Game.friends
+	Game.friends = 1 << Pantry.MOTHER
+	Game.mother = false
+	check(Game.decode(Game.encode()).friends == 0, "sogra sem as pazes não entra na festa pelo save")
+	Game.mother = true
+	check(Game.decode(Game.encode()).friends == 1 << Pantry.MOTHER and Game.decode(Game.encode()).mother, "com as pazes, sim")
+	Game.friends = was
+	Game.mother = false
+	Game.new_run()
+
+
+func _rest_at(p: Player, at: Vector2) -> void:
+	_axis(0)
+	if p.rag.active:
+		p._stand_up()
+	p._hurt = 0.0
+	p.global_position = at
+	p.velocity = Vector2.ZERO
+	p.reset_physics_interpolation()
+	await frames(14)
 
 
 func _walk_portal() -> void:
@@ -1384,9 +1641,12 @@ func _house() -> void:
 	check(_main._mode == "play" and lv.visible and not is_instance_valid(down), "a luta volta e ela foi embora")
 	p.global_position = lv.boyfriend.position - Vector2(80, 0)
 	await frames(10)
-	await _skip_talk()
-	check(not p.locked, "dá para andar até o portal")
+	check(await _to_portal() and not p.locked, "dá para andar até o portal")
 	var purse := Game.purse
+	await _walk_portal()
+	await frames(80)
+	await _skip_talk()
+	await _end_mall()
 	await _walk_portal()
 	await frames(80)
 	await _skip_talk()
@@ -1403,6 +1663,11 @@ func _house() -> void:
 	_main._on_choice("fone:%d" % Pantry.WITCH)
 	await frames(5)
 	check(h.guests.size() == 1 and _main._mode == "play" and not p.locked, "a bruxa vem visitar")
+	Game.mother = false
+	_main._mode = "menu"
+	_main._on_choice("fone:%d" % Pantry.MOTHER)
+	check(h.guests.size() == 1, "sem as pazes, a sogra não atende")
+	Game.mother = true
 	for i in 7:
 		if i != Pantry.WITCH:
 			_main._mode = "menu"
