@@ -1533,7 +1533,7 @@ class Hist{
  undo(){const e=this.u.pop();if(!e)return;e.undo();this.r.push(e);this.onchange&&this.onchange()}
  redo(){const e=this.r.pop();if(!e)return;e.redo();this.u.push(e);this.onchange&&this.onchange()}
 }
-const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,objs:null,objSel:0,objSolo:false,objLock:true,objColor:true,mjoin:6,mmin:30,scn:null,scnF:null,layer:'fg',mot:null,view:'all',mtol:24,mexp:1,still:.004,showScn:true,showFg:true,nb:4,pixel:false,ncols:16,dither:0,expCols:0,grid:false,cell:8,gsnap:true,gline:true,all:false,tol:32,contig:true,wand:'erase',
+const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,objSplit:true,objs:null,objSel:0,objSolo:false,objLock:true,objColor:true,mjoin:6,mmin:30,scn:null,scnF:null,layer:'fg',mot:null,view:'all',mtol:24,mexp:1,still:.004,showScn:true,showFg:true,nb:4,pixel:false,ncols:16,dither:0,expCols:0,grid:false,cell:8,gsnap:true,gline:true,all:false,tol:32,contig:true,wand:'erase',
  onion:false,onionN:1,diff:false,playing:false,speed:1,sel:null,clip:null,drag:null,hover:null,hist:new Hist(),bg:'#ffffff',name:'quadros',
  bones:[],bseq:0,boneSel:null,boneMode:'create',showBones:true,refFrame:null};
 const gcv=$('gcv'),gov=$('gov'),gctx=gcv.getContext('2d');
@@ -2195,9 +2195,26 @@ async function gTrack(){
   tracks.forEach((t,ti)=>{if(i-t.last>8)return;list.forEach((c,ci)=>{const d=Math.hypot(c.cx-t.cx,c.cy-t.cy),thr=(Math.hypot(c.w,c.h)+Math.hypot(t.w,t.h))*.6+6;if(d<=thr)pairs.push([d,ti,ci])})});
   pairs.sort((a,b)=>a[0]-b[0]);const usedT=new Set(),usedC=new Map();
   for(const[,ti,ci]of pairs){if(usedT.has(ti)||usedC.has(ci))continue;usedT.add(ti);usedC.set(ci,tracks[ti].id)}
-  list.forEach((c,ci)=>{if(!usedC.has(ci)){if(tracks.length<MAX){const t={id:++nid,cx:c.cx,cy:c.cy,w:c.w,h:c.h,last:i,area:0,frames:0};tracks.push(t);usedC.set(ci,t.id)}}});
-  const map=new Map();list.forEach((c,ci)=>{const tid=usedC.get(ci);if(tid){map.set(c.id,tid);const t=tracks.find(q=>q.id===tid);t.cx=c.cx;t.cy=c.cy;t.w=c.w;t.h=c.h;t.last=i;t.area+=c.area;t.frames++}});
-  const lab=new Uint8Array(W*H);for(let p=0;p<lab.length;p++)if(m[p]){const t=map.get(comp[p]);if(t)lab[p]=t}
+  // componentes disputados por mais de um objeto (tocaram/cruzaram): dividir por cor
+  const shared=new Map();
+  if(g.objSplit)for(const[,ti,ci]of pairs){if(usedT.has(ti)||!usedC.has(ci)||!tracks[ti].col)continue;
+   const owner=tracks.find(q=>q.id===usedC.get(ci));if(!owner.col)continue;
+   const grp=shared.get(list[ci].id)||[owner.id];if(!grp.includes(tracks[ti].id))grp.push(tracks[ti].id);shared.set(list[ci].id,grp);usedT.add(ti)}
+  list.forEach((c,ci)=>{if(!usedC.has(ci)){if(tracks.length<MAX){const t={id:++nid,cx:c.cx,cy:c.cy,w:c.w,h:c.h,last:i,area:0,frames:0,col:null};tracks.push(t);usedC.set(ci,t.id)}}});
+  const map=new Map();list.forEach((c,ci)=>{const tid=usedC.get(ci);if(tid)map.set(c.id,tid)});
+  const lab=new Uint8Array(W*H),dd=g.frames[i].ctx.getImageData(0,0,W,H).data,acc=new Map();
+  const tcol=id=>tracks.find(q=>q.id===id).col;
+  for(let p=0;p<lab.length;p++){
+   if(!m[p])continue;let tid=map.get(comp[p]);if(!tid)continue;
+   const grp=shared.get(comp[p]);
+   if(grp){let bd=1e9;for(const id of grp){const c=tcol(id),q=p*4,dr=dd[q]-c[0],dg=dd[q+1]-c[1],db=dd[q+2]-c[2],dist=dr*dr+dg*dg+db*db;if(dist<bd){bd=dist;tid=id}}}
+   lab[p]=tid;
+   let a=acc.get(tid);if(!a)acc.set(tid,a={n:0,sx:0,sy:0,x0:1e9,y0:1e9,x1:-1,y1:-1,r:0,g:0,b:0,k:0});
+   const x=p%W,y=(p/W)|0;a.n++;a.sx+=x;a.sy+=y;if(x<a.x0)a.x0=x;if(x>a.x1)a.x1=x;if(y<a.y0)a.y0=y;if(y>a.y1)a.y1=y;
+   if(!grp&&(p&3)===0){a.r+=dd[p*4];a.g+=dd[p*4+1];a.b+=dd[p*4+2];a.k++}
+  }
+  for(const[tid,a]of acc){const t=tracks.find(q=>q.id===tid);t.cx=a.sx/a.n;t.cy=a.sy/a.n;t.w=a.x1-a.x0+1;t.h=a.y1-a.y0+1;t.last=i;t.area+=a.n;t.frames++;
+   if(a.k>3){const c=[a.r/a.k,a.g/a.k,a.b/a.k];t.col=t.col?t.col.map((v,j)=>v*.7+c[j]*.3):c}}
   g.frames[i].lab=lab;per.push(lab);
   if(i%6===0){st.textContent='Rastreando objetos… '+Math.round((i+1)/n*100)+'%';await sleep(0)}
  }
@@ -2324,6 +2341,7 @@ function gMotionBox(box){
   if(g.mot.cycle)box.append(h('div',{className:'row'},btn('Cortar ao ciclo ('+g.mot.cycle+' q.)',gCutCycle)));
   box.append(h('p',{className:'muted',textContent:'Vários objetos: separa cada coisa que se move (por proximidade) e a segue pelos quadros.'}));
   gsld(box,'Juntar partes a (px)',g,'mjoin',0,30,1);gsld(box,'Área mínima (px)',g,'mmin',1,2000,1);
+  gchk(box,'Separar por cor quando se cruzam',g,'objSplit');
   box.append(h('div',{className:'row'},btn('👥 Rastrear objetos',gTrack)));
   if(g.objs){
    box.append(h('p',{className:'muted',textContent:g.objs.length?g.objs.map(o=>`${o.name} (${o.frames} q.)`).join(' · '):'Nenhum objeto encontrado.'}));

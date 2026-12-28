@@ -69,4 +69,4 @@ Seção **Movimento e cenário**: **Analisar movimento** compara todos os quadro
 - **Objeto ativo:** *Isolar* mostra só ele; *Travar edição* restringe pincel, borracha, varinha etc. aos pixels dele.
 - **🦴 Ossos do objeto ativo / de todos:** uma cadeia de ossos por objeto, com a pose de cada quadro.
 - **Enviar objetos → Animador:** cenário de fundo, uma sequência de camadas recortadas para cada objeto (aparecendo só nos quadros em que ele existe) e os ossos de cada objeto animados.
-Limitação: objetos que se tocam ou se cruzam podem ser fundidos num só por alguns quadros.
+**Separar por cor quando se cruzam** (ligado por padrão): cada objeto guarda sua cor média; quando duas formas se tocam/cruzam e viram um bloco só, cada pixel vai para o objeto de cor mais parecida, mantendo as identidades. Limitações: precisa que os objetos tenham cores diferentes e que tenham aparecido separados antes de se tocar; objetos que já começam juntos continuam fundidos.
