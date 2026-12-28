@@ -2353,6 +2353,7 @@ func cut_body(id: String, by_base: bool) -> void:
 	var img := _body_image(id)
 	var world := _body_world(id)
 	var b: BaseShape = null
+	var joined := []
 	if img != null and absf(world.determinant()) > 0.000001:
 		if by_base:
 			b = BaseShape.from_dict(project.base.to_dict())
@@ -2360,14 +2361,14 @@ func cut_body(id: String, by_base: bool) -> void:
 		else:
 			b = BaseOps.from_image(img)
 			if b != null:
-				LimbFinder.improve(b)
+				joined = LimbFinder.improve(b)
 	if b == null:
 		_base_message("Não encontrei uma silhueta nessa imagem")
 		return
 	img.convert(Image.FORMAT_RGBA8)
 	var p: Piece = project.pieces[id]
 	history.begin(project, "Dividir em partes")
-	var res := AutoRig.cut_out(project, project_dir, b, img, world, p.layer_id)
+	var res := AutoRig.cut_out(project, project_dir, b, img, world, p.layer_id, joined)
 	if res.has("error"):
 		_rollback()
 		_base_message(res["error"])

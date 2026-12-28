@@ -16,6 +16,7 @@ func check(cond: bool, msg: String) -> void:
 
 func _init() -> void:
 	await test_auto()
+	await test_stuck()
 	test_models()
 	await test_video()
 	print("MIDIA RESULTADO: ", "OK" if fails == 0 else "%d falhas" % fails)
@@ -113,6 +114,37 @@ func test_auto() -> void:
 	var bad := (back.pieces[root.id] as Piece).to_dict()
 	bad["origin"] = {"x": 1}
 	check(Piece.from_dict(bad).origin == "", "origem inválida é ignorada")
+
+
+## Mãos na frente do corpo e pernas fora da imagem: essas partes não são cortadas.
+func test_stuck() -> void:
+	ProjectFile._wipe(DIR)
+	var size := Vector2i(200, 170)
+	var p := AnimProject.create_default()
+	var files: Array[String] = []
+	var starts := PackedFloat32Array()
+	for i in 6:
+		var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+		var x: int = 100 + [0, 2, 4, 5, 3, 1][i]
+		for y in size.y:
+			for xx in size.x:
+				var v := Vector2(xx + 0.5, y + 0.5)
+				if v.distance_to(Vector2(x, 34)) < 24.0:
+					img.set_pixel(xx, y, Color.SADDLE_BROWN)
+				elif v.y > 56 and v.y < 112 and absf(v.x - x) < 26.0:
+					img.set_pixel(xx, y, Color.GOLD if absf(v.x - x) < 5.0 else Color.FIREBRICK)
+				elif v.y >= 112 and absf(v.x - x) < 36.0:
+					img.set_pixel(xx, y, Color.ROYAL_BLUE)
+		files.append("images/%s.png" % p.new_id("q"))
+		ProjectIO.save_image(DIR, files[-1], img)
+		starts.append(i / 12.0)
+	check(AutoAnimate._legs_cut(DIR, files), "pernas saem da imagem")
+	var src := GifImport.add(p, p.clips[0], {"frames": files, "starts": starts, "time": 0.5, "size": size, "fps": 12}, "busto", p.layers[0].id, 0)
+	var res := await AutoAnimate.run(p, DIR, p.clips[0], src.id, yes)
+	check(not res.has("error"), "prepara o busto: %s" % res)
+	for slot in ["be", "ae", "bd", "ad", "pe", "pd"]:
+		check(_arm(p, slot) == null, "não corta " + slot)
+	check(_arm(p, "tronco") != null and _arm(p, "cabeca") != null, "tronco e cabeça separados")
 
 
 func test_models() -> void:

@@ -6,10 +6,12 @@ extends RefCounted
 const TALL := 90
 
 
-static func improve(b: BaseShape) -> void:
+## Retorna os braços que não aparecem soltos do corpo (["be", "ae"], por exemplo).
+static func improve(b: BaseShape) -> Array:
+	var stuck := []
 	var r := b.rect()
 	if r.size.x < 2.0 or r.size.y < 2.0:
-		return
+		return stuck
 	var cell := r.size.y / TALL
 	var h := TALL + 2
 	var w := clampi(ceili(r.size.x / cell) + 2, 4, TALL * 4)
@@ -34,7 +36,7 @@ static func improve(b: BaseShape) -> void:
 	var hips: Vector2 = (j["hip_e"] + j["hip_d"]) * 0.5
 	var even: bool = absf(j["sh_e"].x + j["sh_d"].x - 2.0 * j["head"].x) < tall * 0.12
 	if even and j["head"].x - j["hand_e"].x > tall * 0.28 and j["hand_d"].x - j["head"].x > tall * 0.28:
-		return # braços abertos em T: as juntas da base já são as melhores
+		return stuck # braços abertos em T: as juntas da base já são as melhores
 	# em outra pose os ombros saem das proporções do corpo, não da largura da figura
 	var half := tall * (0.03 if ViewGuess.is_side(b.view) else 0.085)
 	var chest := Vector2(lerpf(j["head"].x, hips.x, 0.4), r.position.y + tall * 0.26)
@@ -43,7 +45,7 @@ static func improve(b: BaseShape) -> void:
 		j["el_" + side] = (j["sh_" + side] + j["hand_" + side]) * 0.5
 	var from: int = spot.call(chest)
 	if from < 0:
-		return
+		return stuck
 	var back := PackedInt32Array()
 	var dist := _walk(on, w, from, back)
 	var tips := [] # [distância, ponto]: pontas da figura, da mais longe para a mais perto
@@ -82,17 +84,20 @@ static func improve(b: BaseShape) -> void:
 				top = v
 				best = i
 		if best < 0:
+			stuck.append_array(["b" + side, "a" + side])
 			continue
 		var path := _path(back, best, from)
 		# o ombro é onde o caminho sai do corpo; o cotovelo, a metade do resto
 		var hand: Vector2 = at.call(path[mini(3, path.size() - 1)])
 		if hand.distance_to(sh) < r.size.y * 0.1:
+			stuck.append_array(["b" + side, "a" + side])
 			continue
 		var n := 0
 		while n < path.size() - 1 and (at.call(path[n]) as Vector2).distance_to(hand) < sh.distance_to(hand) * 0.52:
 			n += 1
 		j["hand_" + side] = hand
 		j["el_" + side] = _middle(on, w, path[n], path, n, at)
+	return stuck
 
 
 static func _walk(on: PackedByteArray, w: int, from: int, back: PackedInt32Array) -> PackedFloat32Array:

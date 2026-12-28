@@ -6,7 +6,7 @@ extends RefCounted
 ## começando da pose do quadro vizinho.
 
 const TALL := 88.0        # altura da personagem no tamanho de trabalho
-const POINTS := 70        # pontos de amostra por parte
+const POINTS := 70        # pontos de amostra por parte (até 4x nas grandes)
 const LOST := 0.62        # custo de um membro que não está onde deveria
 const CELL := 5            # quadrículas para saber que área da figura já tem peça
 const HOLE := 0.05         # sobra de figura sem peça que faz procurar de novo
@@ -107,15 +107,22 @@ func _sample(p: Piece, xf: Transform2D) -> void:
 		for i in size.x * size.y:
 			if d[i * 4 + 3] > 160:
 				all.append(i)
-		var step := maxf(1.0, all.size() / float(POINTS))
-		var at := step * 0.5
+		var step := maxf(1.0, all.size() / clampf(all.size() / 9.0, POINTS, POINTS * 4.0)) # peça grande: mais pontos, sem buracos entre eles
 		var to := xf * Transform2D(0.0, p.size / Vector2(size), 0.0, Vector2.ZERO)
-		while at < all.size():
-			var i := all[int(at)]
-			pts.append(to * Vector2(i % size.x + 0.5, i / size.x + 0.5))
-			for o in 3:
-				col.append(d[i * 4 + o])
-			at += step * (0.97 + 0.06 * fmod(at * 0.618, 1.0)) # sem listras na amostra
+		var gap := sqrt(step) # grade regular: cobre a peça por igual, sem listras
+		var y := gap * 0.5
+		var odd := 0.0
+		while y < size.y:
+			var x := gap * (0.25 + odd * 0.5)
+			while x < size.x:
+				var i := int(y) * size.x + int(x)
+				if d[i * 4 + 3] > 160:
+					pts.append(to * Vector2(int(x) + 0.5, int(y) + 0.5))
+					for o in 3:
+						col.append(d[i * 4 + o])
+				x += gap
+			y += gap
+			odd = 1.0 - odd
 	_pts.append(pts)
 	_col.append(col)
 	var e := PackedByteArray()

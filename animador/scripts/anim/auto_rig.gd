@@ -300,13 +300,23 @@ static func make(project: AnimProject, dir_name: String, b: BaseShape, layer_id:
 
 ## Corta uma imagem nas juntas: cada parte vira uma peça com o desenho dela, já ligada.
 ## `b` está nas coordenadas da imagem; `world` leva da imagem para a folha.
-static func cut_out(project: AnimProject, dir_name: String, b: BaseShape, img: Image, world: Transform2D, layer_id: String) -> Dictionary:
+static func cut_out(project: AnimProject, dir_name: String, b: BaseShape, img: Image, world: Transform2D, layer_id: String, joined: Array = []) -> Dictionary:
 	if project.pieces.size() + BaseShape.SLOTS.size() > Limits.MAX_PIECES:
 		return {"error": "Limite de peças atingido"}
 	var f := measure(b)
 	var keys := BaseShape.SLOTS.keys()
+	if not joined.is_empty(): # partes que não dá para soltar ficam com quem as segura
+		var to := range(keys.size())
+		for i in keys.size():
+			while joined.has(keys[to[i]]):
+				to[i] = keys.find(BaseShape.SLOTS[keys[to[i]]][1])
+		for i in f.owner_of.size():
+			if f.owner_of[i] >= 0:
+				f.owner_of[i] = to[f.owner_of[i]]
 	var made := {}
 	for k in keys:
+		if joined.has(k):
+			continue
 		var tex := _part(b, f, keys, k, 1.0, img)
 		if tex.is_empty() or not (tex["image"] as Image).get_used_rect().has_area():
 			continue

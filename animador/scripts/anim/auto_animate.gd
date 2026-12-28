@@ -4,6 +4,8 @@ extends RefCounted
 ## com chaves: escolhe o quadro mais aberto, corta nas juntas e segue as partes.
 
 const TRIES := 5
+const SAME := 0.006     # semelhança que vale perder para não rasgar o desenho
+const SAME_CUT := 0.03 # o mesmo, para pernas que saem da imagem
 const TRIAL_FRAMES := 24 # quadros vistos em cada ensaio
 
 ## A peça original fica escondida, para conferir ou voltar a ela.
@@ -32,12 +34,55 @@ static func run(project: AnimProject, dir: String, clip: AnimClip, source: Strin
 			if res.get("quality", -1.0) > top:
 				top = res["quality"]
 				best = tries[t]
-		var rest := func(v: float) -> bool: return await step.call((tries.size() + 2.0 * v) / (tries.size() + 2))
-		return await _once(project, dir, clip, source, rest, null, best)
+		# braço na frente do corpo ou perna cortada pela borda: se juntar não piora, junta
+		var arms := _stuck(dir, src.frames[best])
+		var joined := []
+		var cut := _legs_cut(dir, src.frames)
+		var plans := [arms]
+		if cut: # sem joelho nem pé à vista, a perna não tem onde dobrar
+			plans = [arms, arms + ["pe", "pd"], arms + ["pe", "pd", "ce", "cd"]]
+		var high := top
+		for n in plans.size():
+			var more: Array = plans[n]
+			if more.is_empty():
+				continue
+			var copy: AnimProject = AnimProject.from_dict(project.to_dict())["project"]
+			copy._counter = project._counter
+			var part := func(v: float) -> bool: return await step.call((tries.size() + (n + v) / plans.size()) / (tries.size() + 2))
+			var res := await _once(copy, dir, copy.clips[project.clips.find(clip)], source, part, null, best, maxi(stride, 2), more)
+			if res.get("error", "") == "Cancelado":
+				return res
+			if res.get("quality", -1.0) >= high - (SAME_CUT if n > 0 else SAME):
+				joined = more
+		var rest := func(v: float) -> bool: return await step.call((tries.size() + 1.0 + v) / (tries.size() + 2))
+		return await _once(project, dir, clip, source, rest, null, best, 1, joined)
 	return await _once(project, dir, clip, source, step, base, best)
 
 
-static func _once(project: AnimProject, dir: String, clip: AnimClip, source: String, step: Callable, base: BaseShape, best: int, stride := 1) -> Dictionary:
+## A figura sai pela borda de baixo, larga, em todos os quadros?
+static func _legs_cut(dir: String, files: Array[String]) -> bool:
+	for t in mini(files.size(), 6):
+		var img := ProjectIO.load_image(dir, files[t * files.size() / mini(files.size(), 6)])
+		if img == null:
+			return false
+		var used := img.get_used_rect()
+		var wide := 0
+		for x in img.get_width():
+			if img.get_pixel(x, img.get_height() - 1).a > 0.5:
+				wide += 1
+		if wide < used.size.y * 0.12:
+			return false
+	return true
+
+
+## Partes que não aparecem soltas do corpo neste quadro.
+static func _stuck(dir: String, file: String) -> Array:
+	var img := ProjectIO.load_image(dir, file)
+	var b := BaseOps.from_image(img) if img != null else null
+	return LimbFinder.improve(b) if b != null else []
+
+
+static func _once(project: AnimProject, dir: String, clip: AnimClip, source: String, step: Callable, base: BaseShape, best: int, stride := 1, joined: Array = []) -> Dictionary:
 	var src: Piece = project.pieces[source]
 	var img := ProjectIO.load_image(dir, src.frames[best])
 	if img == null:
@@ -56,7 +101,7 @@ static func _once(project: AnimProject, dir: String, clip: AnimClip, source: Str
 		b.map(world.affine_inverse())
 	if b == null:
 		return {"error": "Não encontrei uma silhueta nessa imagem"}
-	var made := AutoRig.cut_out(project, dir, b, img, world, src.layer_id)
+	var made := AutoRig.cut_out(project, dir, b, img, world, src.layer_id, joined)
 	if made.has("error"):
 		return made
 	var root: String = AnimApply.family(project, made["id"])[0]
@@ -83,9 +128,9 @@ static func still(project: AnimProject, dir: String, source: String) -> Dictiona
 	var b := BaseOps.from_image(img)
 	if b == null:
 		return {"error": "Não encontrei uma silhueta nessa imagem"}
-	LimbFinder.improve(b)
+	var joined := LimbFinder.improve(b)
 	var world := (CopyOps._pose(project, null, 0)[source] as Transform2D) * Transform2D(0.0, -src.pivot)
-	var made := AutoRig.cut_out(project, dir, b, img, world, src.layer_id)
+	var made := AutoRig.cut_out(project, dir, b, img, world, src.layer_id, joined)
 	if not made.has("error"):
 		src.visible = false
 	return made
