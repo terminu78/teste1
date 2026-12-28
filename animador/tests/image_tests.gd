@@ -257,6 +257,18 @@ func test_split_photo() -> void:
 	await s2.start(1, Vector2i(320, 240), func(_i): return cut.duplicate(), func(_v): return true)
 	check(s2.clear, "reconhece imagem sem fundo")
 	check(quality(s2, 0, cut, 0) > 0.9, "sem fundo: recorte igual")
+	# roupa da mesma cor do fundo, fechada por um contorno claro
+	var dark := Image.create(320, 240, false, Image.FORMAT_RGBA8)
+	dark.fill(Color(0.1, 0.1, 0.11))
+	dark.fill_rect(Rect2i(110, 50, 100, 140), Color.WHITE)
+	dark.fill_rect(Rect2i(125, 80, 70, 60), Color(0.12, 0.12, 0.13))
+	var s3 := SceneSplit.new()
+	await s3.start(1, Vector2i(320, 240), func(_i): return dark.duplicate(), func(_v): return true)
+	var mid := int(110 * s3.h / 240.0) * s3.w + s3.w / 2
+	check(s3.mask(0)[mid] > 0.0 and s3.mask(0)[3] < 0.0, "roupa da cor do fundo fica na personagem")
+	s3.paint_region(0, Vector2(160, 110) * s3.w / 320.0, SceneSplit.SCENE)
+	s3.learn()
+	check(s3.mask(0)[mid] < 0.0, "um clique abre o vão")
 
 
 func test_body() -> void:

@@ -381,6 +381,10 @@ func _keep_main(m: PackedFloat32Array, fixed: PackedByteArray, least: float) -> 
 			top = maxi(top, list.size())
 			parts.append([list, keep])
 		var small: float = top * least if sign_ > 0.0 else m.size() * 0.0015
+		if sign_ < 0.0 and count == 1:
+			# imagem parada: sem movimento para comparar, uma área fechada dentro da figura
+			# quase sempre é roupa ou cabelo da cor do fundo; um clique em "É cenário" abre
+			small = INF
 		for p in parts:
 			if not p[1] and p[0].size() < small and not (clear and sign_ > 0.0):
 				for c in p[0]:
