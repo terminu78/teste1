@@ -1533,7 +1533,7 @@ class Hist{
  undo(){const e=this.u.pop();if(!e)return;e.undo();this.r.push(e);this.onchange&&this.onchange()}
  redo(){const e=this.r.pop();if(!e)return;e.redo();this.u.push(e);this.onchange&&this.onchange()}
 }
-const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,objSplit:true,objs:null,objSel:0,objSolo:false,objLock:true,objColor:true,mjoin:6,mmin:30,scn:null,scnF:null,layer:'fg',mot:null,view:'all',mtol:24,mexp:1,still:.004,showScn:true,showFg:true,nb:4,pixel:false,ncols:16,dither:0,expCols:0,grid:false,cell:8,gsnap:true,gline:true,all:false,tol:32,contig:true,wand:'erase',
+const g={open:false,w:0,h:0,frames:[],cur:0,zoom:2,tool:'brush',color:'#ff3366',size:6,op:1,objSplit:true,objGroup:false,objK:2,objs:null,objSel:0,objSolo:false,objLock:true,objColor:true,mjoin:6,mmin:30,scn:null,scnF:null,layer:'fg',mot:null,view:'all',mtol:24,mexp:1,still:.004,showScn:true,showFg:true,nb:4,pixel:false,ncols:16,dither:0,expCols:0,grid:false,cell:8,gsnap:true,gline:true,all:false,tol:32,contig:true,wand:'erase',
  onion:false,onionN:1,diff:false,playing:false,speed:1,sel:null,clip:null,drag:null,hover:null,hist:new Hist(),bg:'#ffffff',name:'quadros',
  bones:[],bseq:0,boneSel:null,boneMode:'create',showBones:true,refFrame:null};
 const gcv=$('gcv'),gov=$('gov'),gctx=gcv.getContext('2d');
@@ -2173,6 +2173,24 @@ function dilateM(m,W,H,r){
  for(let x=0;x<W;x++){let last=-1e9;for(let y=0;y<H;y++){if(t[y*W+x])last=y;if(y-last<=r)o[y*W+x]=1}last=1e9;for(let y=H-1;y>=0;y--){if(t[y*W+x])last=y;if(last-y<=r)o[y*W+x]=1}}
  return o;
 }
+function kmeansColors(S0,K){
+ // descarta cores raras (<8% das amostras): ruído de borda ou resto de cenário
+ const hist=new Map(),q=(r,g2,b)=>(r>>3)<<10|(g2>>3)<<5|(b>>3);
+ for(let j=0;j<S0.length;j+=3){const k=q(S0[j],S0[j+1],S0[j+2]);hist.set(k,(hist.get(k)||0)+1)}
+ const S=[],tot=S0.length/3;
+ for(let j=0;j<S0.length;j+=3)if(hist.get(q(S0[j],S0[j+1],S0[j+2]))>=tot*.08)S.push(S0[j],S0[j+1],S0[j+2]);
+ const n=S.length/3;if(n<K*8)return null;
+ const C=[[S[0],S[1],S[2]]];
+ while(C.length<K){let bi=0,bd=-1;for(let j=0;j<n;j+=Math.max(1,n>>9)){let d=1e9;for(const c of C){const dr=S[j*3]-c[0],dg=S[j*3+1]-c[1],db=S[j*3+2]-c[2];d=Math.min(d,dr*dr+dg*dg+db*db)}if(d>bd){bd=d;bi=j}}C.push([S[bi*3],S[bi*3+1],S[bi*3+2]])}
+ const cnt=new Array(K).fill(0);
+ for(let it=0;it<10;it++){
+  const acc=C.map(()=>[0,0,0]);cnt.fill(0);
+  for(let j=0;j<n;j++){let bk=0,bd=1e9;for(let k=0;k<K;k++){const dr=S[j*3]-C[k][0],dg=S[j*3+1]-C[k][1],db=S[j*3+2]-C[k][2],d=dr*dr+dg*dg+db*db;if(d<bd){bd=d;bk=k}}cnt[bk]++;acc[bk][0]+=S[j*3];acc[bk][1]+=S[j*3+1];acc[bk][2]+=S[j*3+2]}
+  for(let k=0;k<K;k++)if(cnt[k])C[k]=acc[k].map(v=>v/cnt[k]);
+ }
+ for(let a=0;a<K;a++){if(cnt[a]<n*.05)return null;for(let b=a+1;b<K;b++)if(Math.hypot(C[a][0]-C[b][0],C[a][1]-C[b][1],C[a][2]-C[b][2])<60)return null}
+ return C;
+}
 function gComps(m,W,H){
  const dil=dilateM(m,W,H,g.mjoin),comp=new Int32Array(W*H),list=[];let id=0;const st=[];
  for(let s0=0;s0<W*H;s0++){
@@ -2188,9 +2206,11 @@ function gComps(m,W,H){
 async function gTrack(){
  if(!g.mot&&!g.scn){if(!(await gAnalyze(true)))return}
  const n=g.frames.length,W=g.w,H=g.h,MAX=12,st=$('gstatus');let tracks=[],nid=0;const per=[];
+ const sceneD=(g.scn||g.mot?.bgc)?(g.scn||g.mot.bgc).getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data:null;
  for(let i=0;i<n;i++){
   const m=gMaskOf(i,0),{comp,list}=gComps(m,W,H);
   list.sort((a,b)=>b.area-a.area);
+  const dd=g.frames[i].ctx.getImageData(0,0,W,H).data;
   const pairs=[];
   tracks.forEach((t,ti)=>{if(i-t.last>8)return;list.forEach((c,ci)=>{const d=Math.hypot(c.cx-t.cx,c.cy-t.cy),thr=(Math.hypot(c.w,c.h)+Math.hypot(t.w,t.h))*.6+6;if(d<=thr)pairs.push([d,ti,ci])})});
   pairs.sort((a,b)=>a[0]-b[0]);const usedT=new Set(),usedC=new Map();
@@ -2200,14 +2220,33 @@ async function gTrack(){
   if(g.objSplit)for(const[,ti,ci]of pairs){if(usedT.has(ti)||!usedC.has(ci)||!tracks[ti].col)continue;
    const owner=tracks.find(q=>q.id===usedC.get(ci));if(!owner.col)continue;
    const grp=shared.get(list[ci].id)||[owner.id];if(!grp.includes(tracks[ti].id))grp.push(tracks[ti].id);shared.set(list[ci].id,grp);usedT.add(ti)}
-  list.forEach((c,ci)=>{if(!usedC.has(ci)){if(tracks.length<MAX){const t={id:++nid,cx:c.cx,cy:c.cy,w:c.w,h:c.h,last:i,area:0,frames:0,col:null};tracks.push(t);usedC.set(ci,t.id)}}});
+  list.forEach((c,ci)=>{if(!usedC.has(ci)){if(tracks.length<MAX){
+   let cent=null;const S=[],SP=[];
+   if(g.objGroup&&g.objK>=2&&c.area>=g.mmin*2&&tracks.length+g.objK<=MAX){
+    const stp=Math.max(1,Math.floor(c.area/2500));let q=0;
+    for(let p=0;p<comp.length;p++)if(comp[p]===c.id&&m[p]){if(sceneD&&Math.max(Math.abs(dd[p*4]-sceneD[p*4]),Math.abs(dd[p*4+1]-sceneD[p*4+1]),Math.abs(dd[p*4+2]-sceneD[p*4+2]))<=g.mtol*1.5)continue;if((q++)%stp)continue;S.push(dd[p*4],dd[p*4+1],dd[p*4+2]);SP.push(p)}
+    cent=kmeansColors(S,g.objK);
+   }
+   if(cent){
+    const ac=cent.map(()=>[0,0,0]);
+    for(let j=0;j<SP.length;j++){let bk=0,bd=1e9;for(let k=0;k<cent.length;k++){const dr=S[j*3]-cent[k][0],dg=S[j*3+1]-cent[k][1],db=S[j*3+2]-cent[k][2],d=dr*dr+dg*dg+db*db;if(d<bd){bd=d;bk=k}}ac[bk][0]+=SP[j]%W;ac[bk][1]+=(SP[j]/W)|0;ac[bk][2]++}
+    const ids=cent.map((col,k)=>{const t={id:++nid,cx:ac[k][2]?ac[k][0]/ac[k][2]:c.cx,cy:ac[k][2]?ac[k][1]/ac[k][2]:c.cy,w:c.w,h:c.h,last:i,area:0,frames:0,col};tracks.push(t);return t.id});usedC.set(ci,ids[0]);shared.set(c.id,ids)}
+   else{const t={id:++nid,cx:c.cx,cy:c.cy,w:c.w,h:c.h,last:i,area:0,frames:0,col:null};tracks.push(t);usedC.set(ci,t.id)}
+  }}});
   const map=new Map();list.forEach((c,ci)=>{const tid=usedC.get(ci);if(tid)map.set(c.id,tid)});
-  const lab=new Uint8Array(W*H),dd=g.frames[i].ctx.getImageData(0,0,W,H).data,acc=new Map();
+  const lab=new Uint8Array(W*H),acc=new Map();
   const tcol=id=>tracks.find(q=>q.id===id).col;
   for(let p=0;p<lab.length;p++){
    if(!m[p])continue;let tid=map.get(comp[p]);if(!tid)continue;
    const grp=shared.get(comp[p]);
-   if(grp){let bd=1e9;for(const id of grp){const c=tcol(id),q=p*4,dr=dd[q]-c[0],dg=dd[q+1]-c[1],db=dd[q+2]-c[2],dist=dr*dr+dg*dg+db*db;if(dist<bd){bd=dist;tid=id}}}
+   if(grp){
+    const q=p*4,isScene=sceneD&&Math.max(Math.abs(dd[q]-sceneD[q]),Math.abs(dd[q+1]-sceneD[q+1]),Math.abs(dd[q+2]-sceneD[q+2]))<=g.mtol*1.5;
+    let bd=1e9;
+    for(const id of grp){const t=tracks.find(o=>o.id===id);let dist;
+     if(isScene){const dx=p%W-t.cx,dy=((p/W)|0)-t.cy;dist=dx*dx+dy*dy}   // borda sem cor própria: objeto mais próximo
+     else{const c=t.col,dr=dd[q]-c[0],dg=dd[q+1]-c[1],db=dd[q+2]-c[2];dist=dr*dr+dg*dg+db*db}
+     if(dist<bd){bd=dist;tid=id}}
+   }
    lab[p]=tid;
    let a=acc.get(tid);if(!a)acc.set(tid,a={n:0,sx:0,sy:0,x0:1e9,y0:1e9,x1:-1,y1:-1,r:0,g:0,b:0,k:0});
    const x=p%W,y=(p/W)|0;a.n++;a.sx+=x;a.sy+=y;if(x<a.x0)a.x0=x;if(x>a.x1)a.x1=x;if(y<a.y0)a.y0=y;if(y>a.y1)a.y1=y;
@@ -2342,6 +2381,7 @@ function gMotionBox(box){
   box.append(h('p',{className:'muted',textContent:'Vários objetos: separa cada coisa que se move (por proximidade) e a segue pelos quadros.'}));
   gsld(box,'Juntar partes a (px)',g,'mjoin',0,30,1);gsld(box,'Área mínima (px)',g,'mmin',1,2000,1);
   gchk(box,'Separar por cor quando se cruzam',g,'objSplit');
+  gchk(box,'Agrupar por cor objetos já juntos',g,'objGroup');if(g.objGroup)gsld(box,'Nº de objetos juntos',g,'objK',2,6,1);
   box.append(h('div',{className:'row'},btn('👥 Rastrear objetos',gTrack)));
   if(g.objs){
    box.append(h('p',{className:'muted',textContent:g.objs.length?g.objs.map(o=>`${o.name} (${o.frames} q.)`).join(' · '):'Nenhum objeto encontrado.'}));
